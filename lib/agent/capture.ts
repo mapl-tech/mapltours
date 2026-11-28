@@ -16,7 +16,7 @@ import type { RideHandoff } from './booking-link'
 export interface Captured {
   quote?: TransferQuote
   fromAirport?: boolean
-  patch?: { arrivalAt?: string; arrivalFlight?: string; departureAt?: string; departureFlight?: string }
+  patch?: { arrivalAt?: string; arrivalFlight?: string; departureAt?: string; departureFlight?: string; departureFlightAt?: string }
   tour?: { slug: string; guests: number; date?: string; pickupHotel?: string }
 }
 
@@ -70,5 +70,6 @@ export function rideHandoff(c: Captured): RideHandoff | null {
     ...(c.patch?.arrivalFlight ? { arrivalFlight: c.patch.arrivalFlight } : {}),
     ...(c.patch?.departureAt ? { departureAt: c.patch.departureAt } : {}),
     ...(c.patch?.departureFlight ? { departureFlight: c.patch.departureFlight } : {}),
+    ...(c.patch?.departureFlightAt ? { departureFlightAt: c.patch.departureFlightAt } : {}),
   }
 }

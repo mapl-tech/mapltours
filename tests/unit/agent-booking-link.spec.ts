@@ -33,6 +33,8 @@ describe('bookingLink then parseHandoff round-trips', () => {
     { kind: 'ride', destinationId: 'riu-negril', tripType: 'one_way', passengers: 3, fromAirport: true, arrivalAt: '2027-03-05T14:30', arrivalFlight: 'DL1997' },
     { kind: 'ride', destinationId: 'riu-negril', tripType: 'one_way', passengers: 7, fromAirport: false, departureAt: '2027-03-12T09:00', departureFlight: 'B6123' },
     { kind: 'ride', destinationId: 'riu-negril', tripType: 'round_trip', passengers: 1, fromAirport: true },
+    { kind: 'ride', destinationId: 'riu-negril', tripType: 'round_trip', passengers: 2, fromAirport: true, arrivalAt: '2027-03-05T14:30', arrivalFlight: 'AA1234', departureAt: '2027-03-12T12:35', departureFlight: 'AA1235', departureFlightAt: '2027-03-12T16:05' },
+    { kind: 'ride', destinationId: 'riu-negril', tripType: 'one_way', passengers: 2, fromAirport: false, departureAt: '2027-03-12T02:30', departureFlight: 'WS2600', departureFlightAt: '2027-03-12T06:00' },
     { kind: 'tour', slug: 'bamboo-rafting-on-the-martha-brae', guests: 2, date: '2027-03-07', pickupHotel: 'Riu Negril' },
     { kind: 'tour', slug: 'bamboo-rafting-on-the-martha-brae', guests: 12, date: '2027-03-07' },
   ]
@@ -50,6 +52,29 @@ describe('bookingLink then parseHandoff round-trips', () => {
     expect(url.searchParams.get('utm_campaign')).toBe('connector')
     expect(url.searchParams.get('utm_content')).toBe('start_transfer_booking')
     expect(url.pathname).toBe('/book')
+  })
+})
+
+describe('the flight home in a link is informational: dropped, never refused', () => {
+  const base = 'ride=riu-negril&trip=round_trip&pax=2&land=2027-03-05T14:30&in=AA1234&pickup=2027-03-12T12:35&out=AA1235'
+  const parsed = (q: string) => parseHandoff(new URLSearchParams(q), NOW)
+  test('kept when it fits the pickup', () => {
+    expect(parsed(`${base}&takeoff=2027-03-12T16:05`)).toMatchObject({ ok: true, handoff: { departureAt: '2027-03-12T12:35', departureFlightAt: '2027-03-12T16:05' } })
+  })
+  test.each([
+    ['not a time', 'soon'],
+    ['an impossible day', '2027-02-30T16:05'],
+    ['with a zone', '2027-03-12T16:05Z'],
+    ['before the pickup', '2027-03-12T12:00'],
+    ['half a day after it', '2027-03-13T01:00'],
+  ])('%s: the link opens as it always did', (_why, takeoff) => {
+    expect(parsed(`${base}&takeoff=${encodeURIComponent(takeoff)}`)).toEqual(parsed(base))
+  })
+  test('on a ride with no ride home, or no pickup, it is left off', () => {
+    const arrival = 'ride=riu-negril&trip=one_way&dir=from_airport&pax=2&land=2027-03-05T14:30&in=AA1234'
+    expect(parsed(`${arrival}&takeoff=2027-03-05T18:00`)).toEqual(parsed(arrival))
+    const noPickup = 'ride=riu-negril&trip=round_trip&pax=2&land=2027-03-05T14:30&in=AA1234'
+    expect(parsed(`${noPickup}&takeoff=2027-03-12T16:05`)).toEqual(parsed(noPickup))
   })
 })
 

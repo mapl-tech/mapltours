@@ -245,6 +245,26 @@ export function formatWallClock(value: string): string {
   return `${formatDate(day)} · ${h12}:${String(mm).padStart(2, '0')} ${suffix}`
 }
 
+/**
+ * The ride order as it is POSTed: the order itself, with the flight home's
+ * departure time beside the ride (owner, Nov 28 2026: "save what the guest
+ * entered"; lib/ride-times).
+ *
+ * The flight time is informational and must never decide anything about money:
+ * not the price, the cart hash, the PaymentIntent, which intent the page
+ * reuses, or what a POST supersedes. So it is not in the order the page keys
+ * on (orderKey, pricingKeyOf, the intent session); the page adds it here, to
+ * the body of whichever POST the session sends, bound to the order that POST
+ * carries. A value that is not "YYYY-MM-DDTHH:MM" is left off; the server
+ * checks it again and drops anything that does not fit the pickup.
+ */
+export function withDepartureFlight<T extends Record<string, unknown>>(payload: T, flightAt: string | null | undefined): T {
+  if (!flightAt || !LEG_TIME_RE.test(flightAt)) return payload
+  const items = payload.items
+  if (!Array.isArray(items) || items.length !== 1 || !items[0] || typeof items[0] !== 'object') return payload
+  return { ...payload, items: [{ ...(items[0] as Record<string, unknown>), departureFlightAt: flightAt }] }
+}
+
 /** Stable key for an order payload: the same order always yields the same key. */
 export function orderKey(payload: unknown): string {
   const sort = (v: unknown): unknown =>

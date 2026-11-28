@@ -100,8 +100,11 @@ describe.each(['legacy', 'modern'] as const)('%s-era client', (era) => {
         arrivalFlight: 'AA1234',
         departureAt: '2027-03-12T12:35',
         departureFlight: 'AA1235',
+        // The flight time the assistant gave, kept for the booking's record (lib/ride-times).
+        departureFlightAt: '2027-03-12T16:05',
       },
     })
+    expect(url.searchParams.get('takeoff')).toBe('2027-03-12T16:05')
     await client.close()
   })
 

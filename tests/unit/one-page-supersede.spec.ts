@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
-import { issuedBookingId, supersedeBookingIdFor, orderKey, readCheckoutAnswer, type CheckoutIntentResult } from '@/lib/checkout-form'
+import { issuedBookingId, supersedeBookingIdFor, orderKey, readCheckoutAnswer, withDepartureFlight, type CheckoutIntentResult } from '@/lib/checkout-form'
 import { createIntentSession, payableIntent, STALE_INTENT_MESSAGE, type PostOutcome, type IntentRead } from '@/components/checkout/one-page/intent-session'
 import { priceTourCart } from '@/lib/checkout-pricing'
 // vi.mock calls are hoisted above this import, so the handler loads over the fakes below.
@@ -154,6 +154,70 @@ describe('intent session', () => {
     await s.send({ ...edited, applyReward: false }, spy)
     expect(seen.map((b) => b.supersedeBookingId)).toEqual([undefined, undefined, undefined])
     expect(orderKey(seen[2])).toBe(orderKey({ ...edited, applyReward: false }))
+  })
+})
+
+/**
+ * The ride page's flight home (owner, Nov 28 2026; lib/ride-times). The page
+ * adds it to whichever POST the session sends (withDepartureFlight), bound to
+ * that call; the session keys the order without it. So it can never make the
+ * session POST again, name a booking to supersede, or drop a cached intent.
+ */
+describe('the ride page\'s flight home rides outside the order key', () => {
+  const ride = { amount: 108, items: [{ destinationId: 'riu-negril', tripType: 'one_way', passengers: 2, fromAirport: false, departureAt: '2026-12-08T11:00', departureFlight: 'AA1235' }], customer: { email: 'guest@example.com' } }
+  const moved = { ...ride, items: [{ ...ride.items[0], departureAt: '2026-12-08T11:30' }] }
+  // As the page wires it: createIntent = (opts) => session.send(body, (p) => runIntent(p, departureFlightNote), opts)
+  const sendRide = (s: ReturnType<typeof createIntentSession<R>>, body: Record<string, unknown>, flight: string | undefined, post: (b: Record<string, unknown>) => Promise<PostOutcome<R>>, opts?: { fresh?: boolean }) =>
+    s.send(body, (p) => post(withDepartureFlight(p, flight)), opts)
+
+  it('a flight changed with the pickup unchanged sends nothing new: the same intent, no supersede', async () => {
+    const s = createIntentSession<R>()
+    const { bodies, post } = recorder(() => ok(ID_A))
+    expect(await sendRide(s, ride, '2026-12-08T14:30', post)).toEqual({ ok: true, id: ID_A })
+    expect(await sendRide(s, ride, '2026-12-08T15:00', post)).toEqual({ ok: true, id: ID_A })
+    expect(await sendRide(s, ride, undefined, post)).toEqual({ ok: true, id: ID_A })
+    expect(bodies).toHaveLength(1)
+    expect(bodies[0]).not.toHaveProperty('supersedeBookingId')
+    expect((bodies[0].items as Record<string, unknown>[])[0].departureFlightAt).toBe('2026-12-08T14:30')
+  })
+
+  it('shared while on the wire: the request already sent keeps its own flight time', async () => {
+    const s = createIntentSession<R>()
+    let release!: (o: PostOutcome<R>) => void
+    const { bodies, post } = recorder(() => new Promise<PostOutcome<R>>((r) => { release = r }))
+    const first = sendRide(s, ride, '2026-12-08T14:30', post)
+    const second = sendRide(s, ride, '2026-12-08T16:00', post)
+    await new Promise((r) => setTimeout(r, 0))
+    release(ok(ID_A))
+    expect(await first).toBe(await second)
+    expect(bodies).toHaveLength(1)
+    expect((bodies[0].items as Record<string, unknown>[])[0].departureFlightAt).toBe('2026-12-08T14:30')
+  })
+
+  it('an order changed for its own reasons carries the flight time that goes with it, and supersedes as any change does', async () => {
+    const s = createIntentSession<R>()
+    const { bodies, post } = recorder((_b, n) => ok(n === 1 ? ID_A : ID_B))
+    await sendRide(s, ride, '2026-12-08T14:30', post)
+    await sendRide(s, moved, '2026-12-08T15:00', post)
+    expect(bodies).toHaveLength(2)
+    expect(bodies[1].supersedeBookingId).toBe(ID_A)
+    expect((bodies[1].items as Record<string, unknown>[])[0]).toMatchObject({ departureAt: '2026-12-08T11:30', departureFlightAt: '2026-12-08T15:00' })
+    // What the server keys and prices is the order without it.
+    const { departureFlightAt: flight, ...item } = (bodies[1].items as Record<string, unknown>[])[0]
+    expect(flight).toBe('2026-12-08T15:00')
+    expect(orderKey({ ...bodies[1], items: [item], supersedeBookingId: undefined })).toBe(orderKey({ ...moved, supersedeBookingId: undefined }))
+  })
+
+  it('withDepartureFlight leaves the order itself alone, and adds only a well-formed time to a single ride', () => {
+    const before = orderKey(ride)
+    const sent = withDepartureFlight(ride, '2026-12-08T14:30')
+    expect(orderKey(ride)).toBe(before)
+    expect(sent).not.toBe(ride)
+    expect((sent.items as Record<string, unknown>[])[0]).toEqual({ ...ride.items[0], departureFlightAt: '2026-12-08T14:30' })
+    for (const f of [undefined, null, '', '2026-12-08 14:30', '2026-12-08T14:30Z', 'soon']) expect(withDepartureFlight(ride, f as never)).toBe(ride)
+    const two = { ...ride, items: [ride.items[0], ride.items[0]] }
+    expect(withDepartureFlight(two, '2026-12-08T14:30')).toBe(two)
+    expect(withDepartureFlight({ amount: 1 }, '2026-12-08T14:30')).toEqual({ amount: 1 })
   })
 })
 

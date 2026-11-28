@@ -71,6 +71,16 @@ describe('handoffFromBooking', () => {
     // /book reads it back as the same ride (flight numbers in their compact form).
     expect(parseHandoff(new URL(link).searchParams, new Date('2026-11-20T12:00:00Z'))).toEqual({ ok: true, handoff: { ...h, arrivalFlight: 'AA1234', departureFlight: 'AA4321' } })
   })
+  test('the flight home the guest typed rides along when it fits the pickup (migration 046), and only then', () => {
+    const typed = handoffFromBooking({ booking_type: 'transfer', booking_items: [{ ...ride, departure_flight_at: '2027-01-17T12:30:00+00:00' }] })
+    expect(typed).toMatchObject({ departureAt: '2027-01-17T09:00', departureFlightAt: '2027-01-17T12:30' })
+    const link = followUpLink('https://mapltours.com', typed!, 3)
+    expect(new URL(link).searchParams.get('takeoff')).toBe('2027-01-17T12:30')
+    expect(parseHandoff(new URL(link).searchParams, new Date('2026-11-20T12:00:00Z'))).toEqual({ ok: true, handoff: { ...typed, arrivalFlight: 'AA1234', departureFlight: 'AA4321' } })
+    // Before the pickup, or none stored (a ride booked before 046): the link is as it always was.
+    expect(handoffFromBooking({ booking_type: 'transfer', booking_items: [{ ...ride, departure_flight_at: '2027-01-17T08:00:00+00:00' }] })).not.toHaveProperty('departureFlightAt')
+    expect(handoffFromBooking({ booking_type: 'transfer', booking_items: [{ ...ride, departure_flight_at: null }] })).toEqual(handoffFromBooking({ booking_type: 'transfer', booking_items: [ride] }))
+  })
   test('a one-way home has only its pickup and goes to the airport', () => {
     const h = handoffFromBooking({ booking_type: 'transfer', booking_items: [{ ...ride, trip_type: 'one_way', arrival_at: null, arrival_flight: null }] })
     expect(h).toMatchObject({ tripType: 'one_way', fromAirport: false, departureAt: '2027-01-17T09:00' })

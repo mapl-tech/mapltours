@@ -26,6 +26,7 @@ import { sanitizeAttribution } from '@/lib/attribution'
 import { addSettledBookingToOpsCalendar } from '@/lib/ops-calendar'
 import { hashTransferCart as hashCart } from '@/lib/transfer-cart-hash'
 import { withConfirmProof } from '@/lib/confirm-proof-server'
+import { departureFlightRecord } from '@/lib/ride-times'
 
 /**
  * Transfers checkout, sibling of /api/checkout, with the same hardening:
@@ -59,6 +60,12 @@ interface TransferItemIn {
   arrivalFlight?: string
   departureAt?: string
   departureFlight?: string
+  /**
+   * When the flight home departs, as the guest gave it (lib/ride-times).
+   * Informational and untrusted: never priced, hashed, sent to Stripe or used
+   * to refuse anything; stored only when it fits the pickup this request books.
+   */
+  departureFlightAt?: unknown
 }
 
 interface CheckoutBody {
@@ -712,6 +719,12 @@ async function checkout(request: NextRequest) {
       departure_flight: p.input.departureFlight ?? null,
       departure_at: p.input.departureAt ? new Date(p.input.departureAt).toISOString() : null,
       passengers: p.input.passengers,
+      // The flight home as the guest gave it and the pickup we worked out from
+      // it (migration 046), for the record only: dropped when it does not fit
+      // the pickup above, and written from THIS request alone, so a reused
+      // pending row never keeps an earlier request's value. The booked pickup
+      // and landing are the database's own copies of departure_at / arrival_at.
+      ...departureFlightRecord(p.input),
     }))
 
     // Atomic delete + insert (migration 025). On a fresh row the delete half

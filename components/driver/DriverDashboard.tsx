@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { PlaneLanding, PlaneTakeoff, MapPin, CalendarPlus, Phone, MessageCircle, Radar, ChevronRight, Clock, UserRoundPen, Mail } from 'lucide-react'
 import type { DriverTrip, DriverTour } from '@/lib/driver'
+import type { RideTimeLine } from '@/lib/ride-times'
 import type { LastChange } from '@/lib/dispatch-change-server'
 import type { PortalDriver } from '@/lib/driver-portal-data'
 import dynamic from 'next/dynamic'
@@ -305,6 +306,36 @@ function tourClock(t: string): string {
   return v === '12:00 PM' ? '12:00 noon' : v === '12:00 AM' ? '12:00 midnight' : v
 }
 
+/**
+ * Who drives it, on a fleet manager's closed card (owner, Nov 28 2026: "make
+ * sure the admin and Fleet Manager can clearly see the driver who is assigned
+ * without them having to click the change button"): the name, or "No driver
+ * yet" in the warning style of the card's Note pill. `self` places it in the
+ * line it sits in.
+ */
+function HeaderDriver({ driver, self }: { driver: DriverTrip['driver'] | undefined; self?: React.CSSProperties }) {
+  if (driver) return <span style={{ fontSize: 13, color: soft, ...self }}>Driver <strong style={{ color: ink, fontWeight: 600 }}>{driver.name}</strong></span>
+  return (
+    <span style={{
+      fontSize: 12, fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase',
+      padding: '2px 9px', borderRadius: 9999, background: '#FCF6E4', border: '1px solid #E8D9A8', color: amber, ...self,
+    }}>
+      No driver yet
+    </span>
+  )
+}
+
+/** A fleet manager's record of one leg's times (lib/ride-times): as the guest gave them, as booked, and as changed since. */
+function TimesBlock({ lines }: { lines: RideTimeLine[] }) {
+  return (
+    <ul style={{ listStyle: 'none', margin: '6px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+      {lines.map((l) => (
+        <li key={l.text} style={{ fontSize: 13, lineHeight: 1.5, margin: 0, color: l.tone === 'changed' ? amber : soft, fontWeight: l.tone === 'changed' ? 700 : 500, ...tnum }}>{l.text}</li>
+      ))}
+    </ul>
+  )
+}
+
 /** The Driver section a fleet manager sees on a ride or a tour: who drives, the last change, and the button to change it. */
 function DriverSection({ id, bookingRef, guest, driver, fleet, isTour, canChange }: {
   id: string; bookingRef: string; guest: string; driver: DriverTrip['driver'] | undefined
@@ -440,6 +471,7 @@ export function TripCard({ t, open, onToggle, showPay = true, fleet }: {
                 Return pickup <strong style={{ color: ink, fontWeight: 600 }}>{jaShort(t.departureAt)} · {jaTime(t.departureAt)}</strong> Jamaica time
               </span>
             )}
+            {fleet && <HeaderDriver driver={t.driver} self={{ alignSelf: 'flex-start' }} />}
           </span>
           {showPay && (
             <span style={{ whiteSpace: 'nowrap' }}>
@@ -489,6 +521,7 @@ export function TripCard({ t, open, onToggle, showPay = true, fleet }: {
           {!departureOnly && (
             <Leg
               role="arrival" from={t.airport} to={t.hotel} dateIso={t.arrivalAt} flightRaw={t.arrivalFlight}
+              extra={fleet && t.times?.arrival.length ? <TimesBlock lines={t.times.arrival} /> : undefined}
               actions={<>
                 <Act grow href={mapsHotel}><MapPin size={16} aria-hidden="true" />Map to hotel</Act>
                 {arrCal && <Act grow href={arrCal}><CalendarPlus size={16} aria-hidden="true" />Calendar</Act>}
@@ -504,9 +537,13 @@ export function TripCard({ t, open, onToggle, showPay = true, fleet }: {
             <Leg
               role="departure" from={t.hotel} to={t.airport} dateIso={t.departureAt} flightRaw={t.departureFlight}
               extra={
+                // A fleet manager reads the record (the flight as the guest gave it, the pickup we
+                // set, any change since and who made it); everyone else the line as it always was.
+                fleet && t.times?.departure.length ? <TimesBlock lines={t.times.departure} /> : (
                 <p style={{ fontSize: 13, color: amber, fontWeight: 700, margin: '5px 0 0' }}>
                   {depSetBy ? `This pickup time was set by ${depSetBy}.` : 'This is the pickup time the guest requested.'}
                 </p>
+                )
               }
               actions={<>
                 {/* The arrival leg carries the hotel map; a ride with no arrival needs it here. */}
@@ -602,6 +639,12 @@ export function TourCard({ t, open, onToggle, mode, fleet }: {
           <span style={{ fontSize: 13, color: soft }}>{t.items[0].title}{t.items.length > 1 ? ` +${t.items.length - 1} more` : ''}</span>
           <span aria-hidden="true" style={{ color: faint }}>·</span>
           <span style={{ fontSize: 13, color: soft, ...tnum }}>{tourDate(t.firstDate)}</span>
+          {mode === 'fleet' && fleet && (
+            <>
+              <span aria-hidden="true" style={{ color: faint }}>·</span>
+              <HeaderDriver driver={t.driver ?? null} />
+            </>
+          )}
         </span>
       </span>
       </h2>

@@ -4,6 +4,8 @@ import { createServiceClient } from '@/lib/supabase/service'
 import DispatchConsole from '@/components/admin/DispatchConsole'
 import { driverNotifyEmail } from '@/lib/email/send'
 import { DRIVER_COLS, type Driver } from '@/lib/drivers'
+import { changeLog } from '@/lib/dispatch-change-server'
+import { rideTimes } from '@/lib/ride-times'
 
 /**
  * Transfer dispatch console (per booking). Server component: confirms the
@@ -71,11 +73,16 @@ export default async function DispatchPage({ params }: { params: { id: string } 
   const { data: driverRows, error: driversErr } = await svc.from('drivers').select(DRIVER_COLS).order('name', { ascending: true })
   if (driversErr) console.error('[dispatch] saved drivers unreadable', driversErr.message)
   const drivers = driversErr ? null : ((driverRows ?? []) as Driver[])
+  // The ride's times as the guest gave them, as booked and as changed since
+  // (migration 046), with who changed them (the driver portal's change log).
+  // A log that cannot be read only loses the "changed by" name, never the page.
+  const legEdits = await changeLog(svc, [booking.id]).then((l) => l.legEdits[booking.id], () => undefined)
+  const times = rideTimes((booking.booking_items ?? [])[0], legEdits)
 
   return (
     <Shell>
       {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-      <DispatchConsole booking={booking as any} stripeFee={stripeFee} driverEmailConfigured={!!driverNotifyEmail()} drivers={drivers} />
+      <DispatchConsole booking={booking as any} stripeFee={stripeFee} driverEmailConfigured={!!driverNotifyEmail()} drivers={drivers} rideTimes={times} />
     </Shell>
   )
 }

@@ -1,4 +1,5 @@
 import { firstLeg, bookingRef, supplierPayout, round2, legInstantMs, type Bk } from '@/lib/dispatch'
+import type { RideTimes } from '@/lib/ride-times'
 
 /**
  * Driver-portal data model. The single job of this module is the PRIVACY
@@ -102,6 +103,12 @@ export interface DriverTrip {
   fullyPaid: boolean
   /** Who drives it, as the booking names them (Nov 24 2026, driver roles). */
   driver: AssignedDriver | null
+  /**
+   * Fleet managers only (lib/driver-portal-data): the ride's times as the guest
+   * gave them and as booked, and who changed them since (lib/ride-times).
+   * Never built for a regular driver, so it never reaches their browser.
+   */
+  times?: RideTimes
 }
 
 /** The driver a booking names: what a fleet manager sees on a card. Never the driver's number. */

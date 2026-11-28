@@ -202,8 +202,27 @@ describe('WebMCP tool set', () => {
     const { t, a } = tool('start_transfer_booking')
     const r = (await t.execute({ destination: 'sandals-negril', trip_type: 'round_trip', passengers: 2, arrival_at: '2026-10-10T14:30', departure_flight_at: '2026-10-17T13:30', departure_flight: 'AA4321' })) as R
     expect(r.status).toBe('checkout_opened')
-    expect(a.calls[1]).toBe('updateTransferItem:item-1:{"arrivalAt":"2026-10-10T14:30","departureAt":"2026-10-17T10:00","departureFlight":"AA4321"}')
+    // The flight time itself is kept with the ride, for the booking's record (lib/ride-times).
+    expect(a.calls[1]).toBe('updateTransferItem:item-1:{"arrivalAt":"2026-10-10T14:30","departureAt":"2026-10-17T10:00","departureFlight":"AA4321","departureFlightAt":"2026-10-17T13:30"}')
     expect(r.departurePickupSet).toMatch(/2026-10-17T10:00, 3 hours 30 minutes before the 2026-10-17T13:30 flight/)
+  })
+
+  test('start_transfer_booking keeps a flight time only when it fits the pickup, and never refuses over one', async () => {
+    // A pickup of the agent's own, earlier than ours, with the flight: both kept.
+    const own = tool('start_transfer_booking')
+    expect((await own.t.execute({ destination: 'sandals-negril', trip_type: 'round_trip', passengers: 2, arrival_at: '2026-10-10T14:30', departure_at: '2026-10-17T09:00', departure_flight_at: '2026-10-17T13:30', departure_flight: 'AA4321' }) as R).status).toBe('checkout_opened')
+    expect(own.a.calls[1]).toBe('updateTransferItem:item-1:{"arrivalAt":"2026-10-10T14:30","departureAt":"2026-10-17T09:00","departureFlight":"AA4321","departureFlightAt":"2026-10-17T13:30"}')
+    // A pickup after the flight, or a flight half a day after the pickup: the ride is still booked as asked, without the flight time.
+    for (const [pickup, flight] of [['2026-10-17T14:00', '2026-10-17T13:30'], ['2026-10-17T00:30', '2026-10-17T13:30']]) {
+      const x = tool('start_transfer_booking')
+      expect((await x.t.execute({ destination: 'sandals-negril', trip_type: 'round_trip', passengers: 2, arrival_at: '2026-10-10T14:30', departure_at: pickup, departure_flight_at: flight, departure_flight: 'AA4321' }) as R).status).toBe('checkout_opened')
+      expect(x.a.calls[1]).toBe(`updateTransferItem:item-1:{"arrivalAt":"2026-10-10T14:30","departureAt":"${pickup}","departureFlight":"AA4321"}`)
+    }
+    // Without a flight time, exactly as before.
+    const none = tool('start_transfer_booking')
+    const r = (await none.t.execute({ destination: 'sandals-negril', trip_type: 'round_trip', passengers: 3, arrival_at: '2026-10-10T14:30', arrival_flight: 'aa 1234', departure_at: '2026-10-17T10:00', departure_flight: 'AA4321' })) as R
+    expect(none.a.calls[1]).toBe('updateTransferItem:item-1:{"arrivalAt":"2026-10-10T14:30","arrivalFlight":"AA1234","departureAt":"2026-10-17T10:00","departureFlight":"AA4321"}')
+    expect(r.prefilled).toEqual(['arrivalAt', 'arrivalFlight', 'departureAt', 'departureFlight'])
   })
 
   test('both start tools refuse to touch the cart while a payment is being confirmed', async () => {

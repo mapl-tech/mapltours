@@ -25,6 +25,7 @@ import { MAX_TRANSFER_PASSENGERS, getDestination, type TransferTripType } from '
 import { earliestBookableExperienceDate, isExperienceDateBookable, MIN_LEAD_TIME_HOURS } from '../booking-window'
 import { getExperienceBySlug, getSlug } from '../experiences'
 import { isTourPaused, pausedLine } from '../tour-pause'
+import { flightFitsPickup } from '../ride-times'
 import { flightNo, legBookable, legTime, legsFor, tripTypeOf } from '../webmcp-tools'
 
 export const BOOK_PATH = '/book'
@@ -68,6 +69,13 @@ export interface RideHandoff {
   /** Hotel pickup for the flight home, "YYYY-MM-DDTHH:MM" Jamaica wall clock. */
   departureAt?: string
   departureFlight?: string
+  /**
+   * When the flight home departs, "YYYY-MM-DDTHH:MM" Jamaica wall clock, as
+   * the traveller or their assistant gave it: kept with the ride for the
+   * booking's record (lib/ride-times). Never priced, and never a reason to
+   * refuse a link: one that does not fit the pickup is left off.
+   */
+  departureFlightAt?: string
 }
 
 export interface TourHandoff {
@@ -97,6 +105,7 @@ export function bookingLink(origin: string, h: Handoff, via: Via, tool: string, 
     if (h.arrivalFlight) p.set('in', h.arrivalFlight)
     if (h.departureAt) p.set('pickup', h.departureAt)
     if (h.departureFlight) p.set('out', h.departureFlight)
+    if (h.departureFlightAt) p.set('takeoff', h.departureFlightAt)
   } else {
     p.set('tour', h.slug)
     p.set('guests', String(h.guests))
@@ -177,6 +186,11 @@ function parseRide(params: URLSearchParams, id: string, now: Date): ParsedHandof
   }
   const arrivalFlight = flightNo(params.get('in'))
   const departureFlight = flightNo(params.get('out'))
+  // The flight home's time is informational: one that is not a real time,
+  // does not fit the pickup, or belongs to a ride with no ride home is left
+  // off, and the link opens as it always did.
+  const takeoff = legTime('takeoff', params.get('takeoff'))
+  const departureFlightAt = !takeoff.error && takeoff.value && legs.hasDepartureLeg && pickup.value && flightFitsPickup(pickup.value, takeoff.value) ? takeoff.value : undefined
   return {
     ok: true,
     handoff: {
@@ -189,6 +203,7 @@ function parseRide(params: URLSearchParams, id: string, now: Date): ParsedHandof
       ...(arrivalFlight ? { arrivalFlight } : {}),
       ...(pickup.value ? { departureAt: pickup.value } : {}),
       ...(departureFlight ? { departureFlight } : {}),
+      ...(departureFlightAt ? { departureFlightAt } : {}),
     },
   }
 }

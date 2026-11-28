@@ -280,7 +280,10 @@ export async function bookAndPayTransfer(input: Record<string, unknown>, ctx: Pa
   //    money is moving.
   const body = {
     amount: q.priceUsd,
-    items: [item],
+    // The flight home's time, when the agent gave one that fits the pickup
+    // (the WebMCP tool only captures such a time), rides beside the ride for
+    // the booking's record. It is not in `item`, the identity hashed above.
+    items: [hasDeparture && p.departureFlightAt ? { ...item, departureFlightAt: p.departureFlightAt } : item],
     customer: { email, firstName, lastName, phone, ...(specialRequests ? { specialRequests } : {}) },
     attribution: { source: via, medium: 'ai_agent', campaign: 'connector', content: PAY_TOOL_NAME, landing: '/mcp', ts: now().toISOString(), dnt: '1' },
   }

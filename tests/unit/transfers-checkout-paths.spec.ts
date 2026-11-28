@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { getTransferPrice } from '@/lib/airport-transfers'
+import { hashTransferCart } from '@/lib/transfer-cart-hash'
 // vi.mock calls are hoisted above this import by vitest, so the handler loads over the fakes.
 import { POST } from '@/app/api/transfers/checkout/route'
 
@@ -34,6 +35,8 @@ const db = vi.hoisted(() => ({
   onCreate: null as ((pi: { metadata: Record<string, string> }) => void) | null,
   /** Makes a matching UPDATE fail with a database error. */
   failUpdate: null as ((table: string, patch: Record<string, unknown>) => boolean) | null,
+  /** The item rows each booking was last given (replace_booking_items replaces them wholesale). */
+  items: new Map<string, Record<string, unknown>[]>(),
 }))
 
 vi.mock('stripe', () => {
@@ -119,7 +122,12 @@ vi.mock('@/lib/email/booking', () => ({
   maybeSendOperatorAlert: async () => ({ ok: true }),
   resolveOpsRecipients: () => [],
 }))
-vi.mock('@/lib/booking-items', () => ({ replaceBookingItems: async () => ({ error: null }) }))
+vi.mock('@/lib/booking-items', () => ({
+  replaceBookingItems: async (_s: unknown, bookingId: string, rows: Record<string, unknown>[]) => {
+    db.items.set(bookingId, rows.map((r) => ({ ...r })))
+    return { error: null }
+  },
+}))
 vi.mock('@/lib/email/send', () => ({ sendEmail: async () => ({ ok: true }), operatorAlertRecipients: () => [] }))
 vi.mock('@/lib/coupon-redemption', () => ({ consumeCoupon: async () => ({ ok: true }) }))
 vi.mock('@/lib/google-calendar', () => ({
@@ -230,6 +238,7 @@ beforeEach(() => {
   db.calendarMode = 'ok'
   db.onCreate = null
   db.failUpdate = null
+  db.items.clear()
 })
 
 describe('POST /api/transfers/checkout: supersedeBookingId', () => {
@@ -461,5 +470,118 @@ describe('POST /api/transfers/checkout: a ride the gift card settles reaches the
     expect(res.status).toBe(200)
     expect((await res.json()).fullyCoveredByGift).toBe(true)
     errors.mockRestore()
+  })
+})
+
+/**
+ * The flight home's time as the guest typed it (owner, Nov 28 2026; migration
+ * 046, lib/ride-times). Informational: it reaches the booking's item row and
+ * nothing else. Not the price, the cart hash, the PaymentIntent or its
+ * metadata, and never a reason to refuse or fail the checkout.
+ */
+describe('POST /api/transfers/checkout: the flight home as the guest gave it', () => {
+  const home = (passengers: number, extra: Record<string, unknown> = {}) => ({
+    destinationId: DEST, tripType: 'one_way' as const, passengers, fromAirport: false,
+    departureAt: '2027-06-20T11:00', departureFlight: 'AA1235', ...extra,
+  })
+  const homeOrder = (passengers: number, extra: Record<string, unknown> = {}, body: Record<string, unknown> = {}) =>
+    ({ amount: fare(passengers), items: [home(passengers, extra)], customer, ...body })
+  const FLIGHT_KEYS = ['departure_flight_at', 'departure_pickup_calculated_at']
+  const rowOf = (bookingId: string) => db.items.get(bookingId)![0]
+
+  it('valid: stored with the pickup we worked out from it, and the money is exactly what it is without it', async () => {
+    const res = await post(homeOrder(2, { departureFlightAt: '2027-06-20T14:30' }))
+    const data = await res.json()
+    expect(res.status).toBe(200)
+    expect(data.clientSecret).toBeTruthy()
+    const row = rowOf(data.bookingId)
+    expect(row.departure_flight_at).toBe('2027-06-20T14:30:00.000Z')
+    expect(row.departure_pickup_calculated_at).toBe('2027-06-20T11:00:00.000Z')
+    // The pickup itself is the one the guest booked; the booked copy is the database's own (046).
+    expect(row.departure_at).toBe(new Date('2027-06-20T11:00').toISOString())
+    expect(row).not.toHaveProperty('departure_pickup_booked_at')
+
+    // The same ride without a flight time, in a fresh world: identical money, identical identity.
+    const withFlight = { amount: intentOf(data.bookingId).amount, metadata: intentOf(data.bookingId).metadata, hash: bookingRow(data.bookingId).cart_hash, total: bookingRow(data.bookingId).total_paid }
+    db.tables = {}
+    db.intents.clear()
+    db.idem.clear()
+    const plain = await (await post(homeOrder(2))).json()
+    const without = { amount: intentOf(plain.bookingId).amount, metadata: { ...intentOf(plain.bookingId).metadata, booking_id: data.bookingId }, hash: bookingRow(plain.bookingId).cart_hash, total: bookingRow(plain.bookingId).total_paid }
+    expect(withFlight).toEqual(without)
+    expect(withFlight.amount).toBe(Math.round(fare(2) * 100))
+    expect(withFlight.hash).toBe(hashTransferCart([home(2)], Math.round(fare(2) * 100), customer.email))
+    for (const k of FLIGHT_KEYS) expect(rowOf(plain.bookingId)).not.toHaveProperty(k)
+  })
+
+  it('absent: the item row is exactly as it always was', async () => {
+    const data = await (await post(homeOrder(2))).json()
+    expect(Object.keys(rowOf(data.bookingId)).sort()).toEqual([
+      'airport', 'arrival_at', 'arrival_flight', 'booking_id', 'date', 'departure_at', 'departure_flight', 'destination',
+      'experience_id', 'hotel', 'item_type', 'passengers', 'price_per_person', 'title', 'travelers', 'trip_type', 'zone',
+    ])
+  })
+
+  it('invalid or not fitting the pickup: dropped, and the checkout still succeeds with the same charge', async () => {
+    const bad: unknown[] = [
+      'tomorrow at 2', '2027-06-20T14:30Z', '2027-06-20T14:30:00-05:00', '2027-02-30T14:30', '2027-06-20',
+      '2027-06-20T11:00', '2027-06-20T10:59', '2027-06-21T00:00', '', 1782000000000, true, { at: '2027-06-20T14:30' }, ['2027-06-20T14:30'], null,
+    ]
+    for (const v of bad) {
+      db.tables = {}
+      db.intents.clear()
+      db.idem.clear()
+      db.items.clear()
+      const res = await post(homeOrder(2, { departureFlightAt: v }))
+      const data = await res.json()
+      expect(res.status, JSON.stringify(v)).toBe(200)
+      expect(data.clientSecret, JSON.stringify(v)).toBeTruthy()
+      expect(intentOf(data.bookingId).amount).toBe(Math.round(fare(2) * 100))
+      for (const k of FLIGHT_KEYS) expect(rowOf(data.bookingId), JSON.stringify(v)).not.toHaveProperty(k)
+    }
+  })
+
+  it('on a ride with no ride home it is dropped, never refused as a stray leg', async () => {
+    const res = await post(order(2, { items: [{ ...ride(2), departureFlightAt: '2027-06-15T18:00' }] }))
+    const data = await res.json()
+    expect(res.status).toBe(200)
+    expect(data.clientSecret).toBeTruthy()
+    for (const k of FLIGHT_KEYS) expect(rowOf(data.bookingId)).not.toHaveProperty(k)
+  })
+
+  it('a flight changed with the pickup unchanged: the same row and the same intent, and the row holds only the newest request\'s value', async () => {
+    const a = await (await post(homeOrder(2, { departureFlightAt: '2027-06-20T14:30' }))).json()
+    const piA = bookingRow(a.bookingId).stripe_payment_id
+    // The page sends this when the order changed for another reason (its own key never holds the flight).
+    const b = await (await post(homeOrder(2, { departureFlightAt: '2027-06-20T15:00' }, { supersedeBookingId: a.bookingId }))).json()
+    expect(b.bookingId).toBe(a.bookingId)
+    expect(b.clientSecret).toBe(a.clientSecret)
+    expect(bookingRow(a.bookingId).stripe_payment_id).toBe(piA)
+    expect(db.canceled).toEqual([])
+    expect(db.intents.size).toBe(1)
+    expect(bookingRow(a.bookingId).status).toBe('pending')
+    expect(rowOf(a.bookingId).departure_flight_at).toBe('2027-06-20T15:00:00.000Z')
+    expect(rowOf(a.bookingId).departure_pickup_calculated_at).toBe('2027-06-20T11:30:00.000Z')
+    // Then a request without one (an agent's, a reloaded page's): the earlier value is not kept.
+    const c = await (await post(homeOrder(2))).json()
+    expect(c.bookingId).toBe(a.bookingId)
+    expect(c.clientSecret).toBe(a.clientSecret)
+    for (const k of FLIGHT_KEYS) expect(rowOf(a.bookingId)).not.toHaveProperty(k)
+    expect(db.intents.size).toBe(1)
+  })
+
+  it('on a round trip, beside both legs', async () => {
+    const body = {
+      amount: getTransferPrice(DEST, 'round_trip', 2)!,
+      items: [{ destinationId: DEST, tripType: 'round_trip', passengers: 2, fromAirport: true, arrivalAt: '2027-06-15T14:30', arrivalFlight: 'AA1234', departureAt: '2027-06-20T10:00', departureFlight: 'AA1235', departureFlightAt: '2027-06-20T14:30' }],
+      customer,
+    }
+    const data = await (await post(body)).json()
+    const row = rowOf(data.bookingId)
+    expect(row.departure_flight_at).toBe('2027-06-20T14:30:00.000Z')
+    // The guest moved the pickup to 10:00; we had set 11:00.
+    expect(row.departure_pickup_calculated_at).toBe('2027-06-20T11:00:00.000Z')
+    expect(row.departure_at).toBe(new Date('2027-06-20T10:00').toISOString())
+    expect(intentOf(data.bookingId).amount).toBe(Math.round(getTransferPrice(DEST, 'round_trip', 2)! * 100))
   })
 })

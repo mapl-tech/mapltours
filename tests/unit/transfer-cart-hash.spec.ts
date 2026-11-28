@@ -47,3 +47,14 @@ describe('hashTransferCart is the route\'s original hash', () => {
     }
   })
 })
+
+describe('the flight home as the guest gave it is not part of the identity (lib/ride-times)', () => {
+  test('the same ride hashes the same with any flight time, or none', () => {
+    const ride = { destinationId: 'riu-negril', tripType: 'one_way', passengers: 2, fromAirport: false, departureAt: '2027-06-20T11:00', departureFlight: 'AA1235' }
+    const plain = hashTransferCart([ride], 21600, 'guest@example.com')
+    for (const departureFlightAt of ['2027-06-20T14:30', '2027-06-20T15:00', 'garbage', undefined]) {
+      expect(hashTransferCart([{ ...ride, departureFlightAt } as never], 21600, 'guest@example.com')).toBe(plain)
+    }
+    expect(hashTransferCart([{ ...ride, departureAt: '2027-06-20T11:30' }], 21600, 'guest@example.com')).not.toBe(plain)
+  })
+})

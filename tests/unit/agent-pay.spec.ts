@@ -97,13 +97,17 @@ describe('the happy path', () => {
     expect(ip).toBe('203.0.113.9')
     expect(body).toEqual({
       amount: PRICE,
-      items: [{ destinationId: 'riu-negril', tripType: 'round_trip', passengers: 2, fromAirport: true, arrivalAt: '2027-03-05T14:30', arrivalFlight: 'AA1234', departureAt: '2027-03-12T12:35', departureFlight: 'AA1235' }],
+      // The flight home's time rides beside the ride, for the booking's record only (lib/ride-times).
+      items: [{ destinationId: 'riu-negril', tripType: 'round_trip', passengers: 2, fromAirport: true, arrivalAt: '2027-03-05T14:30', arrivalFlight: 'AA1234', departureAt: '2027-03-12T12:35', departureFlight: 'AA1235', departureFlightAt: '2027-03-12T16:05' }],
       customer: { email: 'alex@example.com', firstName: 'Alex', lastName: 'Rivera', phone: '+1 305 555 0142' },
       attribution: { source: 'muse', medium: 'ai_agent', campaign: 'connector', content: 'book_and_pay_transfer', landing: '/mcp', ts: NOW.toISOString(), dnt: '1' },
     })
     expect(r.cancellation).toBe(CANCELLATION_SUMMARY.short)
-    // The paid-booking check keys on exactly what the checkout route hashes.
+    // The paid-booking check keys on exactly what the checkout route hashes, and the flight time is not part of it.
     expect(d.findRideState).toHaveBeenCalledWith(hashTransferCart([(body.items as unknown[])[0] as never], CENTS, 'alex@example.com'))
+    const { departureFlightAt: _flight, ...withoutFlight } = (body.items as Record<string, unknown>[])[0]
+    expect(_flight).toBe('2027-03-12T16:05')
+    expect(d.findRideState).toHaveBeenCalledWith(hashTransferCart([withoutFlight as never], CENTS, 'alex@example.com'))
     expect(d.tooManyAttempts).toHaveBeenCalledWith('203.0.113.9', 'alex@example.com')
     expect(d.retrievePaymentIntent).toHaveBeenCalledWith('pi_ABC123')
     expect(d.confirmPaymentIntent).toHaveBeenCalledTimes(1)

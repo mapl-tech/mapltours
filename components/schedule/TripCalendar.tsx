@@ -55,11 +55,16 @@ function useNow(): number {
  * is, who it is for, and how far off. `action` is the page's one filled
  * button for it (the admin's "Manage dispatch", say).
  */
-export function NextUp({ events, action, empty = 'No upcoming rides or tours. New bookings show here as they come in.', audience = 'admin' }: {
+export function NextUp({ events, action, empty = 'No upcoming rides or tours. New bookings show here as they come in.', audience = 'admin', driverOf }: {
   events: ScheduleEvent[]
   action?: (e: ScheduleEvent) => React.ReactNode
   empty?: string
   audience?: 'admin' | 'driver'
+  /**
+   * Who drives the booking an event belongs to: a name, null for none yet
+   * (said in the warning style), undefined to say nothing about it.
+   */
+  driverOf?: (e: ScheduleEvent) => string | null | undefined
 }) {
   const now = useNow()
   const today = jamaicaDay(now)
@@ -68,6 +73,7 @@ export function NextUp({ events, action, empty = 'No upcoming rides or tours. Ne
   const others = sameDayOthers(events, next).filter((e) => e.kind === 'tour' || (e.at ?? '') > (next.at ?? ''))
   const isTour = next.kind === 'tour'
   const time = isTour ? clockFromHHMM(next.pickupTime) : clock(next.at)
+  const driver = driverOf ? driverOf(next) : undefined
   return (
     <section className="cal-next" aria-label={isTour ? 'Next tour' : 'Next ride'}>
       <div className="cal-next-top">
@@ -89,6 +95,11 @@ export function NextUp({ events, action, empty = 'No upcoming rides or tours. Ne
       <p className="cal-next-meta">
         {[next.party, next.flight ? `flight ${next.flight}` : null, next.ref, 'Jamaica time'].filter(Boolean).join(' · ')}
       </p>
+      {driver !== undefined && (
+        <p className="cal-next-driver">
+          {driver ? <>Driver <strong>{driver}</strong></> : <span className="cal-next-nodriver">No driver yet</span>}
+        </p>
+      )}
       {others.length > 0 && (
         <p className="cal-next-also">
           Also {next.day === today ? 'today' : 'that day'}: {others.slice(0, 2).map((e) => `${e.guest} (${eventWhen(e).toLowerCase()})`).join(', ')}{others.length > 2 ? ` and ${others.length - 2} more` : ''}.

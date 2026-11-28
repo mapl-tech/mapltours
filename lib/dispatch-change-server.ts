@@ -19,6 +19,7 @@ import {
   type GuestOutcome, type PlanWords, type ShownDriver,
 } from '@/lib/dispatch-change-words'
 import { updateBookingInCalendar } from '@/lib/google-calendar'
+import type { LegEdits } from '@/lib/ride-times'
 
 /**
  * Changes saved from the driver portal by a fleet manager (Nov 24 2026): who
@@ -556,18 +557,29 @@ export interface LastChange {
   changeId: string
 }
 
-/** The newest change on each booking, in words, for the portal's cards. */
-export async function lastChanges(svc: Svc, bookingIds: string[]): Promise<Record<string, LastChange>> {
+/**
+ * One read of the change log for the portal's cards: the newest change on
+ * each booking (`last`, in words), and each ride's newest time change per leg
+ * (`legEdits`), which says who moved a pickup or a landing and when
+ * (lib/ride-times). A read that fails leaves both as far as they got.
+ */
+export async function changeLog(svc: Svc, bookingIds: string[]): Promise<{ last: Record<string, LastChange>; legEdits: Record<string, LegEdits> }> {
   const out: Record<string, LastChange> = {}
-  if (!bookingIds.length) return out
+  const legEdits: Record<string, LegEdits> = {}
+  if (!bookingIds.length) return { last: out, legEdits }
   // 100 ids a request: a longer id list can overflow the request address.
   for (let i = 0; i < bookingIds.length; i += 100) {
     const ids = bookingIds.slice(i, i + 100)
     const { data, error } = await svc.from('dispatch_changes')
       .select('id, booking_id, kind, leg, before, after, actor_label, guest_email, created_at')
       .in('booking_id', ids).order('created_at', { ascending: false }).limit(1000)
-    if (error) { console.error('[dispatch-change] last changes not read', error.message); return out }
+    if (error) { console.error('[dispatch-change] last changes not read', error.message); return { last: out, legEdits } }
     for (const r of data ?? []) {
+      // Newest first, so the first time change seen for a leg is its latest.
+      if (r.kind === 'time' && (r.leg === 'arrival' || r.leg === 'departure')) {
+        const e = (legEdits[r.booking_id] ??= {})
+        if (!e[r.leg as Leg]) e[r.leg as Leg] = { by: String(r.actor_label ?? ''), savedAt: String(r.created_at ?? ''), to: typeof r.after?.at === 'string' ? r.after.at : null }
+      }
       if (out[r.booking_id]) continue
       let text: string
       if (r.kind === 'driver' && isDetailsEdit(r.before, r.after)) text = `${firstWord(String(r.after.driver_name))}'s details changed`
@@ -580,6 +592,6 @@ export async function lastChanges(svc: Svc, bookingIds: string[]): Promise<Recor
       }
     }
   }
-  return out
+  return { last: out, legEdits }
 }
 

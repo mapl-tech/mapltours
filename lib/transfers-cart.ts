@@ -33,6 +33,15 @@ export interface TransferCartItem {
   arrivalFlight?: string
   departureAt?: string
   departureFlight?: string
+  /**
+   * When the flight home departs, "YYYY-MM-DDTHH:MM" Jamaica wall clock, as
+   * the guest typed it on the checkout page or their agent gave it. Only a
+   * time somebody stated: a flight time the page works back from a pickup is
+   * never stored here. Informational (lib/ride-times): the checkout sends it
+   * beside the ride for the booking's record, never as part of the order, so
+   * it changes no price, cart hash or PaymentIntent.
+   */
+  departureFlightAt?: string
 }
 
 /**
@@ -154,7 +163,7 @@ export const useTransfersCart = create<TransfersCartStore>()(
                   // the server's flight-number check on a leg the guest is not
                   // actually taking.
                   ...(tripType === 'one_way' && fromAirport
-                    ? { departureAt: undefined, departureFlight: undefined }
+                    ? { departureAt: undefined, departureFlight: undefined, departureFlightAt: undefined }
                     : {}),
                   ...(tripType === 'one_way' && !fromAirport
                     ? { arrivalAt: undefined, arrivalFlight: undefined }

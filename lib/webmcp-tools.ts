@@ -55,6 +55,7 @@ import {
 } from './booking-window'
 import type { CartItem } from './cart'
 import { fitTourToDay, type DayContext } from './day-route'
+import { flightFitsPickup } from './ride-times'
 import {
   experiences,
   getExperienceBySlug,
@@ -97,7 +98,8 @@ export interface AddTourResult {
 /** Side effects the tools may cause, supplied by the component (or a test). */
 export interface WebMcpActions {
   addTransferQuote: (quote: TransferQuote, opts: { fromAirport: boolean }) => string
-  updateTransferItem: (id: string, patch: { arrivalAt?: string; arrivalFlight?: string; departureAt?: string; departureFlight?: string }) => void
+  /** `departureFlightAt`: when the flight home departs, kept with the ride for the booking's record (lib/ride-times). */
+  updateTransferItem: (id: string, patch: { arrivalAt?: string; arrivalFlight?: string; departureAt?: string; departureFlight?: string; departureFlightAt?: string }) => void
   addTour: (exp: Experience, guests: number, date?: string, pickupHotel?: string) => AddTourResult
   navigate: (path: string) => void
   /** Called just before a consequential tool opens checkout, so the
@@ -582,6 +584,10 @@ export function buildWebMcpTools(actions: WebMcpActions): WebMcpTool[] {
       if (arrivalFlight) patch.arrivalFlight = arrivalFlight
       if (departureAt) patch.departureAt = departureAt
       if (departureFlight) patch.departureFlight = departureFlight
+      // The flight time the agent gave, kept with the ride for the booking's
+      // record only (lib/ride-times): when it fits the pickup, else left out.
+      // Never refused, and it changes no price or pickup.
+      if (f.value && legs.hasDepartureLeg && departureAt && flightFitsPickup(departureAt, f.value)) patch.departureFlightAt = f.value
       if (Object.keys(patch).length) actions.updateTransferItem(id, patch)
       actions.onBookingStarted?.('start_transfer_booking')
       actions.navigate('/transfers/checkout')

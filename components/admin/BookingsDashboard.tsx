@@ -117,6 +117,12 @@ function TourItem({ i }: { i: Row }) {
   )
 }
 
+/** The driver a booking names (bookings.driver_name), or null when none is assigned yet. */
+export function assignedDriverName(b: Row): string | null {
+  const n = typeof b?.driver_name === 'string' ? b.driver_name.trim() : ''
+  return n || null
+}
+
 // Exported for tests/unit/attribution-first-touch-dashboard.spec.tsx.
 export function BookingCard({ b, variant, open, onToggle, showType = true, today = jamaicaToday() }: {
   b: Row
@@ -131,7 +137,7 @@ export function BookingCard({ b, variant, open, onToggle, showType = true, today
   const cardRef = useRef<HTMLLIElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const uid = useId()
-  const id = { panel: `${uid}panel`, name: `${uid}name`, sub: `${uid}sub`, meta: `${uid}meta`, side: `${uid}side` }
+  const id = { panel: `${uid}panel`, name: `${uid}name`, sub: `${uid}sub`, meta: `${uid}meta`, side: `${uid}side`, driver: `${uid}driver` }
 
   // Once the card has opened, bring the whole of it into view.
   useEffect(() => {
@@ -182,6 +188,10 @@ export function BookingCard({ b, variant, open, onToggle, showType = true, today
   // A recovery email goes out from the hourly job once a cart is 30 minutes
   // old, so by two hours one that has not gone was skipped.
   const recoveryDue = Date.now() - new Date(b.created_at).getTime() < 2 * 3_600_000
+  // Who drives a paid ride or tour, on the closed card (owner, Nov 28 2026:
+  // "clearly see the driver who is assigned without them having to click").
+  const showDriver = variant === 'paid' && b.status === 'paid'
+  const driverName = assignedDriverName(b)
 
   return (
     <li ref={cardRef} className={open ? 'adm-bk is-open' : 'adm-bk'}>
@@ -192,7 +202,7 @@ export function BookingCard({ b, variant, open, onToggle, showType = true, today
         <button
           type="button" className="adm-bk-head" onClick={onToggle}
           aria-expanded={open} aria-controls={id.panel}
-          aria-labelledby={`${id.name} ${id.sub}`} aria-describedby={`${id.meta} ${id.side}`}
+          aria-labelledby={`${id.name} ${id.sub}`} aria-describedby={showDriver ? `${id.meta} ${id.driver} ${id.side}` : `${id.meta} ${id.side}`}
         >
           <span className="adm-bk-date" aria-hidden="true">
             {firstDate ? (
@@ -212,6 +222,13 @@ export function BookingCard({ b, variant, open, onToggle, showType = true, today
             <span id={id.meta} className="adm-bk-meta" suppressHydrationWarning>
               <span className="adm-nowrap adm-bk-when">{when}</span> · <span className="adm-nowrap">{bookingRef(b.id)}</span> · <span className="adm-nowrap">{variant === 'paid' ? `Paid ${stamp(b.paid_at ?? b.created_at, true)}` : `Started ${ageLabel(b.created_at)}`}</span>
             </span>
+            {showDriver && (
+              <span id={id.driver} className="adm-bk-drv">
+                {driverName
+                  ? <>Driver <span className="adm-bk-drv-name">{driverName}</span></>
+                  : <span className="adm-badge adm-badge--warn">No driver yet</span>}
+              </span>
+            )}
           </span>
           <span id={id.side} className="adm-bk-side">
             <span className="adm-bk-price">{money(b.total_paid)} <span className="adm-bk-cur">{currency}</span></span>
@@ -390,6 +407,8 @@ export default function BookingsDashboard({ bookings, focusId = null }: {
   const inTwoWeeks = upcoming.filter((b) => (nextService(b, today)?.day ?? '') <= soonEnd)
   // Every ride leg and tour day as its own dated event, for the next-up card and the calendar.
   const schedule = useMemo(() => scheduleFromBookings(bookings), [bookings])
+  // Who drives each booking, for the next-up card.
+  const driverById = useMemo(() => new Map(bookings.map((b) => [b.id as string, assignedDriverName(b)])), [bookings])
 
   const stats = [
     { label: 'Upcoming trips', value: String(upcoming.length), sub: `${inTwoWeeks.length} in the next 14 days` },
@@ -462,6 +481,7 @@ export default function BookingsDashboard({ bookings, focusId = null }: {
       {/* The next ride or tour, said first. Its filled button is the next job (dispatch). */}
       <NextUp
         events={schedule}
+        driverOf={(e) => driverById.get(e.bookingId)}
         action={(e) => (
           <>
             {e.kind !== 'tour' && <Link href={`/admin/dispatch/${e.bookingId}`} className="cal-next-btn">Manage dispatch<Arrow /></Link>}

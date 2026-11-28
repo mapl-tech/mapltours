@@ -16,6 +16,7 @@ import { useResultNote } from '@/components/admin/AdminUi'
 import DriverUpdateCard from '@/components/admin/DriverUpdateCard'
 import { bookingDriverColumns, driverOptionLabel, type Driver } from '@/lib/drivers'
 import { sentDriverKey, sentKey } from '@/lib/driver-update'
+import type { RideTimeLine, RideTimes } from '@/lib/ride-times'
 
 const dm = 'var(--font-dm-sans)'
 const ink = 'var(--text-primary, #171614)'
@@ -70,7 +71,22 @@ function CopyBtn({ text, label }: { text: string; label: string }) {
   return <Btn onClick={copy}>{done ? '✓ Copied' : label}</Btn>
 }
 
-export default function DispatchConsole({ booking, stripeFee, driverEmailConfigured = true, drivers = null }: { booking: Bk; stripeFee: number | null; driverEmailConfigured?: boolean; drivers?: Driver[] | null }) {
+/** A leg's times as the guest gave them, as booked, and as changed since (lib/ride-times). */
+function TimesList({ lines }: { lines: RideTimeLine[] }) {
+  return (
+    <ul style={{ listStyle: 'none', margin: '4px 0 0', padding: 0 }}>
+      {lines.map((l) => (
+        <li key={l.text} style={{ fontSize: 13, lineHeight: 1.5, color: l.tone === 'changed' ? amber : soft, fontWeight: l.tone === 'changed' ? 600 : 400, ...tnum }}>{l.text}</li>
+      ))}
+    </ul>
+  )
+}
+
+export default function DispatchConsole({ booking, stripeFee, driverEmailConfigured = true, drivers = null, rideTimes = null }: {
+  booking: Bk; stripeFee: number | null; driverEmailConfigured?: boolean; drivers?: Driver[] | null
+  /** The ride's times as the guest gave them and as booked (migration 046), built on the server. */
+  rideTimes?: RideTimes | null
+}) {
   const b0 = booking
   const [dispatch, setDispatch] = useState<Record<string, string>>((b0.dispatch as Record<string, string>) ?? {})
   const [driver, setDriver] = useState({
@@ -205,6 +221,7 @@ export default function DispatchConsole({ booking, stripeFee, driverEmailConfigu
               <div style={{ fontSize: 14, fontWeight: 600 }}>{AIRPORT}<Arrow place="between" />{leg.hotel}</div>
               <div style={{ fontSize: 13, color: soft, marginTop: 2, ...tnum }}>{jaDate(leg.arrivalAt)}</div>
               <div style={{ fontSize: 13, color: soft, ...tnum }}>Flight lands {jaTime(leg.arrivalAt)}{leg.arrivalFlight ? ` (flight ${leg.arrivalFlight})` : ' (flight TBD)'}</div>
+              {rideTimes?.arrival.length ? <TimesList lines={rideTimes.arrival} /> : null}
               <div style={{ fontSize: 12, color: faint, marginTop: 2, ...tnum }}>Customer usually clears customs ~{ARRIVAL_CLEAR_MIN} min after landing ({jaTime(leg.arrivalAt ? shiftIso(leg.arrivalAt, ARRIVAL_CLEAR_MIN) : null)}).</div>
               <div style={{ marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {arrivalCal && <Btn href={arrivalCal}>📅 Add arrival to Google Calendar</Btn>}
@@ -219,7 +236,14 @@ export default function DispatchConsole({ booking, stripeFee, driverEmailConfigu
               <div style={{ fontSize: 14, fontWeight: 600 }}>{leg.hotel}<Arrow place="between" />{AIRPORT}</div>
               <div style={{ fontSize: 13, color: soft, marginTop: 2, ...tnum }}>{jaDate(leg.departureAt)}</div>
               <div style={{ fontSize: 13, color: soft, ...tnum }}>Hotel pickup {jaTime(leg.departureAt)}{leg.departureFlight ? ` · flight ${leg.departureFlight}` : ''}</div>
-              <div style={{ fontSize: 12, color: amber, marginTop: 2, fontWeight: 600 }}>This is the pickup time the guest requested. Check it against the flight below.</div>
+              {rideTimes?.departure.length ? (
+                <>
+                  <TimesList lines={rideTimes.departure} />
+                  <div style={{ fontSize: 12, color: faint, marginTop: 2 }}>Check the pickup against the flight below.</div>
+                </>
+              ) : (
+                <div style={{ fontSize: 12, color: amber, marginTop: 2, fontWeight: 600 }}>This is the pickup time the guest requested. Check it against the flight below.</div>
+              )}
               <div style={{ marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {departureCal && <Btn href={departureCal}>📅 Add departure to Google Calendar</Btn>}
                 <DayOfBtn bookingId={b.id} leg="departure" sentAt={dispatch.dayof_departure_sent} />

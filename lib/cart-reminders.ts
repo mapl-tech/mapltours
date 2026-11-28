@@ -5,6 +5,7 @@ import { isExperienceDateBookable } from './booking-window'
 import { experiences, getSlug } from './experiences'
 import { legBookable } from './webmcp-tools'
 import { isTourPaused } from './tour-pause'
+import { flightFitsPickup } from './ride-times'
 
 /**
  * The cart reminder follow-ups (owner, Nov 15 2026): three emails per cart.
@@ -94,6 +95,10 @@ export function handoffFromBooking(b: Row): Handoff | null {
     if (!tripType) return null
     const arrivalAt = wallClock(i.arrival_at)
     const departureAt = wallClock(i.departure_at)
+    // The flight home as the guest typed it (migration 046), so the rebuilt
+    // checkout shows their own time again; left off when it does not fit.
+    const flightAt = wallClock(i.departure_flight_at)
+    const departureFlightAt = departureAt && flightAt && flightFitsPickup(departureAt, flightAt) ? flightAt : undefined
     const passengers = Number(i.passengers ?? i.travelers)
     if (!Number.isInteger(passengers) || passengers < 1) return null
     return {
@@ -106,6 +111,7 @@ export function handoffFromBooking(b: Row): Handoff | null {
       ...(i.arrival_flight ? { arrivalFlight: String(i.arrival_flight) } : {}),
       ...(departureAt ? { departureAt } : {}),
       ...(i.departure_flight ? { departureFlight: String(i.departure_flight) } : {}),
+      ...(departureFlightAt ? { departureFlightAt } : {}),
     }
   }
   const exp = experiences.find((e) => e.id === Number(i.experience_id))

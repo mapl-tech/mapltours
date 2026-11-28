@@ -3,7 +3,8 @@ import { driverTrip, driverTour, nextActionAt, transferLegWindow, type DriverTri
 import { bookingIsTheirs, type DriverAccess } from '@/lib/driver-access'
 import { escapeLikePattern } from '@/lib/pg-like'
 import { DRIVER_ROLE_COLS } from '@/lib/driver-access-server'
-import { lastChanges, type LastChange } from '@/lib/dispatch-change-server'
+import { changeLog, type LastChange } from '@/lib/dispatch-change-server'
+import { rideTimes } from '@/lib/ride-times'
 import type { Driver } from '@/lib/drivers'
 
 /**
@@ -81,14 +82,19 @@ export async function loadPortal(svc: Svc, access: Pick<DriverAccess, 'role' | '
 
   if (!fleet) return { trips, tours, drivers: null, changes: null, incomplete }
 
-  const [{ data: drivers, error: dErr }, changes] = await Promise.all([
+  const [{ data: drivers, error: dErr }, log] = await Promise.all([
     svc.from('drivers').select(DRIVER_ROLE_COLS).order('active', { ascending: false }).order('name', { ascending: true }),
-    lastChanges(svc, [...trips.map((t) => t.id), ...tours.map((t) => t.id)]),
+    changeLog(svc, [...trips.map((t) => t.id), ...tours.map((t) => t.id)]),
   ])
   if (dErr) { incomplete = true; console.error('[driver-portal] drivers not read', dErr.message) }
   const list: PortalDriver[] = ((drivers ?? []) as PortalDriver[]).map((d) => ({
     id: d.id, name: d.name, whatsapp: d.whatsapp, vehicle: d.vehicle, colour: d.colour, plate: d.plate,
     email: d.email ?? null, active: d.active, role: d.role === 'fleet_manager' ? 'fleet_manager' : 'driver',
   }))
-  return { trips, tours, drivers: list, changes, incomplete }
+  // The ride's times as the guest gave them, as booked and as changed since
+  // (migration 046), with who changed them: built here, for a fleet manager
+  // only, from the ride item and the change log.
+  const rows = new Map(tripRows.map((b) => [b.id, b]))
+  const timed = trips.map((t) => ({ ...t, times: rideTimes((rows.get(t.id)?.booking_items ?? [])[0], log.legEdits[t.id]) }))
+  return { trips: timed, tours, drivers: list, changes: log.last, incomplete }
 }

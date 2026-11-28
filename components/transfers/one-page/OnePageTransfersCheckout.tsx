@@ -13,7 +13,7 @@ import { normalizeGiftCode } from '@/lib/gift-cards'
 import CodeField from '@/components/checkout/one-page/CodeField'
 import { useI18n } from '@/lib/i18n'
 import {
-  validateTransferForm, orderKey, readCheckoutAnswer, PAYMENT_SERVICE_UNREACHABLE, legsFor, pickupFromFlight, flightFromPickup, formatWallClock, PICKUP_LEAD_TEXT, LEG_TIME_RE, DATETIME_VALUE_FORMAT, incompleteDateMessage, attentionLine, messageOnLeave, reconcileShown, shiftWallClock, type FieldErrors,
+  validateTransferForm, orderKey, readCheckoutAnswer, PAYMENT_SERVICE_UNREACHABLE, legsFor, pickupFromFlight, flightFromPickup, formatWallClock, PICKUP_LEAD_TEXT, LEG_TIME_RE, DATETIME_VALUE_FORMAT, incompleteDateMessage, attentionLine, messageOnLeave, reconcileShown, shiftWallClock, withDepartureFlight, type FieldErrors,
 } from '@/lib/checkout-form'
 import LegalModal from '@/components/checkout/LegalModal'
 import DeferredPaymentPanel, { type IntentResult } from '@/components/checkout/one-page/DeferredPaymentPanel'
@@ -76,16 +76,20 @@ export default function OnePageTransfersCheckout() {
     setMinDateTime(new Date(leadTimeCutoff(new Date()).getTime() - 5 * 3_600_000).toISOString().slice(0, 16))
   }, [])
 
-  // The flight home's departure time lives here, not in the cart: the cart
-  // stores the pickup (what dispatch reads). Seeded from an existing pickup
-  // so a cart filled elsewhere (the transfers page, a browser agent) shows
-  // the flight time it implies.
+  // The flight home's departure time as the field shows it. The cart stores
+  // the pickup (what dispatch reads) and, once somebody states it, the flight
+  // time too (departureFlightAt). Seeded from that stated time, else worked
+  // back from an existing pickup so a cart filled elsewhere (a browser agent,
+  // a booking link) shows the flight time it implies; a worked-back time is
+  // only shown, never sent as the guest's.
   const [flightAt, setFlightAt] = useState<string>('')
   const seeded = useRef(false)
   useEffect(() => {
     if (seeded.current || !item) return
     seeded.current = true
-    if (item.departureAt && LEG_TIME_RE.test(item.departureAt)) setFlightAt(flightFromPickup(item.departureAt))
+    if (item.departureAt && LEG_TIME_RE.test(item.departureAt)) {
+      setFlightAt(item.departureFlightAt && LEG_TIME_RE.test(item.departureFlightAt) ? item.departureFlightAt : flightFromPickup(item.departureAt))
+    }
   }, [item])
 
   // ── One code field: a coupon (checked first) or a gift card. Both are
@@ -131,7 +135,9 @@ export default function OnePageTransfersCheckout() {
   const setFlight = (v: string) => {
     setFlightAt(v)
     setAdjustPickup(false)
-    if (item) updateItem(item.id, { departureAt: v && LEG_TIME_RE.test(v) ? pickupFromFlight(v) : '' })
+    // The pickup follows the flight, and the flight time the guest typed is kept for the booking's record.
+    const typed = !!v && LEG_TIME_RE.test(v)
+    if (item) updateItem(item.id, { departureAt: typed ? pickupFromFlight(v) : '', departureFlightAt: typed ? v : undefined })
     clearError('departureAt')
   }
 
@@ -211,13 +217,16 @@ export default function OnePageTransfersCheckout() {
   const livePricingKey = useRef(pricingKey)
   useEffect(() => { livePricingKey.current = pricingKey }, [pricingKey])
 
-  const runIntent = useCallback(async (payload: Record<string, unknown>): Promise<PostOutcome<IntentResult>> => {
+  // `departureFlightAt` rides in the body only, beside the ride, never in
+  // `payload`: the session keyed this order without it, and pricingKeyOf
+  // below must read the same order the page holds.
+  const runIntent = useCallback(async (payload: Record<string, unknown>, departureFlightAt?: string): Promise<PostOutcome<IntentResult>> => {
     let data: unknown
     try {
       const res = await fetch('/api/transfers/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...payload, attribution: getStoredAttribution() }),
+        body: JSON.stringify({ ...withDepartureFlight(payload, departureFlightAt), attribution: getStoredAttribution() }),
       })
       data = await res.json()
     } catch {
@@ -250,13 +259,21 @@ export default function OnePageTransfersCheckout() {
     return answer
   }, [item, finalTotal, amountCents])
 
+  // The flight home as the guest gave it, sent beside the ride for the
+  // booking's record (lib/ride-times). Bound here to the order this call
+  // sends, and outside the order the session keys on: it cannot change which
+  // intent is reused or what a POST supersedes. A flight changed without
+  // moving the pickup sends no new POST, so the record keeps the time sent
+  // with the last one (tests/unit/one-page-supersede.spec.ts).
+  const departureFlightNote = hasDepartureLeg && item?.departureAt && item.departureFlightAt && LEG_TIME_RE.test(item.departureFlightAt) ? item.departureFlightAt : undefined
+
   /**
    * One request per distinct order, shared by whoever asks first, one POST
    * at a time, each naming the booking it replaces (intent-session.ts): a
    * ride changed after the quiet save (a code, passengers, times) cancels
    * the earlier pending row and its intent instead of stranding them.
    */
-  const createIntent = useCallback((opts?: SendOptions): Promise<IntentResult> => session.send(body, runIntent, opts), [session, body, runIntent])
+  const createIntent = useCallback((opts?: SendOptions): Promise<IntentResult> => session.send(body, (p) => runIntent(p, departureFlightNote), opts), [session, body, runIntent, departureFlightNote])
 
   // ── Save quietly, once, so an abandoned checkout is visible and can be
   //    recovered. Once per page load (each distinct order is its own cart

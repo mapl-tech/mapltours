@@ -4282,6 +4282,10 @@ html:has(.adm-toast) { scroll-padding-bottom: 96px; }
 .adm-bk-meta { font-size: var(--adm-fs-meta); line-height: 1.45; color: var(--adm-faint); font-variant-numeric: tabular-nums; }
 /* The service time is what an operator scans for: it leads the line. */
 .adm-bk-when { color: var(--adm-soft); font-weight: 600; }
+/* Who drives a paid ride or tour, on the closed card; none yet is the warning badge. */
+.adm-bk-drv { font-size: var(--adm-fs-meta); line-height: 1.45; color: var(--adm-soft); }
+.adm-bk-drv-name { color: var(--adm-ink); font-weight: 600; }
+.adm-bk-drv .adm-badge { margin-top: 2px; }
 .adm-bk-side { grid-area: side; display: grid; gap: 4px; justify-items: start; }
 .adm-bk-price { font-size: var(--adm-fs-h3); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .adm-bk-cur { font-size: 0.75rem; font-weight: 600; color: var(--adm-faint); }
@@ -4730,6 +4734,10 @@ button.cal-ev:hover { background: #fff; border-color: var(--cal-edge); }
 .cal-next .cal-next-who { margin-top: 8px; font-size: 1rem; line-height: 1.5; color: rgba(255, 255, 255, 0.94); overflow-wrap: anywhere; }
 .cal-next .cal-next-meta { margin-top: 4px; font-size: 0.875rem; line-height: 1.5; color: rgba(255, 255, 255, 0.72); font-variant-numeric: tabular-nums; }
 .cal-next .cal-next-also { margin-top: 12px; font-size: 0.875rem; line-height: 1.5; color: rgba(255, 255, 255, 0.86); }
+/* Who drives it (admin): the name, or none yet in the admin's warning colours, light on the dark card. */
+.cal-next .cal-next-driver { margin-top: 8px; font-size: 0.875rem; line-height: 1.5; color: rgba(255, 255, 255, 0.86); }
+.cal-next-driver strong { color: #fff; font-weight: 700; }
+.cal-next-nodriver { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 9999px; background: #FFF1D6; color: #7A4F00; font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.02em; }
 .cal-next-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .cal-next-btn {
   display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 20px; border-radius: 9999px;

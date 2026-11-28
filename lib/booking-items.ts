@@ -17,6 +17,19 @@ import type { SupabaseClient } from '@supabase/supabase-js'
  * so shipping this is safe in either order. PostgREST reports the missing
  * function as PGRST202; Postgres itself as 42883.
  */
+/**
+ * Keys a ride item may carry that only migration 046 has columns for (the
+ * flight home as the guest gave it, lib/ride-times). Both RPCs read only the
+ * columns they declare, so 025's simply ignores them; the raw insert below
+ * would fail on them instead. The fallback runs only when no RPC exists, and
+ * 046 creates one, so these columns cannot exist there: they are left out.
+ */
+const COLUMNS_FROM_046 = ['departure_flight_at', 'departure_pickup_calculated_at', 'departure_pickup_booked_at', 'arrival_booked_at']
+
+export function withoutColumnsFrom046(rows: Record<string, unknown>[]): Record<string, unknown>[] {
+  return rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !COLUMNS_FROM_046.includes(k))))
+}
+
 export async function replaceBookingItems(
   supabase: SupabaseClient,
   bookingId: string,
@@ -34,7 +47,7 @@ export async function replaceBookingItems(
     )
     const del = await supabase.from('booking_items').delete().eq('booking_id', bookingId)
     if (del.error) return { error: del.error.message }
-    const ins = await supabase.from('booking_items').insert(rows)
+    const ins = await supabase.from('booking_items').insert(withoutColumnsFrom046(rows))
     if (ins.error) return { error: ins.error.message }
     return { error: null }
   }

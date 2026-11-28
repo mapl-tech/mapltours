@@ -62,6 +62,7 @@ export default function BookHandoff() {
           ...(h.arrivalFlight ? { arrivalFlight: h.arrivalFlight } : {}),
           ...(h.departureAt ? { departureAt: h.departureAt } : {}),
           ...(h.departureFlight ? { departureFlight: h.departureFlight } : {}),
+          ...(h.departureFlightAt ? { departureFlightAt: h.departureFlightAt } : {}),
         })
       }
       router.replace('/transfers/checkout')
