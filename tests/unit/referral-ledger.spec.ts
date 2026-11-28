@@ -1,7 +1,8 @@
 import { describe, test, expect } from 'vitest'
-import { composeReferrerView, composeAdminView, tripLabel, type LedgerRows, type LedgerBooking, type EarningRow } from '@/lib/referrals/ledger'
+import { composeReferrerView, composeAdminView, tripLabel, inSentence, earlierPayoutHolds, type LedgerRows, type LedgerBooking, type EarningRow } from '@/lib/referrals/ledger'
 import type { ReferrerRow } from '@/lib/referrals/access'
 import { TERMS_VERSION } from '@/lib/referrals/rules'
+import { holdFor } from '@/lib/referrals/payout-run'
 
 /**
  * What the referral page and the admin page show (lib/referrals/ledger),
@@ -84,6 +85,21 @@ describe("the referrer's page", () => {
     expect(v.latest).toBe('Latest: we sent you US$5.53 on Nov 30.')
   })
 
+  test("the latest booking reads as a sentence, and a tour's name keeps its capitals", () => {
+    // No payout yet: the newest booking is the latest thing.
+    const r = rows()
+    r.payouts = []
+    r.items = []
+    const ride = composeReferrerView(r, referrer(), NOW).latest!
+    expect(ride).toMatch(/^Latest: a (round-trip|one-way) airport ride booked with CHARELA5 on [A-Z][a-z]{2} \d{1,2}\.$/)
+    expect(inSentence("Dunn's River Falls Climb")).toBe("Dunn's River Falls Climb")
+    expect(inSentence("Dunn's River Falls Climb and 1 more")).toBe("Dunn's River Falls Climb and 1 more")
+    expect(inSentence('Airport ride, round trip')).toBe('a round-trip airport ride')
+    expect(inSentence('Airport ride, one way')).toBe('a one-way airport ride')
+    expect(inSentence('Tour')).toBe('a tour')
+    expect(inSentence('A booking that no longer exists')).toBe('a booking')
+  })
+
   test('nothing about a guest, ever', () => {
     const text = JSON.stringify(v)
     expect(text).not.toMatch(/MAPL-[0-9A-F]{8}/)
@@ -97,6 +113,20 @@ describe("the referrer's page", () => {
     const held = composeReferrerView(rows(), referrer({ payout_hold_until: new Date(at('2026-12-08T00:00')).toISOString() }), NOW)
     expect(held.next).toMatchObject({ block: 'account_hold', holdUntilDay: '2026-12-08' })
     expect(held.account?.onHold).toBe(true)
+  })
+
+  test('the next payout is held while an earlier payout is open, exactly when the run holds it (payout-run holdFor)', () => {
+    const statuses = ['claimed', 'created', 'funded', 'sent', 'failed', 'returned', 'needs_review'] as const
+    for (const status of statuses) for (const resolved_at of [null, '2026-12-01T00:00:00Z']) {
+      const row = { referrer_id: 'r1', status, resolved_at, amount_usd: 5 }
+      expect(earlierPayoutHolds([row])).toBe(holdFor([row], 'r1') !== null)
+    }
+    const open = rows({ payouts: [{ ...rows().payouts[0], status: 'needs_review', resolved_at: null }] })
+    expect(composeReferrerView(open, referrer(), NOW).next.block).toBe('earlier_payout')
+    const settled = rows({ payouts: [{ ...rows().payouts[0], status: 'needs_review', resolved_at: '2026-12-01T00:00:00Z' }] })
+    expect(composeReferrerView(settled, referrer(), NOW).next.block).toBeNull()
+    // A pause still says pause first, as the run checks it first.
+    expect(composeReferrerView(open, referrer({ status: 'paused' }), NOW).next.block).toBe('paused')
   })
 
   test("another referrer's rows never appear", () => {
@@ -131,6 +161,8 @@ describe("the admin's page", () => {
   test('a payout that needs a look, until resolved', () => {
     const r = rows({ payouts: [{ ...rows().payouts[0], status: 'needs_review', error: 'transfer 777 unknown' }] })
     expect(composeAdminView(r, NOW).referrers[0].attention.join(' ')).toMatch(/needs a look in Wise/)
+    // The run's reason is its own sentence, never wrapped as "(...)."
+    expect(composeAdminView(r, NOW).referrers[0].attention.join(' ')).not.toMatch(/\.\)\.|\(\s*\)/)
     const resolved = rows({ payouts: [{ ...rows().payouts[0], status: 'needs_review', resolved_at: '2026-12-01T00:00:00Z' }] })
     expect(composeAdminView(resolved, NOW).referrers[0].attention).toEqual([])
   })

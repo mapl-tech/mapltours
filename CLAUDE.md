@@ -1066,6 +1066,23 @@ Rules, enforced in code:
   
   Routine holds never email: under US$1, a new account's 72 hours, no account yet, a paused partner, or an earlier problem already told. The run plans every day, so they would arrive daily. Each payout email to a partner copies the office.
 - **Times on the admin desk are built from Intl parts.** Safari joins a date and a time with "at", so `toLocaleString` made Safari's text differ from the server's HTML, a hydration error on every load.
+- **The partner page and the desk, redesigned (Nov 28 2026; owner: "the referrals sections need to be more award winning and intuitive").** The small rules live in `lib/referrals/share.ts` (tested in `referral-share.spec.ts`).
+  - **Set-up holds its own step.** Until a partner has a code that is not retired and a Wise account, one card at the top shows four segments ("Step 3 of 4: Create a code") and holds that step's form itself: the first code with one-tap ideas, then the Wise form.
+  - When the last step is saved there, the card stays: all four segments full, the server's answer, a filled Share and Close.
+  - **The next payout is the one large figure.** It is green when due and gold when something holds it.
+  - **Each live code is a ticket.** Share is the filled action: the phone's share sheet, or the words copied where there is none. Copy code sits beside it.
+  - The shared words are `shareMessage`. They end "I earn a commission when you book with my code.", the disclosure the terms ask for in a post (Nov 27 2026).
+  - A paused or held code offers no sharing.
+  - **Bookings are grouped by where the money is:** Coming to you, Paid to you, and a closed Not earned. The group totals are the page's own figures (`earningGroup` mirrors the ledger's WAITING).
+  - A payday still ahead reads "In the payout on Monday, December 21, once the trip has happened." on both pages.
+  - **The desk's partner card:**
+    - A four-step set-up tracker shows only while a step is missing; once set up, it is one quiet line.
+    - A money strip follows, with a moment's mark on any figure an action changed.
+    - Then the state's own actions, and four separate sections: Codes, Bookings, Payouts, and Rate, note and history.
+    - "Live" counts only codes guests can use: "2 live, 1 paused, 1 retired".
+    - "Needs a look" lines open the right section of the right card and focus the partner's name.
+    - After a pause or resume the list re-sorts and focus follows the card.
+    - With payouts on, the payouts sentence is a quiet line, and Needs a look is the only warm block.
 
 Not decided or not built (the owner's):
 - a share link or QR card per code (it would pre-fill the code at checkout);

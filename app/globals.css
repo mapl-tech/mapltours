@@ -4486,6 +4486,77 @@ html:has(.adm-toast) { scroll-padding-bottom: 96px; }
 /* A coupon just made glows once, then settles. */
 @keyframes admNew { from { background-color: var(--adm-warn-bg); border-color: #C9A94E; } to { background-color: #fff; border-color: var(--adm-hairline); } }
 .adm-cp.is-new, .adm-ref-card.is-new { animation: admNew 2.4s var(--ease-out) both; }
+/* The referral desk's partner card (components/admin/ReferralDesk; Nov 28 2026): where they are in set-up, in four
+   steps (two by two in a narrow card, a row from 40rem), their money in one strip, then each part of the record as
+   its own disclosure. The card is the container (.adm-card), so the layout follows the card, not the window. */
+.adm-ref-steps { list-style: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@container (min-width: 40rem) { .adm-ref-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.adm-ref-steps > li { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: start; align-content: start; gap: 2px 8px; min-width: 0; padding: 10px 12px; border: 1px solid var(--adm-hairline); border-radius: var(--r-md); background: var(--adm-panel); }
+.adm-ref-mark { grid-row: span 2; width: 20px; height: 20px; margin-top: 1px; display: grid; place-items: center; border: 2px solid var(--adm-edge); border-radius: 50%; color: #fff; }
+.adm-ref-steps > .is-done { background: #fff; }
+.adm-ref-steps > .is-done .adm-ref-mark { background: var(--adm-ok); border-color: var(--adm-ok); }
+.adm-ref-steps > .is-warn { background: var(--adm-warn-bg); border-color: rgba(122, 79, 0, 0.3); }
+.adm-ref-steps > .is-warn .adm-ref-mark { border-color: var(--adm-warn); }
+.adm-ref-step-name { font-size: var(--adm-fs-body); font-weight: 700; line-height: 1.3; }
+.adm-ref-step-note { font-size: var(--adm-fs-meta); line-height: 1.35; color: var(--adm-soft); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.adm-ref-steps > .is-warn .adm-ref-step-note { color: var(--adm-warn); font-weight: 600; }
+/* The money strip: hairlines are the gaps showing the border colour; the next payout spans the strip in a narrow card. */
+.adm-ref-money { margin: 20px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--adm-hairline); border: 1px solid var(--adm-hairline); border-radius: var(--r-md); overflow: hidden; }
+.adm-ref-money > div { position: relative; min-width: 0; padding: 10px 12px; background: #fff; }
+/* A figure an action just changed: a gold wash that fades (opacity only); held still, then gone, under reduced motion. */
+.adm-ref-money > .is-moved::after { content: ''; position: absolute; inset: 0; background: rgba(201, 169, 78, 0.2); pointer-events: none; }
+@keyframes admRefFade { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) { .adm-ref-money > .is-moved::after { animation: admRefFade 2.4s var(--ease-out) forwards; } }
+.adm-ref-money > :first-child { grid-column: 1 / -1; }
+@container (min-width: 40rem) {
+  .adm-ref-money { grid-template-columns: 1.6fr repeat(4, minmax(0, 1fr)); }
+  .adm-ref-money > :first-child { grid-column: auto; }
+}
+.adm-ref-money dt { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--adm-faint); }
+.adm-ref-money dd { margin: 2px 0 0; font-size: var(--adm-fs-ui); font-weight: 700; line-height: 1.35; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.adm-ref-money > .is-held dd { color: var(--adm-warn); }
+.adm-ref-money-sub { display: block; font-size: var(--adm-fs-meta); font-weight: 500; color: var(--adm-soft); }
+/* Each part of the record, a 48px row that opens on its own; the chevron is drawn and turns. */
+.adm-ref-more { margin-top: 16px; border-top: 1px solid var(--adm-hairline); }
+.adm-ref-sec { border-bottom: 1px solid var(--adm-hairline); }
+.adm-ref-sec:last-child { border-bottom: 0; }
+.adm-ref-sec > summary { display: flex; align-items: center; gap: 8px; min-height: 48px; list-style: none; cursor: pointer; font-size: var(--adm-fs-ui); font-weight: 700; color: var(--adm-ink); border-radius: var(--r-sm); }
+.adm-ref-sec > summary::-webkit-details-marker { display: none; }
+.adm-ref-sec > summary::after { content: ''; flex: 0 0 auto; width: 8px; height: 8px; margin: 0 6px 4px auto; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform var(--adm-open) var(--ease-out); }
+.adm-ref-sec[open] > summary::after { margin-bottom: -4px; transform: rotate(-135deg); }
+.adm-ref-sec > summary:hover { background: var(--adm-panel); }
+.adm-ref-sec-in { padding: 4px 0 20px; }
+.adm-ref-jump { display: inline-flex; align-items: center; min-height: 44px; margin-top: 2px; font-size: var(--adm-fs-body); }
+/* Blocks of the card are carried apart by space: 8px inside a block, 20px between blocks. */
+.adm-ref-actions { margin-top: 20px; }
+.adm-ref-ask { margin-top: 12px; }
+.adm-ref-block { margin-top: 20px; }
+.adm-ref-under { margin-top: 8px; }
+.adm-ref-gap { margin-top: var(--adm-gap); }
+.adm-ref-group { margin-top: var(--adm-group); }
+.adm-ref-after { margin-top: 16px; }
+.adm-ref-flush { margin-top: 0; }
+.adm-ref-end { align-items: flex-end; }
+.adm-ref-test-field { flex: 1 1 16rem; max-width: 24rem; }
+.adm-ref-code { letter-spacing: 0.06em; }
+.adm-ref-booking-link { display: inline-flex; align-items: center; min-height: 44px; }
+.adm-ref-note { max-width: 42.5rem; }
+/* Payouts running: a quiet line with a green dot, so the only warm block at the top is Needs a look. */
+.adm-ref-live { display: flex; align-items: flex-start; gap: 8px; max-width: 42.5rem; margin-top: 12px; font-size: var(--adm-fs-meta); line-height: 1.45; color: var(--adm-soft); }
+.adm-ref-live::before { content: ''; flex: 0 0 8px; height: 8px; margin-top: 0.45em; border-radius: 50%; background: var(--adm-ok); }
+.adm-ref-rate { align-items: flex-end; }
+.adm-ref-rate-field { flex: 0 1 10rem; }
+.adm-ref-rate-help { flex-basis: 100%; margin-top: 0; }
+/* A partner who is fully set up: one quiet line instead of the four steps. */
+.adm-ref-ready { margin: 20px 0 0; display: flex; align-items: flex-start; gap: 8px; font-size: var(--adm-fs-body); line-height: 1.45; }
+.adm-ref-ready strong { font-weight: 700; }
+.adm-ref-mark--on { flex: 0 0 20px; background: var(--adm-ok); border-color: var(--adm-ok); }
+/* The strip's labels, the most-read small text on the card, one step larger on a phone or touch screen. */
+@media (max-width: 37.5rem), (pointer: coarse) { .adm-ref-money dt { font-size: 0.8125rem; } }
+/* A section's content settles in when it opens (shutting is instant). */
+@keyframes admRefOpen { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) { .adm-ref-sec[open] > .adm-ref-sec-in { animation: admRefOpen var(--adm-open) var(--ease-out) both; } }
+@media (prefers-reduced-motion: reduce) { .adm-ref-sec > summary::after { transition: none; } }
 
 /* ── Admin: gift cards (components/admin/GiftCardDesk.tsx) ──
    Search first; each card leads with its code, its state and what is left,
@@ -5110,24 +5181,28 @@ p.fm-diff-row { margin: 0; }
 }
 
 
-/* ── Referrals (/referrals, components/referrals; Nov 26 2026) ─────────────
-   A partner's page, not a shop: its own slim bar, a calm single column (880px
-   at most), white cards with the confirmation page's hairline gold top, and
-   one filled button per card. Type on the --fs scale; inputs 16px and 48px
-   tall; every control 44px or more and 8px apart; text colours AAA on their
-   grounds (the --text-* and --emerald / --gold-text tokens). No card clips
-   its contents, so the site's 2px focus ring is never cut. */
+/* ── Referrals (/referrals, components/referrals; Nov 26 2026, redesigned Nov 28 2026) ─────────────
+   A partner's page, not a shop: its own slim bar, a calm single column (880px at most), white cards
+   with the confirmation page's hairline gold top and a real heading each. The next set-up step sits
+   at the top in one card; the next payout is the one large figure; each code is a ticket with Copy
+   and Share. Type on the --fs scale; inputs 16px and 48px tall; every control 44px or more and 8px
+   apart; text colours AAA on their grounds (the --text-* and --emerald / --gold-text tokens). No card
+   clips its contents, so the site's 2px focus ring is never cut. */
 .ref-page {
   --ref-field-edge: #857F75;  /* 3.97:1 on white, 3.77:1 on --bg-warm (1.4.11 needs 3:1) */
   --ref-live-bg:    #E7F2EC;  /* under --emerald: 7.57:1 */
   --ref-held-bg:    #FBF1DC;  /* under --gold-text: 7.72:1 */
   --ref-danger-bg:  #FBEAEC;  /* under --danger: 6.31:1 */
+  --ref-ask-bg:     #FFF7F8;  /* under --danger: 7.0:1; under --text-primary: 17:1 */
+  --ref-track:      rgba(23, 22, 20, 0.12);  /* an unfinished set-up segment (the words carry the step) */
   min-height: 100dvh;
   background: var(--bg-warm);
   color: var(--text-primary);
   font-family: var(--font-dm-sans);
 }
 .ref-page :is(input, select, button, a, textarea, summary) { scroll-margin-top: 96px; scroll-margin-bottom: 24px; }
+/* On a phone, held at arm's length, the page's secondary text is one step larger (labels stay 12px, inputs 16px). */
+@media (max-width: 599px) { .ref-page { --fs-body-sm: 14px; --fs-body: 15px; --fs-body-lg: 16px; } }
 .ref-bar { position: sticky; top: 0; z-index: 20; background: rgba(250, 249, 247, 0.94); border-bottom: 1px solid var(--border); }
 @supports (backdrop-filter: blur(8px)) { .ref-bar { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); } }
 .ref-bar-in { max-width: 880px; margin: 0 auto; min-height: 64px; padding: 8px 16px; display: flex; align-items: center; gap: var(--sp-3); }
@@ -5150,6 +5225,8 @@ p.fm-diff-row { margin: 0; }
 
 .ref-eyebrow { margin: 0 0 var(--sp-3); font-size: var(--fs-label); font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: var(--emerald); }
 .ref-h1 { margin: 0 0 var(--sp-3); font-size: var(--fs-h1); font-weight: 700; line-height: 1.08; letter-spacing: -0.02em; text-wrap: balance; }
+/* On the page a partner comes back to, the title steps back so the next payout's figure leads. */
+.ref-h1--dash { font-size: clamp(1.75rem, 3.2vw, 2.25rem); }
 .ref-lead { margin: 0 0 var(--sp-5); max-width: 36rem; font-size: var(--fs-body-xl); line-height: 1.55; color: var(--text-secondary); text-wrap: pretty; }
 .ref-latest {
   display: flex; align-items: flex-start; gap: var(--sp-2); margin: 0 0 var(--sp-5);
@@ -5157,55 +5234,91 @@ p.fm-diff-row { margin: 0; }
 }
 .ref-latest::before { content: ''; flex: 0 0 8px; height: 8px; margin-top: 7px; border-radius: 50%; background: var(--emerald); }
 
-/* Cards */
-.ref-card { position: relative; margin: 0 0 var(--sp-4); background: #fff; border: 1px solid var(--border); border-radius: var(--r-xl); box-shadow: var(--shadow-sm); }
+/* Cards: a heading each, the gold hairline on top. */
+.ref-card { position: relative; margin: 0 0 var(--sp-5); background: #fff; border: 1px solid var(--border); border-radius: var(--r-xl); box-shadow: var(--shadow-sm); }
 .ref-card::before {
   content: ''; position: absolute; top: 0; left: var(--sp-5); right: var(--sp-5); height: 2px;
   background: linear-gradient(90deg, transparent, var(--gold) 50%, transparent); opacity: 0.5; pointer-events: none;
 }
-.ref-card-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); padding: 14px var(--sp-5); border-bottom: 1px solid var(--border); }
-.ref-card-title { margin: 0; font-size: var(--fs-label); font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: var(--text-tertiary); }
-.ref-card-meta { margin-left: auto; font-size: var(--fs-body-sm); font-weight: 600; color: var(--text-tertiary); }
+.ref-card-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); padding: var(--sp-5) var(--sp-5) 0; }
+.ref-card-title { margin: 0; font-size: var(--fs-h4); font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; color: var(--text-primary); }
+.ref-card-meta { margin-left: auto; font-size: var(--fs-body); font-weight: 600; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
 .ref-card-body { padding: var(--sp-4) var(--sp-5) var(--sp-5); }
 .ref-card-ask { margin: 0 0 var(--sp-1); font-size: var(--fs-h4); font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; }
-.ref-card-lead { margin: 0 0 var(--sp-4); max-width: 34rem; font-size: var(--fs-body-lg); line-height: 1.55; color: var(--text-secondary); text-wrap: pretty; }
-@media (max-width: 479px) { .ref-card-head, .ref-card-body { padding-left: var(--sp-4); padding-right: var(--sp-4); } }
-
-/* The setup checklist: four steps, the first already done (signing in counted). */
-.ref-steps { list-style: none; margin: 0; padding: 0; counter-reset: ref-step; }
-.ref-step { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 2px var(--sp-3); padding: var(--sp-3) 0; border-bottom: 1px solid var(--border); }
-.ref-step:last-child { border-bottom: 0; }
-.ref-step-mark {
-  grid-row: span 2; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
-  border: 2px solid var(--ref-field-edge); color: var(--text-tertiary); font-size: var(--fs-body-sm); font-weight: 700;
+.ref-card-lead { margin: 0 0 var(--sp-4); max-width: 36rem; font-size: var(--fs-body-lg); line-height: 1.55; color: var(--text-secondary); text-wrap: pretty; }
+@media (max-width: 479px) {
+  .ref-card-head { padding: var(--sp-4) var(--sp-4) 0; }
+  .ref-card-body { padding: var(--sp-3) var(--sp-4) var(--sp-5); }
 }
-.ref-step--done .ref-step-mark { background: var(--emerald); border-color: var(--emerald); color: #fff; }
-.ref-step--now .ref-step-mark { border-color: var(--accent); color: var(--text-primary); }
-.ref-step-title { font-size: var(--fs-body-lg); font-weight: 600; line-height: 1.35; }
-.ref-step--done .ref-step-title { color: var(--text-secondary); }
-.ref-step-note { font-size: var(--fs-body); line-height: 1.45; color: var(--text-secondary); }
+/* The next set-up step: the one card that asks for something, so it stands a little forward. */
+.ref-setup { border-color: rgba(201, 169, 78, 0.55); box-shadow: var(--shadow-md); }
+.ref-setup .ref-card-body { padding-top: var(--sp-5); }
+@media (max-width: 479px) { .ref-setup .ref-card-body { padding-top: var(--sp-4); } }
 
-/* The four figures: 2 by 2 on a phone, a row from 720px. Tabular numbers. */
-.ref-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); margin: 0 0 var(--sp-4); }
-@media (min-width: 720px) { .ref-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.ref-tile { min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-4); background: #fff; border: 1px solid var(--border); border-radius: var(--r-lg); }
-.ref-tile--next { background: var(--ref-live-bg); border-color: rgba(18, 86, 58, 0.25); }
-.ref-tiles dd { margin: 0; }
-/* From a tablet, groups are carried by space as well as borders: 24px between the figures and the cards, and between cards.
-   After both base rules (.ref-card and .ref-tiles), or the later one wins and the figures keep 16px. */
-@media (min-width: 768px) { .ref-card, .ref-tiles { margin-bottom: var(--sp-5); } }
-.ref-tile-label { font-size: var(--fs-label); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-tertiary); }
-.ref-tile--next .ref-tile-label { color: var(--emerald); }
-.ref-tile-value { font-size: clamp(1.375rem, 3.6vw, 1.75rem); font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.ref-tile-note { font-size: var(--fs-body-sm); line-height: 1.4; color: var(--text-secondary); }
-.ref-tile--next .ref-tile-note { color: var(--emerald); }
+/* Set-up progress: four segments and the next step in words; from 640px every segment carries its name. */
+.ref-progress { margin: 0 0 var(--sp-5); }
+.ref-card .ref-progress { margin-bottom: var(--sp-4); }
+.ref-progress-label { margin: 0 0 var(--sp-3); font-size: var(--fs-body-lg); font-weight: 500; line-height: 1.4; letter-spacing: 0; color: var(--text-secondary); text-wrap: balance; }
+.ref-progress-label strong { font-weight: 700; color: var(--text-primary); }
+h2.ref-progress-label { font-size: var(--fs-h4); letter-spacing: -0.01em; }
+.ref-progress-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.ref-progress-steps li { position: relative; min-width: 0; padding-top: 6px; }
+.ref-progress-steps li::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 6px; border-radius: 3px; background: var(--ref-track); }
+.ref-progress-steps li.is-done::before { background: var(--emerald); }
+.ref-progress-steps li.is-now::before { background: linear-gradient(90deg, var(--gold) 50%, var(--ref-track) 50%); }
+.ref-progress-name { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+@media (min-width: 640px) {
+  .ref-progress-steps li { padding-top: 14px; }
+  .ref-progress-name { position: static; display: block; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; font-size: var(--fs-body-sm); font-weight: 500; line-height: 1.35; color: var(--text-tertiary); }
+  .ref-progress-steps .is-done .ref-progress-name { color: var(--emerald); font-weight: 600; }
+  .ref-progress-steps .is-now .ref-progress-name { color: var(--text-primary); font-weight: 700; }
+}
+
+/* The worked example, as a receipt: price, what guests pay with the code, what the partner earns. */
+.ref-example { margin: 0; padding: var(--sp-2) var(--sp-5); background: var(--bg-warm); border: 1px solid var(--border); border-radius: var(--r-lg); }
+.ref-example-what { padding: var(--sp-3) 0 var(--sp-1); font-size: var(--fs-body); font-weight: 600; line-height: 1.4; color: var(--text-secondary); }
+.ref-receipt { margin: 0; }
+.ref-receipt > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-3) 0; border-top: 1px dashed rgba(23, 22, 20, 0.22); }
+.ref-receipt > div:first-child { border-top: 0; }
+.ref-receipt dt { min-width: 0; font-size: var(--fs-body-lg); line-height: 1.4; color: var(--text-secondary); }
+.ref-receipt dd { margin: 0; text-align: right; font-size: var(--fs-body-lg); font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ref-receipt-sub { display: block; margin-top: 2px; font-size: var(--fs-body-sm); font-weight: 500; color: var(--text-tertiary); }
+.ref-receipt-you dt { font-weight: 700; color: var(--emerald); }
+.ref-receipt-you dd { font-size: 1.375rem; color: var(--emerald); }
+@media (max-width: 479px) { .ref-example { padding: var(--sp-1) var(--sp-4); } }
+
+/* The figures: the next payout is the one large number; the rest are rows on a phone, tiles from 720px. */
+.ref-summary { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); margin: 0 0 var(--sp-5); }
+.ref-summary dl, .ref-summary dd { margin: 0; }
+.ref-sum-hero { padding: var(--sp-5); background: var(--ref-live-bg); border: 1px solid rgba(18, 86, 58, 0.22); border-radius: var(--r-xl); }
+.ref-sum-hero dt, .ref-sum-item dt { font-size: 13px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-tertiary); }
+.ref-sum-hero dt { color: var(--emerald); }
+.ref-sum-hero .ref-sum-value { margin-top: var(--sp-1); font-size: clamp(2.5rem, 10vw, 3rem); font-weight: 700; line-height: 1.05; letter-spacing: -0.02em; color: var(--emerald); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ref-sum-hero .ref-sum-note { margin-top: var(--sp-2); font-size: var(--fs-body-lg); font-weight: 600; line-height: 1.4; color: var(--emerald); }
+.ref-sum-to { margin-top: 2px; font-size: var(--fs-body); line-height: 1.4; color: var(--emerald); }
+/* A payout something is holding (no account yet, a new account's three days, a pause): the waiting colours, not the paid ones. */
+.ref-sum-hero--held { background: var(--ref-held-bg); border-color: rgba(90, 74, 22, 0.25); }
+.ref-sum-hero--held dt, .ref-sum-hero--held .ref-sum-value, .ref-sum-hero--held .ref-sum-note { color: var(--gold-text); }
+.ref-sum-rest { padding: 0 var(--sp-4); background: #fff; border: 1px solid var(--border); border-radius: var(--r-xl); }
+.ref-sum-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px var(--sp-3); padding: var(--sp-3) 0; border-bottom: 1px solid var(--border); }
+.ref-sum-item:last-child { border-bottom: 0; }
+.ref-sum-item dt { grid-column: 1; grid-row: 1; }
+.ref-sum-item .ref-sum-value { grid-column: 2; grid-row: 1 / span 2; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.01em; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ref-sum-item .ref-sum-note { grid-column: 1; grid-row: 2; font-size: var(--fs-body-sm); line-height: 1.4; color: var(--text-secondary); }
+@media (min-width: 720px) {
+  .ref-summary { grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); }
+  .ref-sum-rest { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); padding: 0; background: none; border: 0; }
+  .ref-sum-item { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-1); padding: var(--sp-4); background: #fff; border: 1px solid var(--border); border-radius: var(--r-lg); }
+  .ref-sum-item:last-child { border-bottom: 1px solid var(--border); }
+  .ref-sum-item .ref-sum-value { text-align: left; font-size: clamp(1.375rem, 2.4vw, 1.625rem); }
+}
 
 /* Fields */
 .ref-form { display: block; }
 .ref-field { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; margin: 0 0 var(--sp-4); }
 .ref-label { font-size: var(--fs-body); font-weight: 600; line-height: 1.3; color: var(--text-primary); }
 .ref-opt { font-weight: 400; color: var(--text-tertiary); }
-.ref-hint { margin: 0; max-width: 34rem; font-size: var(--fs-body); line-height: 1.45; color: var(--text-tertiary); text-wrap: pretty; }
+.ref-hint { margin: 0; max-width: 36rem; font-size: var(--fs-body); line-height: 1.45; color: var(--text-tertiary); text-wrap: pretty; }
 .ref-input, .ref-select {
   width: 100%; height: 48px; margin-top: var(--sp-1); padding: 0 14px;
   font-family: var(--font-dm-sans); font-size: 16px; color: var(--text-primary);
@@ -5255,6 +5368,27 @@ p.fm-diff-row { margin: 0; }
 .ref-choice:active { background: var(--surface); }
 .ref-text-btn[aria-disabled='true'] { opacity: 0.55; cursor: not-allowed; }
 .ref-text-btn--danger { color: var(--danger); }
+.ref-text-btn--quiet { font-weight: 500; color: var(--text-secondary); }
+/* Copy, Share: outlined pills with a drawn icon; a moment of green, and "Copied", once it worked. */
+.ref-pill {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); min-height: 48px; padding: 0 var(--sp-4);
+  font-family: var(--font-dm-sans); font-size: var(--fs-body-lg); font-weight: 600; line-height: 1; color: var(--text-primary);
+  background: #fff; border: 1px solid var(--ref-field-edge); border-radius: 9999px; cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.ref-pill svg { flex: 0 0 18px; }
+.ref-pill:hover { background: var(--bg-warm); border-color: var(--text-secondary); }
+.ref-pill:active { transform: scale(0.97); background: var(--surface); }
+/* Share is the action that brings bookings: the one filled pill in a code's row. */
+.ref-pill--main { background: var(--accent); border-color: var(--accent); color: #fff; }
+.ref-pill--main:hover { background: #2E2C28; border-color: #2E2C28; }
+.ref-pill--main:active { background: #000; }
+/* Change account uses the same pill; full width on a phone like the page's other buttons (.ref-actions--stack). */
+.ref-actions .ref-pill.ref-btn { padding: 0 var(--sp-5); }
+.ref-pill[data-done] { background: var(--ref-live-bg); border-color: rgba(18, 86, 58, 0.5); color: var(--emerald); }
+.ref-swap { display: inline-grid; }
+.ref-swap > span { grid-area: 1 / 1; text-align: center; }
+.ref-swap > .is-hidden { visibility: hidden; }
 .ref-status { margin: var(--sp-2) 0 0; font-size: var(--fs-body); font-weight: 600; line-height: 1.45; color: var(--emerald); }
 .ref-status:empty { margin: 0; }
 .ref-status--error { color: var(--danger); }
@@ -5268,36 +5402,39 @@ p.fm-diff-row { margin: 0; }
 .ref-chip--off { background: var(--surface); color: var(--text-tertiary); }
 .ref-chip--bad { background: var(--ref-danger-bg); color: var(--danger); }
 
-/* Codes */
-.ref-codes { list-style: none; margin: 0 0 var(--sp-2); padding: 0; }
-.ref-code { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-3); align-items: center; padding: var(--sp-4) 0; border-bottom: 1px solid var(--border); }
-.ref-code:first-child { padding-top: 0; }
-.ref-code-name { font-size: 1.25rem; font-weight: 700; letter-spacing: 0.06em; line-height: 1.25; overflow-wrap: anywhere; }
-.ref-code-label { grid-column: 1 / -1; font-size: var(--fs-body); color: var(--text-secondary); }
-.ref-code-stats { grid-column: 1 / -1; margin: 0; font-size: var(--fs-body); line-height: 1.45; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-.ref-code-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-left: -6px; }
-/* Four actions on one row at 390px: 6px inside each target, 8px between them (still 44px tall, 8px apart). */
-.ref-code-actions .ref-text-btn { padding: 0 6px; }
-/* Sharing leads; managing the code (pause, resume, retire) is quieter and sits after it, to the right when there is room. */
-.ref-text-btn--quiet { font-weight: 500; color: var(--text-secondary); }
-/* Pause or Resume and Retire are one group: when the row is too narrow for all four, the pair wraps together
-   (still on the right), never one of them alone. */
-.ref-code-actions .ref-manage { display: inline-flex; flex-wrap: wrap; gap: var(--sp-2); margin-left: auto; }
-/* Retire's question takes its own line in the row, under the share actions, its two answers right after it:
-   beside it in a wide card, under it when they do not fit. It sits in the row's grid, not in the actions, so its
-   one-line width can never stretch a narrow card. Pulled 6px left like the actions, so the answers' text lines
-   up with the card; the question is text, so it steps back in. */
-.ref-retire-ask { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2); margin-left: -6px; }
-.ref-retire-ask .ref-text-btn { padding: 0 6px; }
-.ref-retire-ask .ref-hint { flex: 0 1 auto; margin: 0 var(--sp-2) 0 6px; }
-/* The row follows the card, not the window: in a narrow card the actions are an even two by two. */
-.ref-codes { container: ref-codes / inline-size; }
-@container ref-codes (max-width: 321px) {
-  .ref-code-actions { display: grid; grid-template-columns: repeat(2, max-content); column-gap: var(--sp-3); }
-  .ref-code-actions .ref-manage { display: contents; }
+/* Codes: each a ticket (the code in a dashed coupon edge, selectable in one tap), then what it has done, then Copy and Share.
+   Managing it (pause, resume, retire) is quieter and sits after them, to the right when there is room. */
+.ref-codes { list-style: none; margin: 0; padding: 0; container: ref-codes / inline-size; }
+/* 16px under the row: the quiet text buttons' own 44px boxes already hold about 14px of space under their words. */
+.ref-code { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); padding: var(--sp-5) 0 var(--sp-4); border-bottom: 1px solid var(--border); }
+.ref-code:first-child { padding-top: var(--sp-1); }
+.ref-code-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+.ref-ticket { display: inline-flex; align-items: center; min-height: 48px; max-width: 100%; padding: var(--sp-2) var(--sp-4); background: var(--bg-warm); border: 1.5px dashed var(--ref-field-edge); border-radius: var(--r-md); }
+.ref-ticket--off { background: var(--surface); }
+.ref-code-name { font-size: 1.375rem; font-weight: 700; line-height: 1.2; letter-spacing: 0.08em; overflow-wrap: anywhere; -webkit-user-select: all; user-select: all; }
+.ref-ticket--off .ref-code-name { color: var(--text-secondary); }
+.ref-code-label { margin: 0; font-size: var(--fs-body); font-weight: 600; line-height: 1.4; color: var(--text-secondary); }
+.ref-code-stats, .ref-code-off { margin: 0; font-size: var(--fs-body); line-height: 1.45; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.ref-code-foot { margin-top: var(--sp-1); }
+.ref-code-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.ref-code-foot > .ref-retire-ask { margin-top: var(--sp-2); }
+.ref-share { display: inline-flex; flex-wrap: wrap; gap: var(--sp-2); }
+.ref-manage { display: inline-flex; flex-wrap: wrap; gap: var(--sp-2); margin-left: auto; }
+/* A paused or held code has nothing to share: its managing pair starts the line, its words in line with the card's. */
+.ref-code-actions > .ref-manage:only-child { margin-left: calc(-1 * var(--sp-2)); }
+/* In a narrow card the managing pair takes its own line under Copy and Share, its words in line with the card's. */
+@container ref-codes (max-width: 479px) {
+  .ref-manage { margin-left: calc(-1 * var(--sp-2)); }
+  .ref-code-actions > .ref-share + .ref-manage { flex-basis: 100%; }
 }
+/* Retire's question takes the row's place for the two buttons, in a box of its own: the answer that keeps the code is focused first. */
+.ref-retire-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2); padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4); background: var(--ref-ask-bg); border: 1px solid rgba(176, 0, 32, 0.28); border-radius: var(--r-md); }
+.ref-retire-ask .ref-hint { flex: 1 1 14rem; margin: var(--sp-2) 0; color: var(--text-primary); font-weight: 600; }
+.ref-retire-ask .ref-text-btn:hover:not([aria-disabled='true']) { background: #fff; }
+.ref-code-inline { font-weight: 700; letter-spacing: 0.06em; color: var(--text-primary); }
 .ref-new { padding-top: var(--sp-4); }
-.ref-new-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-2) var(--sp-3); }
+.ref-new--first { padding-top: 0; }
+.ref-new-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-2) var(--sp-3); }
 .ref-new-row .ref-field { flex: 1 1 220px; margin-bottom: 0; }
 .ref-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: var(--sp-2) 0 0; font-size: var(--fs-body); color: var(--text-tertiary); }
 .ref-suggest button {
@@ -5305,10 +5442,25 @@ p.fm-diff-row { margin: 0; }
   color: var(--text-primary); background: var(--bg-warm); border: 1px dashed var(--ref-field-edge); border-radius: 9999px; cursor: pointer;
 }
 .ref-suggest button:hover { background: #fff; border-style: solid; }
+.ref-add {
+  display: flex; align-items: center; justify-content: center; gap: var(--sp-2); width: 100%; min-height: 48px; margin-top: var(--sp-4);
+  font-family: var(--font-dm-sans); font-size: var(--fs-body-lg); font-weight: 600; color: var(--text-primary);
+  background: none; border: 1.5px dashed var(--ref-field-edge); border-radius: var(--r-md); cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+.ref-add:hover { background: var(--bg-warm); border-style: solid; }
+.ref-add:active { background: var(--surface); }
 .ref-retired { margin-top: var(--sp-3); }
 .ref-retired summary { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--fs-body); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 
-/* Earnings and payouts */
+/* Bookings, grouped by where the money is; payouts */
+.ref-group + .ref-group { margin-top: var(--sp-6); }
+.ref-group-title {
+  display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); margin: 0 0 var(--sp-3); padding-bottom: var(--sp-2);
+  border-bottom: 1px solid var(--border); font-size: 13px; font-weight: 700; line-height: 1.4; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-tertiary);
+}
+.ref-group-total { font-size: var(--fs-body-lg); font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.ref-group--none > summary { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--fs-body); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .ref-list { list-style: none; margin: 0; padding: 0; }
 .ref-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--sp-3); padding: var(--sp-3) 0; border-bottom: 1px solid var(--border); }
 .ref-item:first-child { padding-top: 0; }
@@ -5321,15 +5473,40 @@ p.fm-diff-row { margin: 0; }
 .ref-item-sub { grid-column: 1 / -1; font-size: var(--fs-body); line-height: 1.45; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .ref-item-state { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); margin-top: var(--sp-1); font-size: var(--fs-body); line-height: 1.45; color: var(--text-secondary); }
 .ref-more { margin-top: var(--sp-3); }
-.ref-empty { margin: 0; font-size: var(--fs-body-lg); line-height: 1.55; color: var(--text-secondary); max-width: 34rem; }
+/* An empty list says what will live there and what makes it fill. */
+.ref-empty { padding: var(--sp-5); background: var(--bg-warm); border: 1px dashed rgba(23, 22, 20, 0.22); border-radius: var(--r-lg); }
+.ref-empty-title { margin: 0 0 var(--sp-1); font-size: var(--fs-body-xl); font-weight: 700; line-height: 1.35; }
+.ref-empty-text { margin: 0; max-width: 36rem; font-size: var(--fs-body-lg); line-height: 1.55; color: var(--text-secondary); text-wrap: pretty; }
+@media (max-width: 479px) { .ref-empty { padding: var(--sp-4); } }
+
+/* Payouts and the payout account side by side from 960px; the account's form takes the whole width. */
+.ref-duo { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--sp-5); }
+@media (min-width: 960px) {
+  .ref-duo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ref-duo > :only-child, .ref-duo > .ref-card--wide { grid-column: 1 / -1; }
+}
 
 /* The payout account */
-.ref-account { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); margin: 0 0 var(--sp-4); }
-.ref-account-main { font-size: var(--fs-h4); font-weight: 600; line-height: 1.3; }
-.ref-account-sub { font-size: var(--fs-body); color: var(--text-secondary); }
+.ref-account { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 2px var(--sp-3); margin: 0 0 var(--sp-4); }
+.ref-account-mark { grid-row: span 2; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--ref-live-bg); color: var(--emerald); }
+.ref-account-main { font-size: var(--fs-body-xl); font-weight: 600; line-height: 1.3; }
+.ref-account-sub { font-size: var(--fs-body); line-height: 1.4; color: var(--text-secondary); }
 .ref-note { margin: 0 0 var(--sp-4); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); background: var(--ref-held-bg); color: var(--gold-text); font-size: var(--fs-body); font-weight: 600; line-height: 1.45; }
 .ref-note--plain { background: var(--bg-warm); color: var(--text-secondary); font-weight: 400; }
 .ref-secure { display: flex; gap: var(--sp-2); align-items: flex-start; margin: 0 0 var(--sp-4); font-size: var(--fs-body); line-height: 1.45; color: var(--text-secondary); }
+
+/* How it works: three steps (a row from 720px), the worked example, the terms. */
+.ref-how { list-style: none; margin: 0 0 var(--sp-5); padding: 0; display: grid; gap: var(--sp-4); }
+.ref-how li { display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: var(--sp-3); align-items: start; align-content: start; }
+.ref-how-n { grid-row: span 2; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--ref-held-bg); color: var(--gold-text); font-size: var(--fs-body); font-weight: 700; }
+.ref-how-t { margin: 5px 0 0; font-size: var(--fs-body-lg); font-weight: 700; line-height: 1.35; }
+.ref-how-d { margin: 2px 0 0; font-size: var(--fs-body); line-height: 1.5; color: var(--text-secondary); text-wrap: pretty; }
+@media (min-width: 720px) {
+  .ref-how { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-5); }
+  .ref-how li { grid-template-columns: minmax(0, 1fr); }
+  .ref-how-n { grid-row: auto; margin-bottom: var(--sp-3); }
+  .ref-how-t { margin-top: 0; }
+}
 
 /* The terms */
 .ref-terms { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-3); }
@@ -5339,6 +5516,9 @@ p.fm-diff-row { margin: 0; }
 .ref-details[open] summary { margin-bottom: var(--sp-3); }
 /* Safari draws a summary as wide as its card: keep 8px between it and the next target. */
 .ref-details { margin-bottom: var(--sp-2); }
+
+/* Groups are carried by space as well as borders: 24px between the figures and the cards, and between cards, at every width
+   (on a phone a card's own padding is 16px, so 16px between them read as one block). */
 
 /* Sign-in */
 .ref-login { min-height: calc(100dvh - 65px); display: grid; place-items: center; padding: var(--sp-6) 16px var(--sp-8); }
@@ -5354,12 +5534,23 @@ p.fm-diff-row { margin: 0; }
 .ref-login-alt a { color: var(--text-primary); font-weight: 600; text-underline-offset: 3px; }
 .ref-alert { margin: 0 0 var(--sp-4); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); background: var(--ref-danger-bg); color: var(--danger); font-size: var(--fs-body); font-weight: 600; line-height: 1.5; }
 
+/* Spacing helpers, last so they win over each component's own margin: 0. */
+.ref-after { margin-top: var(--sp-4); }
+.ref-after-sm { margin-top: var(--sp-2); }
+.ref-before { margin-bottom: var(--sp-3); }
+
+/* Motion: a new answer slides in a few pixels; a new code glows once (still, without motion, for the same moment). */
 @keyframes refIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+/* The glow is a layer under the row, wider than it by 8px each side and rounded, so the row's own hairline stays straight. */
+.ref-code--new::after { content: ''; position: absolute; inset: 6px -8px; z-index: -1; border-radius: var(--r-md); background: rgba(201, 169, 78, 0.14); pointer-events: none; }
+.ref-codes { isolation: isolate; }
+@keyframes refGlow { from { opacity: 1; } to { opacity: 0; } }
 @media (prefers-reduced-motion: no-preference) {
-  .ref-code--new, .ref-status:not(:empty), .ref-error { animation: refIn var(--dur-base) var(--ease-out) both; }
+  .ref-status:not(:empty), .ref-error, .ref-retire-ask, .ref-step-in { animation: refIn var(--dur-base) var(--ease-out) both; }
+  .ref-code--new::after { animation: refGlow 2.4s var(--ease-out) both; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ref-input, .ref-select, .ref-text-btn { transition: none; }
+  .ref-input, .ref-select, .ref-text-btn, .ref-pill, .ref-add { transition: none; }
 }
 
 /* ── The cookie question (components/ConsentPrompt) ─────────────────────────

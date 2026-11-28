@@ -14,18 +14,23 @@ import {
  * referrer goes (the routing number's own checksum, the account number typed
  * twice), and on Save sends it once.
  *
- * The account and routing numbers live only in this form's state until Save,
- * are never autofilled or remembered by the browser (autocomplete off), are
- * marked for any session recorder to skip (data-hj-suppress; the referral
- * pages load no recorder at all), and are cleared once Wise has them.
+ * The account and routing numbers live only in memory until Save (this form's
+ * state, or the page's when it passes `values`), are never autofilled or
+ * remembered by the browser (autocomplete off), are marked for any session
+ * recorder to skip (data-hj-suppress; the referral pages load no recorder at
+ * all), and are cleared once Wise has them or the form is cancelled.
  */
 
 type Values = Record<PayoutField, string>
+export type PayoutValues = Values
 
 const EMPTY: Values = {
   legalType: 'PRIVATE', holderName: '', routingNumber: '', accountNumber: '', accountNumberConfirm: '',
   accountType: 'CHECKING', country: 'JM', state: '', city: '', street: '', postCode: '',
 }
+
+/** A blank form with the holder's name in (the page keeps it, so a form that moves on the page keeps what was typed). */
+export const emptyPayoutValues = (holder: string): Values => ({ ...EMPTY, holderName: holder })
 
 const ORDER: PayoutField[] = ['legalType', 'holderName', 'routingNumber', 'accountNumber', 'accountNumberConfirm', 'accountType', 'country', 'state', 'street', 'city', 'postCode']
 
@@ -36,8 +41,14 @@ export default function PayoutAccountForm(props: {
   changing: boolean
   onSave: (values: PayoutAccountInput) => Promise<SaveOutcome>
   onCancel?: () => void
+  /**
+   * The values, kept by the page when given: the set-up card and "Where we pay you" can each show this form, and a
+   * form open when set-up moves on keeps what was typed. Still memory only, cleared on save and on cancel.
+   */
+  values?: [Values, React.Dispatch<React.SetStateAction<Values>>]
 }) {
-  const [v, setV] = useState<Values>({ ...EMPTY, holderName: props.defaultHolder })
+  const own = useState<Values>({ ...EMPTY, holderName: props.defaultHolder })
+  const [v, setV] = props.values ?? own
   const [touched, setTouched] = useState<Partial<Record<PayoutField, boolean>>>({})
   const [server, setServer] = useState<Partial<Record<PayoutField, string>>>({})
   const [summary, setSummary] = useState<string | null>(null)

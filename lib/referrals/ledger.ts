@@ -185,7 +185,7 @@ export interface PayoutView {
   feeCents?: number | null
 }
 
-export type NextPayoutBlock = 'paused' | 'no_account' | 'account_hold' | 'below_minimum' | null
+export type NextPayoutBlock = 'paused' | 'no_account' | 'account_hold' | 'earlier_payout' | 'below_minimum' | null
 
 export interface ReferrerView {
   me: {
@@ -407,7 +407,8 @@ export function composeReferrerView(rows: LedgerRows, referrer: ReferrerRow, now
   else if (account.onHold && Date.parse(account.holdUntil!) > payoutRunInstant(day)) {
     block = 'account_hold'
     holdUntilDay = jamaicaDay(Date.parse(account.holdUntil!))
-  } else if (amountCents > 0 && amountCents < MIN_PAYOUT_USD * 100) block = 'below_minimum'
+  } else if (earlierPayoutHolds(scoped.payouts)) block = 'earlier_payout'
+  else if (amountCents > 0 && amountCents < MIN_PAYOUT_USD * 100) block = 'below_minimum'
 
   return {
     me: {
@@ -438,6 +439,16 @@ export function composeReferrerView(rows: LedgerRows, referrer: ReferrerRow, now
   }
 }
 
+/**
+ * Whether the payout run will hold this referrer for an earlier payout: one still in flight, or one that needs a
+ * look or came back and is not resolved. The same two conditions as holdFor in lib/referrals/payout-run (which
+ * imports this file, so it cannot be imported here); referral-ledger.spec.ts holds the two to each other for every
+ * status. Without it the page would promise a Monday the run will not keep.
+ */
+export function earlierPayoutHolds(payouts: Pick<ReferralPayoutRow, 'status' | 'resolved_at'>[]): boolean {
+  return payouts.some((p) => p.status === 'claimed' || p.status === 'created' || ((p.status === 'needs_review' || p.status === 'returned') && !p.resolved_at))
+}
+
 /** The status line at the top of a returning visit: the newest booking or payout, in one sentence. */
 function latestLine(earnings: EarningView[], payouts: PayoutView[], today: string): string | null {
   const e = earnings[0]
@@ -446,7 +457,29 @@ function latestLine(earnings: EarningView[], payouts: PayoutView[], today: strin
   const pAt = p ? p.day : ''
   if (!e && !p) return null
   if (p && pAt >= eAt) return `Latest: we sent you ${usdText(p.amountCents)} on ${shortDay(p.day, today)}.`
-  return `Latest: ${e!.what.charAt(0).toLowerCase() + e!.what.slice(1)} booked with ${e!.code} on ${shortDay(jamaicaDay(Date.parse(e!.bookedAt)), today)}.`
+  return `Latest: ${inSentence(e!.what)} booked with ${e!.code} on ${shortDay(jamaicaDay(Date.parse(e!.bookedAt)), today)}.`
+}
+
+/**
+ * A booking's label in the middle of a sentence. The generic labels become plain words ("a round-trip airport
+ * ride"); a tour's own name keeps its capitals ("Dunn's River Falls Climb", never "dunn's River Falls Climb").
+ */
+export function inSentence(what: string): string {
+  switch (what) {
+    case 'Airport ride, round trip': return 'a round-trip airport ride'
+    case 'Airport ride, one way': return 'a one-way airport ride'
+    case 'Tour': return 'a tour'
+    case 'A booking that no longer exists': return 'a booking'
+    default: return what
+  }
+}
+
+/** A reason as its own sentence: a capital first, one full stop at the end (never "(...twice.)."). */
+function asSentence(text: string | null | undefined): string | null {
+  const t = (text ?? '').trim()
+  if (!t) return null
+  const body = t.charAt(0).toUpperCase() + t.slice(1)
+  return /[.!?]$/.test(body) ? body : `${body}.`
 }
 
 const usdText = (c: number) => {
@@ -501,7 +534,7 @@ export function composeAdminView(rows: LedgerRows, nowMs: number): { referrers: 
       if ((p.state === 'needs_attention' || p.state === 'returned') && !p.resolved) {
         attention.push(p.state === 'returned'
           ? `A payout of ${usdText(p.amountCents)} on ${shortDay(p.day)} came back from Wise. Nothing more is paid to this account until it is resolved.`
-          : `A payout of ${usdText(p.amountCents)} on ${shortDay(p.day)} needs a look in Wise (${p.error ?? 'outcome unknown'}).`)
+          : `A payout of ${usdText(p.amountCents)} on ${shortDay(p.day)} needs a look in Wise. ${asSentence(p.error) ?? 'Its outcome is not known.'}`)
       }
     }
     for (const e of earnings) {

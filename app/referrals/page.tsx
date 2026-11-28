@@ -7,6 +7,7 @@ import { composeReferrerView } from '@/lib/referrals/ledger'
 import { getReferrerSession, readLedger } from '@/lib/referrals/server'
 import { commissionFor, percentText, REFERRAL_DISCOUNT_PERCENT, usd } from '@/lib/referrals/rules'
 import { referralTerms } from '@/lib/referrals/terms'
+import type { ReferralExample } from '@/lib/referrals/share'
 import ReferralBar from '@/components/referrals/ReferralBar'
 import ReferralApp from '@/components/referrals/ReferralApp'
 
@@ -22,14 +23,17 @@ export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 
 /** A real example from today's prices: a round trip to Negril for two, with this referrer's rate. */
-function exampleFor(percent: number): string {
+function exampleFor(percent: number): ReferralExample {
   const price = getTransferPrice('sandals-negril', 'round_trip', 2)
   const cost = driverCost('sandals-negril', 'round_trip', 2)
-  if (price == null || cost == null) return `Your guests save ${REFERRAL_DISCOUNT_PERCENT}% and you earn ${percentText(percent)} of what they pay.`
+  if (price == null || cost == null) return { sentence: `Your guests save ${REFERRAL_DISCOUNT_PERCENT}% and you earn ${percentText(percent)} of what they pay.`, figures: null }
   const base = Math.round(price * 100)
   const paid = base - couponDiscountCents('percent', REFERRAL_DISCOUNT_PERCENT, base)
   const c = commissionFor({ totalPaid: paid / 100, subtotal: cost, percent })
-  return `For example, an airport ride to Negril and back for two is ${usd(base)}. With your code your guests pay ${usd(paid)}, and you earn ${usd(c.cents)} once their trip has happened.`
+  return {
+    sentence: `For example, an airport ride to Negril and back for two is ${usd(base)}. With your code your guests pay ${usd(paid)}, and you earn ${usd(c.cents)} once their trip has happened.`,
+    figures: { what: 'An airport ride to Negril and back, for two', priceCents: base, paidCents: paid, earnCents: c.cents },
+  }
 }
 
 export default async function ReferralsPage() {
