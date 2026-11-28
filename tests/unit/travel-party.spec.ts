@@ -253,6 +253,10 @@ describe("the booker's confirmation", () => {
     expect(withLink).toContain('Traveling with others?')
     expect(withLink).toContain('Add your travel party')
     expect(withLink).toContain(url.replace(/&/g, '&amp;'))
+    // Owner, Nov 28 2026: the card says what each person gets, and stops there.
+    const text = await render(TransferConfirmed({ ...base, travelPartyUrl: url }), { plainText: true })
+    expect(text.replace(/\s+/g, ' ')).toContain("Add their email addresses and each person gets their own copy of these trip details, plus the driver's name, plate and WhatsApp before pickup.")
+    expect(text).not.toMatch(/each gets one request for a review|addresses for nothing else/)
     const without = await render(TransferConfirmed(base))
     expect(without).not.toContain('Add your travel party')
   })

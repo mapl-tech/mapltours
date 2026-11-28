@@ -368,8 +368,7 @@ export default function TransferConfirmed(props: TransferConfirmedProps) {
             <Text className="mapl-body" style={{ ...s.body, margin: 0 }}>
               Add their email addresses and each person gets their own copy of
               these trip details, plus the driver&apos;s name, plate and WhatsApp
-              before pickup. After the trip, each gets one request for a review.
-              We use their addresses for nothing else.
+              before pickup.
             </Text>
             <Section style={{ ...s.ctaWrap, margin: '14px 0 0' }}>
               <Link href={travelPartyUrl} className="mapl-cta-block" style={{ ...s.ctaGhost, padding: '13px 29px' }}>

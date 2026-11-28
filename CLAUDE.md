@@ -896,7 +896,7 @@ Rules, enforced in code:
 
   On a party member's arrival copy, the sign shows the booker's name.
 - **Nothing else reaches them.** No trip tips, cart reminders, tour upsell, HubSpot, Meta or GA4: those read only `bookings.email`. `travel-party-senders.spec.ts` allowlists every file that touches `booking_party`.
-- **Every promise names the review request.** The footer on every party email reads "...so we email you about this trip, and once after it to ask for a review. We use your address for nothing else." (`partyFooter`). The card hint, both confirmation email cards and the Privacy Policy sentence say the same; change them together.
+- **Every promise names the review request.** The footer on every party email reads "...so we email you about this trip, and once after it to ask for a review. We use your address for nothing else." (`partyFooter`). The page card's promise and the Privacy Policy sentence say the same; change them together. The confirmation emails' "Traveling with others?" card says only what each person gets (owner, Nov 28 2026, shortened to "Add their email addresses and each person gets their own copy of these trip details, plus the driver's name, plate and WhatsApp before pickup."; the tour email stops after "trip details").
 - **A missing table degrades quietly.** If 042 were absent, the reads log and return nothing: the confirmation page and every sender carry on, and only an add fails ("That did not save"). Go live in order anyway: apply 042, check `information_schema`, then deploy.
 - **The card** (Sentinel 90, mobile and WCAG 2.2 AA gates clear, Nov 24 2026):
   - One field and one button, with the promise under the label.

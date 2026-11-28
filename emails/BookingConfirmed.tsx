@@ -377,8 +377,7 @@ export default function BookingConfirmed(props: BookingConfirmedProps) {
           <Section style={s.cardBody}>
             <Text className="mapl-body" style={{ ...s.body, margin: 0 }}>
               Add their email addresses and each person gets their own copy of
-              these trip details. After the trip, each gets one request for a
-              review. We use their addresses for nothing else.
+              these trip details.
             </Text>
             <Section style={{ ...s.ctaWrap, margin: '14px 0 0' }}>
               <Link href={travelPartyUrl} className="mapl-cta-block" style={{ ...s.ctaGhost, padding: '13px 29px' }}>
