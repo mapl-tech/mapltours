@@ -14,8 +14,10 @@
 // /driver is the driver portal: its own login sends `redirect=/driver`, and
 // without it the driver signed in and landed on a guest's /profile.
 // /referrals is the referral page: its sign-in (and an email sign-in started
-// from it) sends `redirect=/referrals`, for the same reason.
-const ALLOWED_EXACT = ['/', '/profile', '/saved', '/explore', '/checkout', '/transfers', '/driver', '/referrals']
+// from it) sends `redirect=/referrals`, for the same reason. /admin is the
+// admin section's own sign-in (app/admin/page.tsx), which sends a signed-in
+// admin on to the page they asked for.
+const ALLOWED_EXACT = ['/', '/profile', '/saved', '/explore', '/checkout', '/transfers', '/driver', '/referrals', '/admin']
 // Namespaces a redirect may land in. Covers the engagement loop
 // (/experience/<slug> after liking/commenting), the post-payment confirm
 // pages, and the admin moderation queue, none of which are static and so

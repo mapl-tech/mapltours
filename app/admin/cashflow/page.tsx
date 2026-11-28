@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { supplierPayout, round2 } from '@/lib/dispatch'
@@ -8,6 +8,7 @@ import { readPayoutConfig } from '@/lib/payouts/config'
 import type { PayPart, PayoutBooking } from '@/lib/payouts/plan'
 import CashflowView, { type CashRow } from '@/components/admin/CashflowView'
 import CashflowNotes from '@/components/admin/CashflowNotes'
+import { adminEntryHref } from '@/lib/admin-entry'
 
 /**
  * Cash-flow dashboard. Server component: confirms the caller is an admin, then
@@ -90,14 +91,12 @@ async function wiseShares(svc: ReturnType<typeof createServiceClient>): Promise<
 export default async function CashflowPage() {
   const session = createClient()
   const { data: { user } } = await session.auth.getUser()
-  if (!user) {
-    return <Shell><h1 className="adm-h1">Cash flow</h1><p className="adm-lead">Please <Link href="/login?redirect=/admin/cashflow" className="adm-inline-link">sign in</Link> to view this page.</p></Shell>
-  }
+  // Signed out: the admin sign-in, which brings them back here (lib/admin-entry).
+  if (!user) redirect(adminEntryHref('/admin/cashflow'))
   const svc = createServiceClient()
   const { data: adminRow } = await svc.from('admins').select('user_id').eq('user_id', user.id).maybeSingle()
-  if (!adminRow) {
-    return <Shell><h1 className="adm-h1">Not authorised</h1><p className="adm-lead">This dashboard is limited to MAPL Tours Jamaica admins.</p></Shell>
-  }
+  // Not an admin: the sign-in says which account this is and offers another.
+  if (!adminRow) redirect(adminEntryHref('/admin/cashflow'))
 
   const [{ data: bookings }, shares] = await Promise.all([
     svc

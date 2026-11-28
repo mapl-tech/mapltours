@@ -45,7 +45,7 @@ export default function ReferralLogin({ message, signedInAs }: { message: string
         <ul className="ref-login-points">
           <li>Make your own codes for your guests.</li>
           <li>See every booking made with them, and what you earn.</li>
-          <li>Get paid every Monday into your Wise account.</li>
+          <li>Get paid on the 1st of each month into your Wise account.</li>
         </ul>
         {message && <p className="ref-alert" role="alert">{message}</p>}
         {failed && <p className="ref-alert" role="alert">Google sign-in did not start. Try again in a moment.</p>}

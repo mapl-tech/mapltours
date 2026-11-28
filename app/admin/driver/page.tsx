@@ -8,6 +8,7 @@ import { loadPortal } from '@/lib/driver-portal-data'
 import { firstWord } from '@/lib/dispatch-change-words'
 import type { Driver } from '@/lib/drivers'
 import DriverDashboard from '@/components/driver/DriverDashboard'
+import { adminEntryHref } from '@/lib/admin-entry'
 
 /**
  * Admin preview of the driver portal: renders EXACTLY the same data and
@@ -40,9 +41,8 @@ function Shell({ children }: { children: React.ReactNode }) {
 export default async function AdminDriverPreviewPage({ searchParams }: { searchParams?: { as?: string } }) {
   const session = createClient()
   const { data: { user } } = await session.auth.getUser()
-  if (!user) {
-    return <Shell><h1 style={{ fontWeight: 700, fontSize: 22 }}>Driver portal preview</h1><p style={{ marginTop: 8, color: soft }}>Please <Link href="/login?redirect=/admin/driver" style={{ color: ink, fontWeight: 600 }}>sign in</Link>.</p></Shell>
-  }
+  // Signed out: the admin sign-in, which brings them back here (lib/admin-entry).
+  if (!user) redirect(adminEntryHref('/admin/driver'))
   const svc = createServiceClient()
   const { data: adminRow } = await svc.from('admins').select('user_id').eq('user_id', user.id).maybeSingle()
   if (!adminRow) {

@@ -45,7 +45,7 @@ export default function ReferralInvite(p: ReferralInviteProps) {
             </li>
             <li className="mapl-body" style={s.step}>Your guests get {p.discountPercent} off airport rides and tours with your code.</li>
             <li className="mapl-body" style={s.step}>You earn {p.commissionPercent} of what they pay, once their trip has happened.</li>
-            <li className="mapl-body" style={s.step}>We pay you every Monday, free, into your Wise US-dollar account.</li>
+            <li className="mapl-body" style={s.step}>We pay you on the 1st of each month, free, into your Wise US-dollar account.</li>
           </ul>
         </Section>
       </Section>

@@ -1,9 +1,10 @@
-import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { composeAdminView } from '@/lib/referrals/ledger'
 import { readLedger } from '@/lib/referrals/server'
 import ReferralDesk from '@/components/admin/ReferralDesk'
+import { adminEntryHref } from '@/lib/admin-entry'
 
 /**
  * Referrals (lib/referrals, migration 045): the admin's desk. Server
@@ -25,14 +26,12 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 export default async function AdminReferralsPage() {
   const { data: { user } } = await createClient().auth.getUser()
-  if (!user) {
-    return <Shell><h1 className="adm-h1">Referrals</h1><p className="adm-lead">Please <Link href="/login?redirect=/admin/referrals" className="adm-inline-link">sign in</Link> to view this page.</p></Shell>
-  }
+  // Signed out: the admin sign-in, which brings them back here (lib/admin-entry).
+  if (!user) redirect(adminEntryHref('/admin/referrals'))
   const svc = createServiceClient()
   const { data: adminRow } = await svc.from('admins').select('user_id').eq('user_id', user.id).maybeSingle()
-  if (!adminRow) {
-    return <Shell><h1 className="adm-h1">Not authorised</h1><p className="adm-lead">This page is limited to MAPL Tours Jamaica admins.</p></Shell>
-  }
+  // Not an admin: the sign-in says which account this is and offers another.
+  if (!adminRow) redirect(adminEntryHref('/admin/referrals'))
   let view
   try {
     view = composeAdminView(await readLedger(svc, { events: true }), Date.now())

@@ -13,6 +13,7 @@ import Link from 'next/link'
 import { useAdminVideoQueue, useIsAdmin, moderateVideo } from '@/lib/tour-videos'
 import { useAuth } from '@/lib/supabase/auth-context'
 import VideoQueue from '@/components/admin/VideoQueue'
+import { adminEntryHref } from '@/lib/admin-entry'
 
 export default function AdminVideosPage() {
   const { user, loading: authLoading } = useAuth()
@@ -28,7 +29,7 @@ export default function AdminVideosPage() {
     return (
       <Shell>
         <h1 className="adm-h1">Videos</h1>
-        <p className="adm-lead">Please <Link href="/login?redirect=/admin/videos" className="adm-inline-link">sign in</Link> to view this page.</p>
+        <p className="adm-lead">Please <Link href={adminEntryHref('/admin/videos')} className="adm-inline-link">sign in</Link> to view this page.</p>
       </Shell>
     )
   }
@@ -36,7 +37,7 @@ export default function AdminVideosPage() {
     return (
       <Shell>
         <h1 className="adm-h1">Not authorised</h1>
-        <p className="adm-lead">This dashboard is limited to MAPL Tours Jamaica admins.</p>
+        <p className="adm-lead">This dashboard is limited to MAPL Tours Jamaica admins. <Link href={adminEntryHref('/admin/videos')} className="adm-inline-link">Sign in with an admin account</Link>.</p>
       </Shell>
     )
   }

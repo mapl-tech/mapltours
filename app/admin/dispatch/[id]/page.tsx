@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
@@ -6,6 +7,7 @@ import { driverNotifyEmail } from '@/lib/email/send'
 import { DRIVER_COLS, type Driver } from '@/lib/drivers'
 import { changeLog } from '@/lib/dispatch-change-server'
 import { rideTimes } from '@/lib/ride-times'
+import { adminEntryHref } from '@/lib/admin-entry'
 
 /**
  * Transfer dispatch console (per booking). Server component: confirms the
@@ -49,15 +51,13 @@ async function stripeFeeFor(paymentId: string | null): Promise<number | null> {
 export default async function DispatchPage({ params }: { params: { id: string } }) {
   const session = createClient()
   const { data: { user } } = await session.auth.getUser()
-  if (!user) {
-    return <Shell><h1 className="adm-h1">Dispatch</h1><p className="adm-lead">Please <Link href={`/login?redirect=/admin/dispatch/${params.id}`} className="adm-inline-link">sign in</Link> to view this page.</p></Shell>
-  }
+  // Signed out: the admin sign-in, which brings them back to this booking (lib/admin-entry checks the id's shape).
+  if (!user) redirect(adminEntryHref(`/admin/dispatch/${params.id}`))
 
   const svc = createServiceClient()
   const { data: adminRow } = await svc.from('admins').select('user_id').eq('user_id', user.id).maybeSingle()
-  if (!adminRow) {
-    return <Shell><h1 className="adm-h1">Not authorised</h1><p className="adm-lead">This page is limited to MAPL Tours Jamaica admins.</p></Shell>
-  }
+  // Not an admin: the sign-in says which account this is and offers another.
+  if (!adminRow) redirect(adminEntryHref(`/admin/dispatch/${params.id}`))
 
   const { data: booking } = await svc.from('bookings').select('*, booking_items(*)').eq('id', params.id).maybeSingle()
   if (!booking) {

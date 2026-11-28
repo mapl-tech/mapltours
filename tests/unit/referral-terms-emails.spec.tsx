@@ -31,13 +31,15 @@ describe('the terms', () => {
     expect(all).toContain(`${CANCELLATION_WINDOW_HOURS}-hour cancellation window`)
     expect(all).toContain(`under US$${MIN_PAYOUT_USD}`)
     expect(all).toContain(`${PAYOUT_ACCOUNT_HOLD_HOURS / 24} days after it is added`)
-    expect(all).toContain('every Monday')
+    // Monthly, on the 1st (owner, Nov 28 2026); it was every Monday until then.
+    expect(all).toContain('once a month, on the 1st')
+    expect(all).not.toMatch(/Monday/)
     expect(referralTerms(2.5).map((s) => s.body).join(' ')).toContain('You earn 2.5% of what the guest pays')
   })
-  test('a creator must say they earn from the code (owner, Nov 27 2026), and the version moved with the words', () => {
+  test('a creator must say they earn from the code (owner, Nov 27 2026), and the version moved with the words (monthly payouts, Nov 28 2026)', () => {
     const sharing = t.find((s) => s.title === 'Sharing your codes')!.body
     expect(sharing).toContain('When you share your code in a post, a story or a video, say clearly that you earn a commission, for example with #ad or "I earn a commission when you book with my code".')
-    expect(TERMS_VERSION).toBe('2026-11-27')
+    expect(TERMS_VERSION).toBe('2026-11-28')
   })
   test('it promises what the code keeps, and says where bank details go', () => {
     expect(all).toMatch(/cancelled or refunded earns nothing/)
@@ -56,6 +58,9 @@ describe('the emails', () => {
     expect(text).toContain('You earn 3% of what they pay')
     expect(html).toContain('href="https://mapltours.com/referrals"')
     expect(html).not.toMatch(/token=|\?t=|secret/i)
+    // Paid monthly, on the 1st (owner, Nov 28 2026): the invitation says the terms' day, never Monday.
+    expect(text).toContain('We pay you on the 1st of each month, free, into your Wise US-dollar account.')
+    expect(text).not.toMatch(/Monday/)
     HOUSE(text)
   })
 
@@ -70,6 +75,8 @@ describe('the emails', () => {
     HOUSE(text)
     const added = await render(createElement(ReferralPayoutAccount, { ...props, kind: 'added', previousLast4: null }), { plainText: true })
     expect(added).toMatch(/your payout account is set/i) // headings are capitals in the plain-text part
+    expect(added).toContain('We pay what you have earned on the 1st of each month.')
+    expect(`${text} ${added}`).not.toMatch(/every Monday/)
     HOUSE(added)
   })
 

@@ -1008,6 +1008,7 @@ Owner, Nov 26 2026: "The admin can add an email account that initiates and invit
 **Status:**
 - **Approved** by the owner in the question dialog on Nov 26 2026: the terms (`lib/referrals/terms.ts`) "Approve as written", the Privacy Policy wording "Approve as written" (three lines, pinned in `privacy-processors.spec.tsx`; the policy is dated November 26, 2026), and "Yes, apply and deploy".
 - **Terms version 2026-11-27** (owner, Nov 27 2026, in the question dialog, before any partner had accepted): "Sharing your codes" now asks a creator who shares a code in a post, story or video to say clearly that they earn a commission (#ad, or "I earn a commission when you book with my code"). US, Canadian and UK advertising rules require it, and the business can be held responsible. Pinned in `referral-terms-emails.spec.tsx`. A later change to the words needs a new `TERMS_VERSION`, so each partner's acceptance names the words they saw.
+- **Monthly payouts, terms version 2026-11-28** (owner, Nov 28 2026: "make the payout for the referrals monthly", and in the question dialog "1st of each month"). Payouts go on the 1st of each month at 09:45 Jamaica, any weekday (Wise pays one Wise account from another on a weekend too): `PAYOUT_DAY_OF_MONTH` in `lib/referrals/rules.ts`, which `payoutDayFor`, `dueOnRun`, the ledger and the run all read. They were every Monday until then. The terms' "When you are paid" reads "once a month, on the 1st"; the version moved with the words, so the one partner who had accepted 2026-11-27 (no bookings or payouts then) agrees again on their next visit. The page, the sign-in, the invitation, the account email and the desk say the 1st; `referral-terms-emails.spec.tsx` keeps "Monday" out of the terms and both emails. The US$1,500 limit is per payout, so a referrer's month above it now waits for a person.
 - **Migration 045** was applied to production on Nov 26 2026 and checked in information_schema: 5 tables, 3 coupon columns, 8 functions, the trigger enabled, RLS on, no grants to anon or authenticated, functions executable by the service role only.
 - **Deployed** the same day (abd4182).
 - **Payouts switched on** the same evening, on the owner's word ("turn them on"): `REFERRAL_PAYOUTS_ENABLED=1` on Netlify, production context only, like `WISE_PAYOUTS_ENABLED`, so a deploy preview never pays. The dry run just before planned nothing (no partners yet).
@@ -1016,7 +1017,7 @@ Pieces:
 - Migration `045_referrals.sql`: tables `referrers`, `referral_earnings`, `referral_payouts`, `referral_payout_items`, `referral_events`; `coupons.referrer_id`, `referral_hold`, `retired_at`; trigger `coupon_redemptions_referral_earning`; functions `accept_referral_terms`, `create_referral_code`, `set_referral_code_status`, `set_referrer_status`, `save_referrer_payout_account`, `set_referral_earning_void`, `claim_referral_payout`. RLS on, service role only.
 - `lib/referrals/`: `rules.ts` (pure: codes, commission, pay days, statuses), `access.ts`, `payout-account.ts` and `wise-address.json` (Wise's address rules for 229 countries), `ledger.ts` (both pages' views), `server.ts`, `payout-server.ts` (saving the Wise account), `payout-run.ts` and `payout-store.ts` (the Monday run), `resolve.ts` (a payout that needs a look), `emails.ts`, `terms.ts`, `wise-env.ts`.
 - Routes: `app/api/referrals` (the referrer's page), `app/api/referrals/payout-account`, `app/api/referrals/payouts` (the run, `CRON_SECRET`), `app/api/admin/referrals`; `netlify/functions/referral-payouts-cron.mjs` (daily 14:45 UTC, 09:45 in Jamaica). The Wise webhook falls back to referral payouts when a transfer is not a driver payout.
-- Pages: `/referrals` (`components/referrals/ReferralApp.tsx`, `PayoutAccountForm.tsx`), `/referrals/login`, `/admin/referrals` (`components/admin/ReferralDesk.tsx`). Styles: the `.ref-*` block in `globals.css`, kept before the cookie block (`consent-wiring.spec.ts` reads from there to the end of the file). Emails: `emails/ReferralInvite.tsx`, `ReferralPayoutAccount.tsx`, `ReferralPaid.tsx`.
+- Pages: `/referrals` (`components/referrals/ReferralApp.tsx`, `PayoutAccountForm.tsx`, `TermsDialog.tsx`, inside `ReferralShell.tsx`), `/referrals/login`, `/admin/referrals` (`components/admin/ReferralDesk.tsx`). Styles: the `.ref-*` block in `globals.css`, kept before the cookie block (`consent-wiring.spec.ts` reads from there to the end of the file). Emails: `emails/ReferralInvite.tsx`, `ReferralPayoutAccount.tsx`, `ReferralPaid.tsx`.
 
 Rules, enforced in code:
 - **A code is a coupon.** Each referral code is a `coupons` row with `referrer_id` (5% off), so both checkouts price it and the Stripe webhook redeems it as it does JAMAICA5: neither checkout route nor the webhook changed. The Coupons desk leaves referral codes out.
@@ -1024,8 +1025,8 @@ Rules, enforced in code:
 - **What a referrer earns:** their rate (3% unless the admin changes it, at most 10%) of what the guest paid, never more than MAPL keeps on that booking after the card fee (3.7% plus US$0.30), in `commissionFor`. A figure that cannot be read earns nothing. Negril round trip for two at 3%: the guest pays US$184.30, the referrer earns US$5.53, MAPL keeps US$9.65 (US$24.52 without a code). MAPL keeps more than nothing on all 2,786 ride fares.
 - **When it is paid:**
   - Payable from the later of the Jamaica day after the trip's last day and 48 hours after booking (the free-cancellation window).
-  - Paid by the first Monday run (09:45 Jamaica) on or after that day. The cron runs daily, so a missed Monday is caught up the next day.
-  - Under US$1 waits for the next payout.
+  - Paid by the run on the 1st of the month (09:45 Jamaica) on or after that day. The cron runs daily, so a missed run is caught up the next day.
+  - Under US$1 waits for the next month's payout.
   - Held, with the reason, when the referrer:
     - is paused, removed or not set up;
     - has no Wise account, or changed it in the last 72 hours;
@@ -1069,12 +1070,12 @@ Rules, enforced in code:
 - **The partner page and the desk, redesigned (Nov 28 2026; owner: "the referrals sections need to be more award winning and intuitive").** The small rules live in `lib/referrals/share.ts` (tested in `referral-share.spec.ts`).
   - **Set-up holds its own step.** Until a partner has a code that is not retired and a Wise account, one card at the top shows four segments ("Step 3 of 4: Create a code") and holds that step's form itself: the first code with one-tap ideas, then the Wise form.
   - When the last step is saved there, the card stays: all four segments full, the server's answer, a filled Share and Close.
-  - **The next payout is the one large figure.** It is green when due and gold when something holds it.
+  - **The next payout is the one large figure,** on the page's one dark card (see "Full page" below).
   - **Each live code is a ticket.** Share is the filled action: the phone's share sheet, or the words copied where there is none. Copy code sits beside it.
   - The shared words are `shareMessage`. They end "I earn a commission when you book with my code.", the disclosure the terms ask for in a post (Nov 27 2026).
   - A paused or held code offers no sharing.
   - **Bookings are grouped by where the money is:** Coming to you, Paid to you, and a closed Not earned. The group totals are the page's own figures (`earningGroup` mirrors the ledger's WAITING).
-  - A payday still ahead reads "In the payout on Monday, December 21, once the trip has happened." on both pages.
+  - A payday still ahead reads "In the payout on Friday, January 1, 2027, once the trip has happened." on both pages.
   - **The desk's partner card:**
     - A four-step set-up tracker shows only while a step is missing; once set up, it is one quiet line.
     - A money strip follows, with a moment's mark on any figure an action changed.
@@ -1083,6 +1084,15 @@ Rules, enforced in code:
     - "Needs a look" lines open the right section of the right card and focus the partner's name.
     - After a pause or resume the list re-sorts and focus follows the card.
     - With payouts on, the payouts sentence is a quiet line, and Needs a look is the only warm block.
+- **Full page like the driver portal (Nov 28 2026; owner: "It should be full page like the driver portal", "The terms for the refferals need to be popups not accordians", "use sentinel to make it 100/100").**
+  - The driver portal's ink band with its gold hairline (`ReferralShell`, also on `/referrals/login`), then its paper ground (#F4F1EB), the full width of the window on 16 to 32px gutters.
+  - **One dark card answers "what next".** With anything booked: the next payout, its day, where it goes or what holds it, one filled gold Share (the code with the most bookings), and the words Share sends, quoted. Set up with nothing booked: the code itself with Share and Copy code. While a set-up step is up the card offers no Share: one next step at a time.
+  - Two tiles beside it: Coming to you ("All of it in the next payout" when it is) and Paid to you; their figures size to the tile (container query).
+  - **Codes, Bookings and Payouts are WAI-ARIA tabs** carrying their counts: arrows, Home and End move between them; the choice stays in the address (`#codes`); Bookings opens first when there are bookings, Codes straight after the terms. Every panel stays mounted, so a half-typed code survives a switch. On a phone the tabs are a full-width control with the count under the name.
+  - Every code, booking and payout is a card in an auto-fill grid with the portal's 4px left edge: gold still coming, green paid, grey not earned ("Not earned" over the struck figure). A booking's facts sit on two short lines. Make another code is a dashed card in the grid.
+  - **The terms open in a popup** (`TermsDialog`, a native modal dialog): a bottom sheet on a phone, the page still behind it (`lockScroll`), focus on its title and back to the button that opened it. On the first step its "I agree" ticks the agree box and focuses it; from How it works it has Close only. The words are `referralTerms`, unchanged.
+  - The first step is two columns from 1024px: who they are, what one booking earns and how it works on the left, the form on the right (in view while the rest is read).
+  - "Where we pay you" shows unless the set-up card holds it; at step 3 only for a partner who already has an account, or whose form was open when set-up moved back.
 
 Not decided or not built (the owner's):
 - a share link or QR card per code (it would pre-fill the code at checkout);
@@ -1095,7 +1105,26 @@ Tests:
 - 36 deliberate breakages were each caught (Nov 26 2026).
 - Migration 045 was checked in PGlite 0.2.17 (95 checks; 0.3.x fails on plpgsql exception blocks).
 - Measured in Chromium and WebKit from 320 to 1440: mobile and keyboard gates clear, axe 0 violations in 36 runs.
-- Sentinel: 88 for the referrer page, 87 for the admin desk.
+- Sentinel: 88 for the referrer page, 87 for the admin desk (Nov 26); the full-page referrer page 90 (Nov 28).
+- The full page (Nov 28 2026): 110 measured runs (11 states, 320 to 1440, Chromium and WebKit: 0 axe violations, 44px targets 8px apart, no overflow); the interaction checks (tabs by keyboard, the popup's Escape, shade, Tab and I agree, share fallbacks, focus after pause, retire and a new code) pass in both engines at 390 and 1440; nine deliberate breakages of the monthly rule and its words were each caught.
+
+## /admin: the admin sign-in (Nov 28 2026)
+
+Owner, Nov 28 2026: "Can we make the admin page just /admin not /admin/login". `app/admin/page.tsx` signs an admin in (`components/admin/AdminSignIn.tsx`: Google first, email through the site's sign-in; styles `.adm-signin`) and sends them on to `next` or the bookings.
+
+- Every admin page sends a visitor who is signed out, or signed in with an account that is not an admin, to `/admin?next=<that page>` (`adminEntryHref`, `lib/admin-entry.ts`); `/admin/videos`, a client page, links there instead. The driver preview keeps its own "Not authorised" for a non-admin (it points drivers to their portal).
+- `next` is only ever an admin page's own path (letters, digits and hyphens in segments, `adminNext`); anything else is the bookings. `/admin` is in `getSafeRedirect`'s exact list.
+- A signed-in account that is not an admin is told so by address, with "Use another account"; a check that cannot be made says so, never "not an admin". Tested in `admin-entry.spec.ts`.
+
+## Ride times as booked, and the assigned driver on every card (Nov 28 2026)
+
+Owner, Nov 28 2026: "For the edit hotel pickup time, make sure the user input is saved in the database, as well with the edited time" ("We should save what the guest entered, what our system calculated and what Collins entered"), and "make sure the admin and Fleet Manager can clearly see the driver who is assigned without them having to click the change button".
+
+- **Migration 046** (`046_ride_times_as_booked.sql`): `booking_items.departure_flight_at` (the flight home as the guest typed it), `departure_pickup_calculated_at` (210 minutes before it), `departure_pickup_booked_at` (the pickup as booked) and `arrival_booked_at`. `departure_at` and `arrival_at` stay the time now. `replace_booking_items` is 025 plus the four columns (a bad flight value is stored as null, never a failed checkout); `apply_dispatch_change` is 043 plus filling a leg's booked column on its first edit, never after. A backfill fills old rows from the earliest logged change, else the current time. Production's two functions were checked equal to 025 and 043 before it was written over them. **Applied to production on Nov 28 2026** (owner: "Apply it now") as one transaction and checked: the four columns (timestamptz, nullable), the three functions service role only, both function bodies equal to the file, and the backfill (23 of 23 return pickups and 30 of 30 landings booked; Collin's two Nov 27 edits keep the guest's time as booked).
+- **The money path does not see it.** The checkout page adds the flight time to the POST after the order key is taken: never priced, hashed, sent to Stripe or used to reuse or supersede an intent. The route keeps it only when it fits the pickup in the same request (`lib/ride-times`), else drops it, and never refuses over it. Agents (WebMCP, `/mcp` links as `takeoff`, `/book`, agent pay, cart-reminder links) pass a stated time through.
+- The fleet view and the dispatch page read the record ("Flight departs 2:30 PM (from the guest)", "Pickup we set: 11:00 AM", "Pickup now 10:30 AM, changed by Collin, Nov 27"). The regular driver's view is unchanged.
+- Closed cards name the driver, or "No driver yet": the fleet manager's ride and tour cards, the admin bookings cards for paid rides and tours, and the admin next-up card.
+- Tests: `ride-times`, `assigned-driver-shown`, `booking-items-fallback`, `change-log`, and cases in `transfers-checkout-paths`, `one-page-supersede`, `transfer-cart-hash`, `agent-booking-link`, `agent-pay`, `webmcp-tools`, `cart-reminders`, `driver-portal-data`. Migration 046 was checked in PGlite 0.2.17 (69 checks).
 
 ## Rules from the Nov 13 2026 audit
 

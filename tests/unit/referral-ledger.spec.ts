@@ -44,12 +44,12 @@ function rows(o: Partial<LedgerRows> = {}): LedgerRows {
       earning('e4', B(4), { voided_at: '2026-11-22T00:00:00Z', void_reason: 'Your own booking' }),
     ],
     bookings: [
-      booking(B(1)), // trip ended Nov 29: ready, paid Monday Nov 30... but already in a payout below
+      booking(B(1)), // trip ended Nov 29: payable Nov 30, paid on the 1st (Dec 1) in the payout below
       booking(B(2), { booking_items: [{ item_type: 'transfer', trip_type: 'one_way', arrival_at: '2026-12-10T14:00:00+00:00' }], total_paid: 102.6, subtotal: 90 }),
       booking(B(3), { status: 'refunded', refunded_at: '2026-11-21T00:00:00Z' }),
       booking(B(4)),
     ],
-    payouts: [{ id: 'p1', referrer_id: 'r1', payee: 'Ann Lee (Charela Inn)', recipient_id: 2001, account_last4: '4567', amount_usd: 5.53, fee_usd: 0, status: 'sent', wise_transfer_id: 777, pay_day: '2026-11-30', error: null, created_at: '2026-11-30T14:45:00Z', funded_at: '2026-11-30T14:45:05Z', sent_at: '2026-11-30T14:45:09Z', resolved_at: null }],
+    payouts: [{ id: 'p1', referrer_id: 'r1', payee: 'Ann Lee (Charela Inn)', recipient_id: 2001, account_last4: '4567', amount_usd: 5.53, fee_usd: 0, status: 'sent', wise_transfer_id: 777, pay_day: '2026-12-01', error: null, created_at: '2026-12-01T14:45:00Z', funded_at: '2026-12-01T14:45:05Z', sent_at: '2026-12-01T14:45:09Z', resolved_at: null }],
     items: [{ id: 'i1', payout_id: 'p1', earning_id: 'e1', booking_id: B(1), amount_usd: 5.53, active: true }],
     events: [{ id: 'v1', referrer_id: 'r1', kind: 'code_created', detail: { code: 'CHARELA5' }, actor: 'ann@example.com', created_at: '2026-11-01T03:00:00Z' }],
     ...o,
@@ -69,20 +69,21 @@ describe("the referrer's page", () => {
 
   test('each booking: what, days, the guest paid, the commission, the status', () => {
     const byId = Object.fromEntries(v.earnings.map((e) => [e.id, e]))
-    expect(byId.e1).toMatchObject({ what: 'Airport ride, round trip', days: 'Nov 25 to Nov 29', status: 'paid', paidDay: '2026-11-30', commissionCents: 553, guestPaidCents: 18430 })
-    expect(byId.e2).toMatchObject({ what: 'Airport ride, one way', status: 'upcoming', payDay: '2026-12-14', commissionCents: 308 })
+    expect(byId.e1).toMatchObject({ what: 'Airport ride, round trip', days: 'Nov 25 to Nov 29', status: 'paid', paidDay: '2026-12-01', commissionCents: 553, guestPaidCents: 18430 })
+    expect(byId.e2).toMatchObject({ what: 'Airport ride, one way', status: 'upcoming', payDay: '2027-01-01', commissionCents: 308 })
     expect(byId.e3.status).toBe('cancelled')
     expect(byId.e4).toMatchObject({ status: 'void', note: 'Your own booking' })
   })
 
   test('totals and the next payout', () => {
     expect(v.totals).toEqual({ earnedCents: 861, paidCents: 553, waitingCents: 308, bookings: 2 })
-    expect(v.next).toEqual({ day: '2026-12-07', amountCents: 0, block: null, holdUntilDay: null })
-    expect(v.payouts).toEqual([{ id: 'p1', day: '2026-11-30', amountCents: 553, trips: 1, last4: '4567', state: 'sent' }])
+    // Monthly: the one-way ride on Dec 10 is in the payout on Jan 1 (it was a payout of its own on Monday Dec 14).
+    expect(v.next).toEqual({ day: '2027-01-01', amountCents: 308, block: null, holdUntilDay: null })
+    expect(v.payouts).toEqual([{ id: 'p1', day: '2026-12-01', amountCents: 553, trips: 1, last4: '4567', state: 'sent' }])
   })
 
   test('a status line for a returning visit', () => {
-    expect(v.latest).toBe('Latest: we sent you US$5.53 on Nov 30.')
+    expect(v.latest).toBe('Latest: we sent you US$5.53 on Dec 1.')
   })
 
   test("the latest booking reads as a sentence, and a tour's name keeps its capitals", () => {
@@ -110,8 +111,10 @@ describe("the referrer's page", () => {
   test('why the next payout will not go', () => {
     expect(composeReferrerView(rows(), referrer({ status: 'paused' }), NOW).next.block).toBe('paused')
     expect(composeReferrerView(rows(), referrer({ wise_recipient_id: null, payout_last4: null, payout_holder: null, payout_legal_type: null }), NOW).next.block).toBe('no_account')
-    const held = composeReferrerView(rows(), referrer({ payout_hold_until: new Date(at('2026-12-08T00:00')).toISOString() }), NOW)
-    expect(held.next).toMatchObject({ block: 'account_hold', holdUntilDay: '2026-12-08' })
+    // A new account's 72 hours hold the next payout only when they run past its run (Jan 1, 09:45).
+    const held = composeReferrerView(rows(), referrer({ payout_hold_until: new Date(at('2027-01-01T12:00')).toISOString() }), NOW)
+    expect(held.next).toMatchObject({ block: 'account_hold', holdUntilDay: '2027-01-01' })
+    expect(composeReferrerView(rows(), referrer({ payout_hold_until: new Date(at('2026-12-08T00:00')).toISOString() }), NOW).next.block).toBeNull()
     expect(held.account?.onHold).toBe(true)
   })
 

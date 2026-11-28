@@ -117,12 +117,12 @@ export default function ReferralDesk({ initial, payoutsOn }: { initial: AdminVie
     <div className="adm" onFocus={keepClear}>
       <h1 className="adm-h1">Referrals</h1>
       <p className="adm-lead">
-        Guests get {REFERRAL_DISCOUNT_PERCENT}% off with a referrer&apos;s code, and the referrer earns their rate of what the guest pays, sent every Monday after the trip to their own Wise account.
+        Guests get {REFERRAL_DISCOUNT_PERCENT}% off with a referrer&apos;s code, and the referrer earns their rate of what the guest pays, sent on the 1st of the month after the trip to their own Wise account.
       </p>
       {/* Payouts running is the normal state: a quiet line. Off is the exception that needs the owner: the warn note. */}
       <p className={payoutsOn ? 'adm-ref-live' : 'adm-note adm-note--warn adm-ref-note'}>
         {payoutsOn
-          ? 'Automatic payouts are on: every Monday at 09:45 in Jamaica, with any missed Monday caught up the next day.'
+          ? 'Automatic payouts are on: on the 1st of each month at 09:45 in Jamaica, with a missed run caught up the next day.'
           : 'Automatic payouts are off. Nothing is paid until REFERRAL_PAYOUTS_ENABLED is set to 1 on Netlify; until then every run only plans.'}
       </p>
 
@@ -473,7 +473,7 @@ function ReferrerCard({ r, busy, run, report, isNew = false, open = null, onOpen
               {confirm === 'remove' && r.status === 'invited'
                 ? 'The invitation link stops working: signing in with that address no longer opens a referral page. You can invite the address again later.'
                 : confirm === 'remove'
-                ? `Their codes stop working for good and they can no longer open their page. ${r.totals.owedCents > 0 ? `The ${usd(r.totals.owedCents)} they have earned or have coming is still paid on its Monday, as the terms promise, unless you mark those bookings not counted first.` : 'Nothing is owed to them.'}`
+                ? `Their codes stop working for good and they can no longer open their page. ${r.totals.owedCents > 0 ? `The ${usd(r.totals.owedCents)} they have earned or have coming is still paid on its payout day, as the terms promise, unless you mark those bookings not counted first.` : 'Nothing is owed to them.'}`
                 : 'Their codes stop working at checkout and their payouts wait until you resume. They can still see their page.'}
             </p>
             <div className="adm-actions">

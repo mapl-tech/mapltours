@@ -443,7 +443,7 @@ export function composeReferrerView(rows: LedgerRows, referrer: ReferrerRow, now
  * Whether the payout run will hold this referrer for an earlier payout: one still in flight, or one that needs a
  * look or came back and is not resolved. The same two conditions as holdFor in lib/referrals/payout-run (which
  * imports this file, so it cannot be imported here); referral-ledger.spec.ts holds the two to each other for every
- * status. Without it the page would promise a Monday the run will not keep.
+ * status. Without it the page would promise a payout day the run will not keep.
  */
 export function earlierPayoutHolds(payouts: Pick<ReferralPayoutRow, 'status' | 'resolved_at'>[]): boolean {
   return payouts.some((p) => p.status === 'claimed' || p.status === 'created' || ((p.status === 'needs_review' || p.status === 'returned') && !p.resolved_at))

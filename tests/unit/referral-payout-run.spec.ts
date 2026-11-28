@@ -10,13 +10,13 @@ import { WiseApiError, type WiseApi, type WiseQuote } from '@/lib/wise/client'
  * that keeps claim_referral_payout's rule (one live item per earning) and a
  * fake Wise. Made-up referrers, bookings and Wise ids.
  *
- * Jamaica is UTC-5. Monday Dec 7 2026, 09:45 in Jamaica, is the run.
+ * Jamaica is UTC-5. Friday Jan 1 2027, 09:45 in Jamaica, is the run (payouts go on the 1st of each month).
  */
 
 const at = (s: string) => Date.parse(`${s}:00Z`) + 5 * 3_600_000
-const MONDAY = at('2026-12-07T09:45')
-const TUESDAY = at('2026-12-08T09:45')
-const SUNDAY = at('2026-12-06T09:45')
+const RUN_DAY = at('2027-01-01T09:45')
+const DAY_AFTER = at('2027-01-02T09:45')
+const DAY_BEFORE = at('2026-12-31T09:45')
 
 const referrer = (o: Partial<ReferrerRow> = {}): ReferrerRow => ({
   id: 'r1', email: 'ann@example.com', name: 'Ann Lee', business: 'Charela Inn', status: 'active', commission_percent: 3, user_id: 'u1',
@@ -49,23 +49,23 @@ function rowsWith(o: Partial<LedgerRows> = {}): LedgerRows {
 }
 
 describe('the plan', () => {
-  test('on the Monday after the trips: one payout for both, 3% each, never on a Sunday', () => {
-    const plan = planReferralPayouts(rowsWith(), [], MONDAY)
-    expect(plan.payDay).toBe('2026-12-07')
+  test('on the 1st after the trips: one payout for both, 3% each, never the day before', () => {
+    const plan = planReferralPayouts(rowsWith(), [], RUN_DAY)
+    expect(plan.payDay).toBe('2027-01-01')
     expect(plan.payees).toHaveLength(1)
     const p = plan.payees[0]
     expect(p).toMatchObject({ referrerId: 'r1', payee: 'Ann Lee (Charela Inn)', recipientId: 2001, last4: '4567', status: 'ready', reason: null })
     // 3% of 184.30 = 5.53; 3% of 318.25 = 9.55 (9.5475 rounds up).
     expect(p.lines.map((l) => l.amountCents).sort()).toEqual([553, 955])
     expect(p.totalCents).toBe(1508)
-    expect(planReferralPayouts(rowsWith(), [], SUNDAY).payees).toEqual([])
-    expect(planReferralPayouts(rowsWith(), [], TUESDAY).payees[0].status).toBe('ready') // a missed Monday catches up
+    expect(planReferralPayouts(rowsWith(), [], DAY_BEFORE).payees).toEqual([])
+    expect(planReferralPayouts(rowsWith(), [], DAY_AFTER).payees[0].status).toBe('ready') // a missed run on the 1st catches up
   })
 
   test('a trip that has not happened, a refund asked for, a refund, a booking not counted: none of them paid', () => {
     const rows = rowsWith({
       bookings: [
-        booking(B1, { booking_items: [{ item_type: 'transfer', trip_type: 'one_way', arrival_at: '2026-12-09T14:00:00+00:00' }] }),
+        booking(B1, { booking_items: [{ item_type: 'transfer', trip_type: 'one_way', arrival_at: '2027-01-09T14:00:00+00:00' }] }),
         booking(B2, { refund_state: 'requested' }),
         booking('33333333-3333-4333-8333-333333333333', { status: 'refunded', refunded_at: '2026-11-11T00:00:00Z' }),
         booking('44444444-4444-4444-8444-444444444444'),
@@ -75,36 +75,36 @@ describe('the plan', () => {
         earning('e4', '44444444-4444-4444-8444-444444444444', { voided_at: '2026-11-20T00:00:00Z', void_reason: 'Your own booking' }),
       ],
     })
-    expect(planReferralPayouts(rows, [], MONDAY).payees).toEqual([])
+    expect(planReferralPayouts(rows, [], RUN_DAY).payees).toEqual([])
   })
 
   test('held, with the reason, and never sent', () => {
-    const reasons = (r: Partial<ReferrerRow>, open: ReferralPayoutRow[] = []) => planReferralPayouts(rowsWith({ referrers: [referrer(r)] }), open, MONDAY).payees[0]
+    const reasons = (r: Partial<ReferrerRow>, open: ReferralPayoutRow[] = []) => planReferralPayouts(rowsWith({ referrers: [referrer(r)] }), open, RUN_DAY).payees[0]
     expect(reasons({ status: 'paused' })).toMatchObject({ status: 'held', reason: 'the referrer is paused' })
     expect(reasons({ wise_recipient_id: null, payout_last4: null, payout_holder: null, payout_legal_type: null })).toMatchObject({ status: 'held', reason: 'no payout account yet' })
-    expect(reasons({ payout_hold_until: '2026-12-08T00:00:00Z' }).reason).toMatch(/new payout account is waiting/)
+    expect(reasons({ payout_hold_until: '2027-01-03T00:00:00Z' }).reason).toMatch(/new payout account is waiting/)
     const open = { id: 'p0', referrer_id: 'r1', status: 'needs_review', resolved_at: null, amount_usd: 4 } as unknown as ReferralPayoutRow
     expect(reasons({}, [open]).reason).toMatch(/needs a look/)
     expect(holdFor([{ ...open, resolved_at: '2026-12-01T00:00:00Z' }], 'r1')).toBeNull()
   })
 
   test('a removed referrer is still paid what they earned (the terms say so)', () => {
-    expect(planReferralPayouts(rowsWith({ referrers: [referrer({ status: 'removed' })] }), [], MONDAY).payees[0].status).toBe('ready')
+    expect(planReferralPayouts(rowsWith({ referrers: [referrer({ status: 'removed' })] }), [], RUN_DAY).payees[0].status).toBe('ready')
   })
 
   test('under US$1 waits; over the limits waits for a person', () => {
     const tiny = rowsWith({ bookings: [booking(B1, { total_paid: 18.05, subtotal: 15.65 })], earnings: [earning('e1', B1)] })
-    expect(planReferralPayouts(tiny, [], MONDAY).payees[0]).toMatchObject({ status: 'held', reason: expect.stringMatching(/under US\$1/), needsPerson: false })
-    expect(planReferralPayouts(rowsWith(), [], MONDAY, { maxReferrerUsd: 10, maxRunUsd: 3000 }).payees[0]).toMatchObject({ reason: expect.stringMatching(/limit for one referrer/), needsPerson: true })
-    expect(planReferralPayouts(rowsWith(), [], MONDAY, { maxReferrerUsd: 1500, maxRunUsd: 10 }).payees[0]).toMatchObject({ reason: expect.stringMatching(/run would pass/), needsPerson: true })
+    expect(planReferralPayouts(tiny, [], RUN_DAY).payees[0]).toMatchObject({ status: 'held', reason: expect.stringMatching(/under US\$1/), needsPerson: false })
+    expect(planReferralPayouts(rowsWith(), [], RUN_DAY, { maxReferrerUsd: 10, maxRunUsd: 3000 }).payees[0]).toMatchObject({ reason: expect.stringMatching(/limit for one referrer/), needsPerson: true })
+    expect(planReferralPayouts(rowsWith(), [], RUN_DAY, { maxReferrerUsd: 1500, maxRunUsd: 10 }).payees[0]).toMatchObject({ reason: expect.stringMatching(/run would pass/), needsPerson: true })
   })
 
   test('an earning already in a live payout is not planned again', () => {
     const rows = rowsWith({
-      payouts: [{ id: 'p1', referrer_id: 'r1', payee: 'Ann Lee', recipient_id: 2001, account_last4: '4567', amount_usd: 5.53, fee_usd: 0, status: 'funded', wise_transfer_id: 9, pay_day: '2026-11-30', error: null, created_at: '2026-11-30T15:00:00Z', funded_at: '2026-11-30T15:00:01Z', sent_at: null, resolved_at: null }],
+      payouts: [{ id: 'p1', referrer_id: 'r1', payee: 'Ann Lee', recipient_id: 2001, account_last4: '4567', amount_usd: 5.53, fee_usd: 0, status: 'funded', wise_transfer_id: 9, pay_day: '2026-12-01', error: null, created_at: '2026-12-01T15:00:00Z', funded_at: '2026-12-01T15:00:01Z', sent_at: null, resolved_at: null }],
       items: [{ id: 'i1', payout_id: 'p1', earning_id: 'e1', booking_id: B1, amount_usd: 5.53, active: true }],
     })
-    expect(planReferralPayouts(rows, [], MONDAY).payees[0].lines.map((l) => l.earningId)).toEqual(['e2'])
+    expect(planReferralPayouts(rows, [], RUN_DAY).payees[0].lines.map((l) => l.earningId)).toEqual(['e2'])
   })
 })
 
@@ -132,7 +132,7 @@ function makeStore() {
       const total = input.items.reduce((a, i) => a + Math.round(i.amount_usd * 100), 0)
       expect(total).toBe(Math.round(input.amountUsd * 100))
       const id = `p${payouts.size + 1}`
-      payouts.set(id, { id, referrer_id: input.referrerId, payee: input.payee, recipient_id: input.recipientId, account_last4: input.last4, amount_usd: input.amountUsd, fee_usd: null, status: 'claimed', wise_transfer_id: null, pay_day: input.payDay, error: null, created_at: new Date(MONDAY).toISOString(), funded_at: null, sent_at: null, resolved_at: null })
+      payouts.set(id, { id, referrer_id: input.referrerId, payee: input.payee, recipient_id: input.recipientId, account_last4: input.last4, amount_usd: input.amountUsd, fee_usd: null, status: 'claimed', wise_transfer_id: null, pay_day: input.payDay, error: null, created_at: new Date(RUN_DAY).toISOString(), funded_at: null, sent_at: null, resolved_at: null })
       for (const i of input.items) liveItems.add(i.earning_id)
       return id
     },
@@ -174,7 +174,7 @@ beforeEach(() => {
 })
 
 const run = (o: Partial<Parameters<typeof runReferralPayouts>[0]> = {}) => runReferralPayouts({
-  store, wise, config, send: true, nowMs: MONDAY,
+  store, wise, config, send: true, nowMs: RUN_DAY,
   notifyPaid: async (_r, p) => { emails.push({ amountCents: p.amountCents, last4: p.last4, lines: p.lines.length }); return true },
   notifyOps: async () => { opsReports++ },
   ...o,
@@ -185,7 +185,7 @@ describe('the run', () => {
     const routine: Array<Partial<ReferrerRow>> = [
       { status: 'paused' },
       { wise_recipient_id: null, payout_last4: null, payout_holder: null, payout_legal_type: null },
-      { payout_hold_until: '2026-12-08T00:00:00Z' },
+      { payout_hold_until: '2027-01-03T00:00:00Z' },
     ]
     for (const r of routine) {
       rows = rowsWith({ referrers: [referrer(r)] })
@@ -319,7 +319,7 @@ describe('the run', () => {
   })
 
   test('a payout an earlier run left created and Wise shows paid: recorded, not paid again', async () => {
-    store.payouts.set('p9', { id: 'p9', referrer_id: 'r1', payee: 'Ann Lee', recipient_id: 2001, account_last4: '4567', amount_usd: 15.08, fee_usd: 0, status: 'created', wise_transfer_id: 555, pay_day: '2026-11-30', error: null, created_at: '2026-11-30T15:00:00Z', funded_at: null, sent_at: null, resolved_at: null })
+    store.payouts.set('p9', { id: 'p9', referrer_id: 'r1', payee: 'Ann Lee', recipient_id: 2001, account_last4: '4567', amount_usd: 15.08, fee_usd: 0, status: 'created', wise_transfer_id: 555, pay_day: '2026-12-01', error: null, created_at: '2026-12-01T15:00:00Z', funded_at: null, sent_at: null, resolved_at: null })
     store.liveItems.add('e1'); store.liveItems.add('e2')
     rows = { ...rows, payouts: [store.payouts.get('p9')!], items: [{ id: 'i1', payout_id: 'p9', earning_id: 'e1', booking_id: B1, amount_usd: 5.53, active: true }, { id: 'i2', payout_id: 'p9', earning_id: 'e2', booking_id: B2, amount_usd: 9.55, active: true }] }
     const r = await run()
@@ -329,7 +329,7 @@ describe('the run', () => {
   })
 
   test('a claim left with no transfer for 30 minutes needs a person', async () => {
-    store.payouts.set('p8', { id: 'p8', referrer_id: 'r1', payee: 'Ann Lee', recipient_id: 2001, account_last4: '4567', amount_usd: 15.08, fee_usd: null, status: 'claimed', wise_transfer_id: null, pay_day: '2026-12-07', error: null, created_at: new Date(MONDAY - 31 * 60_000).toISOString(), funded_at: null, sent_at: null, resolved_at: null })
+    store.payouts.set('p8', { id: 'p8', referrer_id: 'r1', payee: 'Ann Lee', recipient_id: 2001, account_last4: '4567', amount_usd: 15.08, fee_usd: null, status: 'claimed', wise_transfer_id: null, pay_day: '2027-01-01', error: null, created_at: new Date(RUN_DAY - 31 * 60_000).toISOString(), funded_at: null, sent_at: null, resolved_at: null })
     const r = await run()
     expect(r.earlier[0]).toMatchObject({ payoutId: 'p8', outcome: 'needs_review' })
     // ...and that referrer is held from a new payout until it is resolved.

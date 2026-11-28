@@ -1,10 +1,11 @@
-import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { experiences, defaultRateCard, placeLabel, RATES_PUBLISHED } from '@/lib/experiences'
 import { cardOf } from '@/lib/tour-rates'
 import { readRateChanges, readSavedRates, type RateChange, type SavedRate } from '@/lib/tour-rates-server'
 import TourRatesDesk, { type TourRateView, type RateChangeView } from '@/components/admin/TourRatesDesk'
+import { adminEntryHref } from '@/lib/admin-entry'
 
 /**
  * Tour prices: Collin's rate for every tour, edited and published from here.
@@ -30,27 +31,13 @@ function Shell({ children }: { children: React.ReactNode }) {
 export default async function AdminTourRatesPage() {
   const session = createClient()
   const { data: { user } } = await session.auth.getUser()
-  if (!user) {
-    return (
-      <Shell>
-        <h1 className="adm-h1">Tour prices</h1>
-        <p className="adm-lead">
-          Please <Link href="/login?redirect=/admin/tour-rates" className="adm-inline-link">sign in</Link> to view this page.
-        </p>
-      </Shell>
-    )
-  }
+  // Signed out: the admin sign-in, which brings them back here (lib/admin-entry).
+  if (!user) redirect(adminEntryHref('/admin/tour-rates'))
 
   const svc = createServiceClient()
   const { data: adminRow } = await svc.from('admins').select('user_id').eq('user_id', user.id).maybeSingle()
-  if (!adminRow) {
-    return (
-      <Shell>
-        <h1 className="adm-h1">Not authorised</h1>
-        <p className="adm-lead">This dashboard is limited to MAPL Tours Jamaica admins.</p>
-      </Shell>
-    )
-  }
+  // Not an admin: the sign-in says which account this is and offers another.
+  if (!adminRow) redirect(adminEntryHref('/admin/tour-rates'))
 
   let saved: SavedRate[] = []
   let changes: RateChange[] = []

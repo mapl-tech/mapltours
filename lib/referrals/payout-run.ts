@@ -2,7 +2,7 @@
  * Referral payouts by Wise: the run (app/api/referrals/payouts, called daily
  * by netlify/functions/referral-payouts-cron.mjs at 09:45 Jamaica). It pays
  * each referrer, in one Wise transfer from the US-dollar balance, every
- * commission whose payout day has come (lib/referrals/rules: the Monday after
+ * commission whose payout day has come (lib/referrals/rules: the 1st of the month after
  * the trip and the cancellation window; a missed run catches up the next
  * day), into their own Wise account, balance to balance, for nothing.
  *

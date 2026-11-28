@@ -8,7 +8,7 @@ import { getReferrerSession, readLedger } from '@/lib/referrals/server'
 import { commissionFor, percentText, REFERRAL_DISCOUNT_PERCENT, usd } from '@/lib/referrals/rules'
 import { referralTerms } from '@/lib/referrals/terms'
 import type { ReferralExample } from '@/lib/referrals/share'
-import ReferralBar from '@/components/referrals/ReferralBar'
+import ReferralShell from '@/components/referrals/ReferralShell'
 import ReferralApp from '@/components/referrals/ReferralApp'
 
 /**
@@ -50,13 +50,10 @@ export default async function ReferralsPage() {
   } catch (err) {
     console.error('[referrals] page read failed', err instanceof Error ? err.message : 'error')
     return (
-      <div className="ref-page">
-        <ReferralBar email={s.user.email} />
-        <div className="ref-main" style={{ paddingTop: 'var(--sp-7)' }}>
-          <h1 className="ref-h1">Your referrals</h1>
-          <p className="ref-lead" role="alert">{deniedMessage('unavailable')}</p>
-        </div>
-      </div>
+      <ReferralShell email={s.user.email}>
+        <h1 className="ref-h1">Your referrals</h1>
+        <p className="ref-lead" role="alert">{deniedMessage('unavailable')}</p>
+      </ReferralShell>
     )
   }
 
@@ -65,18 +62,15 @@ export default async function ReferralsPage() {
   const provider = data.user?.app_metadata?.provider === 'google' ? 'google' : 'email'
 
   return (
-    <div className="ref-page">
-      <ReferralBar email={s.user.email} />
-      <div className="ref-main">
-        <ReferralApp
-          initialView={view}
-          needsTerms={!acceptedTerms(s.referrer)}
-          terms={referralTerms(view.me.percent)}
-          example={exampleFor(view.me.percent)}
-          lastSignInAt={s.user.lastSignInAt}
-          provider={provider}
-        />
-      </div>
-    </div>
+    <ReferralShell email={s.user.email}>
+      <ReferralApp
+        initialView={view}
+        needsTerms={!acceptedTerms(s.referrer)}
+        terms={referralTerms(view.me.percent)}
+        example={exampleFor(view.me.percent)}
+        lastSignInAt={s.user.lastSignInAt}
+        provider={provider}
+      />
+    </ReferralShell>
   )
 }

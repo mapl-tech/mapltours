@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import { deniedMessage, type ReferralDenied } from '@/lib/referrals/access'
 import { getReferrerSession } from '@/lib/referrals/server'
-import ReferralBar from '@/components/referrals/ReferralBar'
+import ReferralShell from '@/components/referrals/ReferralShell'
 import ReferralLogin from '@/components/referrals/ReferralLogin'
 
 /**
@@ -21,9 +21,8 @@ export default async function ReferralLoginPage({ searchParams }: { searchParams
   const signedIn = s.denied !== 'not_signed_in'
   const reason: ReferralDenied | 'unavailable' | null = signedIn ? s.denied : searchParams.error === 'unavailable' ? 'unavailable' : null
   return (
-    <div className="ref-page">
-      <ReferralBar />
+    <ReferralShell>
       <ReferralLogin message={reason ? deniedMessage(reason, s.email) : null} signedInAs={signedIn ? s.email ?? null : null} />
-    </div>
+    </ReferralShell>
   )
 }

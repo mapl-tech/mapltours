@@ -1,7 +1,8 @@
-import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import DriverRoster from '@/components/admin/DriverRoster'
+import { adminEntryHref } from '@/lib/admin-entry'
 
 /**
  * Drivers: the saved drivers the dispatch console's dropdowns offer
@@ -24,13 +25,11 @@ function Shell({ children }: { children: React.ReactNode }) {
 export default async function AdminDriversPage() {
   const session = createClient()
   const { data: { user } } = await session.auth.getUser()
-  if (!user) {
-    return <Shell><h1 className="adm-h1">Drivers</h1><p className="adm-lead">Please <Link href="/login?redirect=/admin/drivers" className="adm-inline-link">sign in</Link> to view this page.</p></Shell>
-  }
+  // Signed out: the admin sign-in, which brings them back here (lib/admin-entry).
+  if (!user) redirect(adminEntryHref('/admin/drivers'))
   const svc = createServiceClient()
   const { data: adminRow } = await svc.from('admins').select('user_id').eq('user_id', user.id).maybeSingle()
-  if (!adminRow) {
-    return <Shell><h1 className="adm-h1">Not authorised</h1><p className="adm-lead">This page is limited to MAPL Tours Jamaica admins.</p></Shell>
-  }
+  // Not an admin: the sign-in says which account this is and offers another.
+  if (!adminRow) redirect(adminEntryHref('/admin/drivers'))
   return <Shell><DriverRoster /></Shell>
 }

@@ -33,7 +33,7 @@ export function referralTerms(percent: number | string): TermsSection[] {
     },
     {
       title: 'When you are paid',
-      body: `We pay what you have earned every Monday, in US dollars, into the Wise account you give us. Wise charges nothing for this. Amounts under US$${MIN_PAYOUT_USD} wait for the next payout. For your safety, payouts to a new or changed account start ${PAYOUT_ACCOUNT_HOLD_HOURS / 24} days after it is added.`,
+      body: `We pay what you have earned once a month, on the 1st, in US dollars, into the Wise account you give us. Wise charges nothing for this. Amounts under US$${MIN_PAYOUT_USD} wait for the next payout. For your safety, payouts to a new or changed account start ${PAYOUT_ACCOUNT_HOLD_HOURS / 24} days after it is added.`,
     },
     {
       title: 'Sharing your codes',

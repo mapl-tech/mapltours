@@ -4,12 +4,12 @@ import {
   commissionFor, usd, percentText,
   payableAt, payoutDayFor, payoutDayOnOrAfter, payoutRunInstant, dueOnRun, earningStatus,
   dayText, shortDay,
-  DEFAULT_COMMISSION_PERCENT, REFERRAL_DISCOUNT_PERCENT, MAX_LIVE_CODES, PAYOUT_WEEKDAY, MAX_COMMISSION_PERCENT,
+  DEFAULT_COMMISSION_PERCENT, REFERRAL_DISCOUNT_PERCENT, MAX_LIVE_CODES, PAYOUT_DAY_OF_MONTH, MAX_COMMISSION_PERCENT,
   type EarningFacts,
 } from '@/lib/referrals/rules'
 import { CARD_FIXED, CARD_RATE, getTransferPrice, driverCost, DESTINATIONS } from '@/lib/airport-transfers'
 import { couponDiscountCents, normalizeCouponCode } from '@/lib/coupons'
-import { weekday } from '@/lib/payouts/business-days'
+import { addDays, weekday } from '@/lib/payouts/business-days'
 
 /**
  * The referral program's pure rules (lib/referrals/rules.ts). The owner, Nov
@@ -18,11 +18,12 @@ import { weekday } from '@/lib/payouts/business-days'
  */
 
 describe('the program as the owner set it', () => {
-  test('5% off for guests, 3% for the referrer, 7 codes, paid on Mondays', () => {
+  test('5% off for guests, 3% for the referrer, 7 codes, paid on the 1st of each month', () => {
     expect(REFERRAL_DISCOUNT_PERCENT).toBe(5)
     expect(DEFAULT_COMMISSION_PERCENT).toBe(3)
     expect(MAX_LIVE_CODES).toBe(7)
-    expect(PAYOUT_WEEKDAY).toBe(1)
+    // Owner, Nov 28 2026: "make the payout for the referrals monthly", then "1st of each month".
+    expect(PAYOUT_DAY_OF_MONTH).toBe(1)
   })
 })
 
@@ -148,29 +149,41 @@ describe('the commission', () => {
 })
 
 describe('when a commission is paid', () => {
-  // Jamaica is UTC-5 all year. 2026-12-07 is a Monday.
+  // Jamaica is UTC-5 all year. 2026-12-01 is a Tuesday, 2027-01-01 a Friday, 2027-05-01 a Saturday.
   const at = (s: string) => Date.parse(`${s}:00Z`) + 5 * 3_600_000 // a Jamaica wall-clock time
-  test('payout days are Mondays', () => {
-    expect(weekday('2026-12-07')).toBe(1)
-    expect(payoutDayOnOrAfter('2026-12-07')).toBe('2026-12-07')
-    expect(payoutDayOnOrAfter('2026-12-08')).toBe('2026-12-14')
-    expect(payoutDayOnOrAfter('2026-12-13')).toBe('2026-12-14')
-    expect(payoutRunInstant('2026-12-07')).toBe(at('2026-12-07T09:45'))
+  test('payout days are the 1st of each month, any weekday', () => {
+    expect(payoutDayOnOrAfter('2026-12-01')).toBe('2026-12-01')
+    expect(payoutDayOnOrAfter('2026-11-30')).toBe('2026-12-01')
+    expect(payoutDayOnOrAfter('2026-12-02')).toBe('2027-01-01')
+    expect(payoutDayOnOrAfter('2026-12-31')).toBe('2027-01-01')
+    expect(payoutDayOnOrAfter('2027-02-28')).toBe('2027-03-01')
+    expect(payoutDayOnOrAfter('2028-02-29')).toBe('2028-03-01') // a leap day
+    expect(payoutDayOnOrAfter('2027-04-15')).toBe('2027-05-01')
+    expect(weekday('2027-05-01')).toBe(6) // a Saturday: Wise pays one Wise account from another on a weekend too
+    expect(payoutRunInstant('2026-12-01')).toBe(at('2026-12-01T09:45'))
+    // Every day for two years: the first 1st on or after it, never a 1st skipped, never more than a month away.
+    for (let d = '2026-11-28'; d <= '2028-12-31'; d = addDays(d, 1)) {
+      const p = payoutDayOnOrAfter(d)
+      expect(p.endsWith('-01') && p >= d, `${d} -> ${p}`).toBe(true)
+      for (let x = d; x < p; x = addDays(x, 1)) expect(x.endsWith('-01'), `${d} skips ${x}`).toBe(false)
+      expect(Date.parse(p) - Date.parse(d)).toBeLessThan(31 * 86_400_000)
+    }
   })
 
   test('payable the day after the trip, and never inside the 48-hour cancellation window', () => {
-    // Booked long before, trip ends Saturday Dec 5: payable from Sunday 00:00, paid Monday Dec 7.
-    expect(payableAt('2026-12-05', '2026-11-01T12:00:00Z')).toBe(at('2026-12-06T00:00'))
-    expect(payoutDayFor(payableAt('2026-12-05', '2026-11-01T12:00:00Z')!)).toBe('2026-12-07')
-    // Booked Saturday 20:00 for a Saturday-night ride: the window closes Monday 20:00,
-    // after the Monday run, so it waits for the next Monday.
-    const booked = new Date(at('2026-12-05T20:00')).toISOString()
-    expect(payableAt('2026-12-05', booked)).toBe(at('2026-12-07T20:00'))
-    expect(payoutDayFor(payableAt('2026-12-05', booked)!)).toBe('2026-12-14')
-    // A trip ending on Sunday is paid the next day.
-    expect(payoutDayFor(payableAt('2026-12-06', '2026-11-01T12:00:00Z')!)).toBe('2026-12-07')
-    // A trip ending on the Monday itself waits a week.
-    expect(payoutDayFor(payableAt('2026-12-07', '2026-11-01T12:00:00Z')!)).toBe('2026-12-14')
+    // Booked long before, trip ends Saturday Nov 28: payable from Sunday 00:00, paid Tuesday Dec 1.
+    expect(payableAt('2026-11-28', '2026-11-01T12:00:00Z')).toBe(at('2026-11-29T00:00'))
+    expect(payoutDayFor(payableAt('2026-11-28', '2026-11-01T12:00:00Z')!)).toBe('2026-12-01')
+    // Booked Sunday Nov 29, 20:00 for that night's ride: the window closes Tuesday Dec 1, 20:00, after the
+    // run on the 1st, so it waits for January's.
+    const booked = new Date(at('2026-11-29T20:00')).toISOString()
+    expect(payableAt('2026-11-29', booked)).toBe(at('2026-12-01T20:00'))
+    expect(payoutDayFor(payableAt('2026-11-29', booked)!)).toBe('2027-01-01')
+    // A trip ending on the last day of a month is paid the next day, the 1st.
+    expect(payoutDayFor(payableAt('2026-11-30', '2026-11-01T12:00:00Z')!)).toBe('2026-12-01')
+    // A trip ending on the 1st itself waits a month, and the year turns on Jan 1.
+    expect(payoutDayFor(payableAt('2026-12-01', '2026-11-01T12:00:00Z')!)).toBe('2027-01-01')
+    expect(payoutDayFor(payableAt('2026-12-31', '2026-11-01T12:00:00Z')!)).toBe('2027-01-01')
   })
 
   test('unreadable days or times are not payable', () => {
@@ -180,12 +193,13 @@ describe('when a commission is paid', () => {
   })
 
   test('a run pays on its payout day, and a missed run catches up the next day', () => {
-    const p = at('2026-12-06T00:00')
-    expect(dueOnRun(p, at('2026-12-06T12:00'))).toBe(false) // Sunday: not a payout day
-    expect(dueOnRun(p, at('2026-12-07T09:45'))).toBe(true) // the Monday run
-    expect(dueOnRun(p, at('2026-12-08T09:45'))).toBe(true) // Tuesday, after a missed Monday
-    expect(dueOnRun(at('2026-12-07T20:00'), at('2026-12-07T21:00'))).toBe(false) // payable after Monday's run: next Monday
-    expect(dueOnRun(at('2026-12-07T20:00'), at('2026-12-14T09:45'))).toBe(true)
+    const p = at('2026-11-29T00:00')
+    expect(dueOnRun(p, at('2026-11-30T09:45'))).toBe(false) // the 30th: not a payout day
+    expect(dueOnRun(p, at('2026-12-01T09:45'))).toBe(true) // the run on the 1st
+    expect(dueOnRun(p, at('2026-12-02T09:45'))).toBe(true) // the 2nd, after a missed run
+    expect(dueOnRun(at('2026-12-01T20:00'), at('2026-12-01T21:00'))).toBe(false) // payable after the 1st's run: next month
+    expect(dueOnRun(at('2026-12-01T20:00'), at('2026-12-31T09:45'))).toBe(false)
+    expect(dueOnRun(at('2026-12-01T20:00'), at('2027-01-01T09:45'))).toBe(true)
   })
 
   const facts = (o: Partial<EarningFacts> = {}): EarningFacts => ({
@@ -195,7 +209,7 @@ describe('when a commission is paid', () => {
 
   test('the status, in the order that matters', () => {
     const now = at('2026-12-01T12:00')
-    expect(earningStatus(facts(), now)).toEqual({ status: 'upcoming', payDay: '2026-12-07' })
+    expect(earningStatus(facts(), now)).toEqual({ status: 'upcoming', payDay: '2027-01-01' })
     expect(earningStatus(facts(), at('2026-12-06T08:00')).status).toBe('ready')
     expect(earningStatus(facts({ voided: true, paid: true }), now).status).toBe('void')
     expect(earningStatus(facts({ paid: true, refundedAt: '2026-12-10T00:00:00Z' }), now).status).toBe('paid')

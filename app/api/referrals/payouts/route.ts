@@ -11,7 +11,7 @@ import { sendPaidNotice } from '@/lib/referrals/emails'
 /**
  * Referral payouts by Wise: the daily job (netlify/functions/referral-payouts-cron.mjs,
  * 14:45 UTC, 09:45 in Jamaica). Pays each referrer every commission whose
- * payout day (the Monday after the trip) has come; lib/referrals/payout-run
+ * payout day (the 1st of the month after the trip) has come; lib/referrals/payout-run
  * says how.
  *
  * THE SEND GATE: nothing is sent unless REFERRAL_PAYOUTS_ENABLED is exactly

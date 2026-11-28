@@ -57,7 +57,7 @@ export default function ReferralPayoutAccount(p: ReferralPayoutAccountProps) {
                 If you did not make this change, reply to this email right away. We will stop every payout until it is sorted out.
               </li>
             ) : (
-              <li className="mapl-body" style={s.step}>We pay what you have earned every Monday. Wise charges nothing for it.</li>
+              <li className="mapl-body" style={s.step}>We pay what you have earned on the 1st of each month. Wise charges nothing for it.</li>
             )}
           </ul>
         </Section>

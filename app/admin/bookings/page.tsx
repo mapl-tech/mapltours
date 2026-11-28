@@ -1,7 +1,8 @@
-import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import BookingsDashboard from '@/components/admin/BookingsDashboard'
+import { adminEntryHref } from '@/lib/admin-entry'
 
 /**
  * Admin bookings + abandoned-cart dashboard.
@@ -30,16 +31,8 @@ type Row = any
 export default async function AdminBookingsPage({ searchParams }: { searchParams: { booking?: string | string[] } }) {
   const session = createClient()
   const { data: { user } } = await session.auth.getUser()
-  if (!user) {
-    return (
-      <Shell>
-        <h1 className="adm-h1">Bookings</h1>
-        <p className="adm-lead">
-          Please <Link href="/login?redirect=/admin/bookings" className="adm-inline-link">sign in</Link> to view this page.
-        </p>
-      </Shell>
-    )
-  }
+  // Signed out: the admin sign-in, which brings them back here (lib/admin-entry).
+  if (!user) redirect(adminEntryHref('/admin/bookings'))
 
   // /admin/bookings?booking=<id> opens that booking; only a well-formed id is used.
   const wanted = typeof searchParams.booking === 'string' ? searchParams.booking : null
@@ -47,14 +40,8 @@ export default async function AdminBookingsPage({ searchParams }: { searchParams
 
   const svc = createServiceClient()
   const { data: adminRow } = await svc.from('admins').select('user_id').eq('user_id', user.id).maybeSingle()
-  if (!adminRow) {
-    return (
-      <Shell>
-        <h1 className="adm-h1">Not authorised</h1>
-        <p className="adm-lead">This dashboard is limited to MAPL Tours Jamaica admins.</p>
-      </Shell>
-    )
-  }
+  // Not an admin: the sign-in says which account this is and offers another.
+  if (!adminRow) redirect(adminEntryHref('/admin/bookings'))
 
   const { data: bookings } = await svc
     .from('bookings')

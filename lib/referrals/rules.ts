@@ -24,8 +24,8 @@
  * that booking after the card fee, so a booking with a code can never leave
  * MAPL below $0. It is earned once the trip has happened and the 48-hour
  * cancellation window has closed, never on a booking that is refunded or
- * waiting on a refund, and paid every Monday by Wise into the referrer's own
- * Wise US-dollar account (free, in seconds).
+ * waiting on a refund, and paid on the 1st of each month by Wise into the
+ * referrer's own Wise US-dollar account (free, in seconds).
  */
 
 import { CARD_FIXED, CARD_RATE } from '@/lib/airport-transfers'
@@ -42,8 +42,12 @@ export const DEFAULT_COMMISSION_PERCENT = 3
 export const MAX_COMMISSION_PERCENT = 10
 /** Codes a referrer may hold at once (owner: "max 7"). Paused codes count; retired ones do not. */
 export const MAX_LIVE_CODES = 7
-/** The day payouts go: Monday (0 = Sunday ... 6 = Saturday, as lib/payouts/business-days weekday). */
-export const PAYOUT_WEEKDAY = 1
+/**
+ * The day of the month payouts go (owner, Nov 28 2026: "make the payout for the referrals monthly", and in the
+ * question dialog, "1st of each month"). It was every Monday until then. Any weekday: Wise pays one Wise account
+ * from another on a weekend too, in seconds.
+ */
+export const PAYOUT_DAY_OF_MONTH = 1
 /** The run's time in Jamaica on a payout day (netlify/functions/referral-payouts-cron.mjs, 14:45 UTC). */
 export const PAYOUT_RUN_JAMAICA = { hour: 9, minute: 45 }
 /** Payouts start at this amount; less waits for the next payout. */
@@ -54,7 +58,8 @@ export const PAYOUT_ACCOUNT_HOLD_HOURS = 72
 export const REAUTH_MAX_AGE_MINUTES = 60
 /** The terms a referrer accepts at setup. A new version asks them again. */
 // 2026-11-27: creators must say they earn a commission when they share a code (owner, Nov 27 2026).
-export const TERMS_VERSION = '2026-11-27'
+// 2026-11-28: paid on the 1st of each month, no longer every Monday (owner, Nov 28 2026).
+export const TERMS_VERSION = '2026-11-28'
 
 /* ── Codes ───────────────────────────────────────────────────────────── */
 
@@ -226,10 +231,22 @@ export function payoutRunInstant(ymd: string): number {
   return jamaicaInstant(ymd, PAYOUT_RUN_JAMAICA.hour, PAYOUT_RUN_JAMAICA.minute)
 }
 
-/** The first payout day (Monday) on or after `ymd`. */
+/** `ymd`'s month's payout day, as a day: "2026-12-01". */
+function payoutDayIn(year: number, month: number): string {
+  return `${year}-${String(month).padStart(2, '0')}-${String(PAYOUT_DAY_OF_MONTH).padStart(2, '0')}`
+}
+
+/** The month after a payout day's: its payout day ("2026-12-01" to "2027-01-01"). */
+function nextMonthsPayoutDay(ymd: string): string {
+  const [y, m] = ymd.split('-').map(Number)
+  return m === 12 ? payoutDayIn(y + 1, 1) : payoutDayIn(y, m + 1)
+}
+
+/** The first payout day (the 1st of a month) on or after `ymd`. */
 export function payoutDayOnOrAfter(ymd: string): string {
-  const shift = (PAYOUT_WEEKDAY - weekday(ymd) + 7) % 7
-  return addDays(ymd, shift)
+  const [y, m, d] = ymd.split('-').map(Number)
+  const thisMonths = payoutDayIn(y, m)
+  return d <= PAYOUT_DAY_OF_MONTH ? thisMonths : nextMonthsPayoutDay(thisMonths)
 }
 
 /**
@@ -247,7 +264,7 @@ export function payableAt(lastServiceDay: string | null | undefined, createdAt: 
 /** The payout day whose run is the first at or after `atMs`. */
 export function payoutDayFor(atMs: number): string {
   let day = payoutDayOnOrAfter(jamaicaDay(atMs))
-  if (payoutRunInstant(day) < atMs) day = addDays(day, 7)
+  if (payoutRunInstant(day) < atMs) day = nextMonthsPayoutDay(day)
   return day
 }
 
