@@ -281,3 +281,30 @@ describe('the driver portal, repaired where nobody sees it', () => {
     expect(card(noStamp)).toMatch(/<\/span>Paid<\/span>/)
   })
 })
+
+describe("a ride to a guest's own place (lib/unlisted-place, migration 047)", () => {
+  const villa = trip({
+    trip_type: 'one_way', arrival_at: '2099-10-18T21:05:00+00:00', arrival_flight: 'VS0165',
+    hotel: 'Villa Serenity, West End Road, Negril', place_id: 'ChIJvillaPlaceId001', priced_as: 'rockhouse-negril', place_distance_m: 330,
+  })
+
+  test('the driver reads the place, and "Map to hotel" opens on its exact Google place', () => {
+    expect(villa.hotel).toBe('Villa Serenity, West End Road, Negril')
+    expect(villa.placeId).toBe('ChIJvillaPlaceId001')
+    const html = card(villa)
+    expect(page(html)).toContain('Villa Serenity, West End Road, Negril')
+    const maps = Array.from(html.matchAll(/href="(https:\/\/www\.google\.com\/maps\/search\/[^"]*)"/g)).map((m) => m[1].replace(/&amp;/g, '&'))
+    expect(maps.length).toBeGreaterThan(0)
+    for (const u of maps) {
+      const p = new URL(u).searchParams
+      expect(p.get('query')).toBe('Villa Serenity, West End Road, Negril, Jamaica')
+      expect(p.get('query_place_id')).toBe('ChIJvillaPlaceId001')
+    }
+  })
+
+  test('every other ride is exactly as it was: no place id on the trip, and the same map link', () => {
+    expect(arrivalOnly).not.toHaveProperty('placeId')
+    const maps = Array.from(card(arrivalOnly).matchAll(/href="(https:\/\/www\.google\.com\/maps\/search\/[^"]*)"/g)).map((m) => m[1].replace(/&amp;/g, '&'))
+    for (const u of maps) expect(u).toBe('https://www.google.com/maps/search/?api=1&query=Riu%20Negril%2C%20Jamaica')
+  })
+})

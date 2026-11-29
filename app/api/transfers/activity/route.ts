@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/service'
+import { DESTINATIONS } from '@/lib/airport-transfers'
+
+const RATE_CARD_NAMES = new Set(DESTINATIONS.map((d) => d.name))
 
 /**
  * Real booking activity for the transfers page social-proof line.
@@ -40,6 +43,10 @@ export async function GET() {
 
   const lastRow = last.data
   const item = (lastRow?.booking_items as { hotel?: string; trip_type?: string }[] | null)?.[0]
+  // Only a hotel on the rate card is ever said here. A ride to a guest's own
+  // place (a villa or a house, lib/unlisted-place) stores that place as its
+  // hotel, and this line is public: it would print where a guest is staying.
+  const lastHotel = item?.hotel && RATE_CARD_NAMES.has(item.hotel) ? item.hotel : null
   const lastAgoMin = lastRow?.paid_at
     ? Math.max(1, Math.round((now - Date.parse(lastRow.paid_at)) / 60_000))
     : null
@@ -51,7 +58,7 @@ export async function GET() {
       count30d: d30.count ?? 0,
       lastAgoMin,
       lastTrip: item?.trip_type === 'round_trip' ? 'round trip' : 'transfer',
-      lastHotel: item?.hotel ?? null,
+      lastHotel,
     },
     { headers: { 'cache-control': 'public, max-age=120, stale-while-revalidate=300' } },
   )

@@ -671,8 +671,16 @@ const LODGING_WORDS = new Set([
 const AREA_WORDS: Record<string, string> = {
   'St. James': 'montego bay mobay ironshore freeport rose hall',
   'Trelawny': 'falmouth silver sands duncans',
-  'Hanover': 'hanover lucea hopewell sandy bay green island',
-  'Westmoreland': 'negril seven mile beach 7 mile west end bloody bay long bay whitehouse bluefields belmont south coast',
+  // Green Island is not here: its hotels (the two Princess resorts) are
+  // priced as Negril, and so is a villa there (the "Other hotel or villa,
+  // Negril" row carries it, NAME_ALIASES). Owner, Nov 28 2026: "Green Island
+  // = Negril".
+  'Hanover': 'hanover lucea hopewell sandy bay',
+  // Nor are Whitehouse, Bluefields, Belmont and the south coast: they lie
+  // past Negril, where we price by request (owner, Nov 28 2026), and
+  // matching them here offered the Negril villa fare there. Sandals South
+  // Coast is still found by its own name.
+  'Westmoreland': 'negril seven mile beach 7 mile west end bloody bay long bay',
   // St. Ann spans two zones; see areaWords().
   'St. Ann / Runaway Bay': 'runaway bay discovery bay priory st anns bay',
   'St. Ann / Ocho Rios': 'ocho rios ochi mammee bay tower isle boscobel',
@@ -706,6 +714,8 @@ const NAME_ALIASES: Record<string, string> = {
   // name on Collin's sheet.
   'sandals-dunns-river': "jewel dunn's river",
   'moon-palace-grand-montego-bay': 'moon palace montego bay',
+  // A villa at Green Island is priced as Negril, like its hotels (above).
+  'negril-other': 'green island',
 }
 
 /** Shown before a guest types anything: the places most people are going. */

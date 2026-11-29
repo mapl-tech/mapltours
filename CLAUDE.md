@@ -486,6 +486,42 @@ Tests: `tests/unit/hotel-directory.spec.tsx` checks:
 - only /transfers asks for the list;
 - lastmod appears only on blog posts.
 
+### A place not on the rate card, priced as the nearest hotel (Nov 28 2026)
+
+Owner, Nov 28 2026: "When someone can not find their hotel and they choose to contact us, can their transfer be priced when they enter their location and be able to check out", "there can be no mistakes to the booking flow, money flow or webhooks". In the question dialog: "Nearest hotel via Google" (Google finds the place; the guest pays the nearest listed hotel's fare within a few km, else asks for a price), and for the edges "Green Island = Negril" (Green Island villas pay the Negril fare; Whitehouse, Bluefields, Belmont and Savanna-la-Mar go to "Ask for a price", and the search stops offering the Negril fare there).
+
+Pieces:
+- `lib/transfer-points.json`: a checked map point for 138 of the 191 rate-card hotels (OpenStreetMap, ODbL; sources and the 53 left out, each with its reason, in `lib/transfer-points.meta.json`, which the site never loads). Every hotel was matched by name within its own town and read by hand. A hotel without a point is not used as a price reference (it is still booked by name, as before).
+- `lib/unlisted-place.ts` (the browser's part: the shape of a place on a cart line, the words), `lib/unlisted-place-server.ts` (the points, the nearest hotel, the signature), `lib/places-lookup.ts` (Google Places API (New): Autocomplete and Place Details, Jamaica only, server only).
+- `app/api/places/search` and `app/api/places/quote` (read-only, this site's own pages only via `lib/same-site`, 60 and 20 a minute per IP).
+- `components/transfers/PlaceFinder.tsx` ("Find where you're staying", in the quote card's "I don't see my hotel"; styles: the `.pf-*` block and `.gmp-attr`). Too far, off the island, or Google down: the hand-priced request (`UnlistedHotelPanel`), filled in with what was picked.
+- Migration `047_unlisted_places.sql`: `booking_items.place_id`, `priced_as`, `place_distance_m`, and `replace_booking_items` (046's plus the three columns).
+
+Rules, enforced in code:
+- **A place ride IS a rate-card ride.** The line's `destinationId` is the nearest hotel; the checkout prices, checks the amount to the cent, applies codes and gift cards, mints the intent and stores `subtotal` exactly as for that hotel, so the webhook and the Wise job pay Collin that hotel's rate. Nothing is ever priced from the place.
+- **Within 3 km, straight line** (`PLACE_MAX_DISTANCE_M`), else by hand. Ties at one spot go to the dearer fare, then the id. `NOT_A_PRICE_REFERENCE` leaves out Sandals South Coast (the south coast is by request). Green Island resolves through the Princess resorts (Negril fare); the search's `AREA_WORDS` no longer offers the Negril villa row for Whitehouse, Bluefields or Belmont, and "green island" offers the Negril one (`NAME_ALIASES`).
+- **The signature.** The quote route signs what Google said (place id, name, address, coordinates to 5 decimals, 30 days: as long as Google lets coordinates be kept) with the cart reminders' key under `unlisted-place:v1:` (no new variable). The checkout requires `place` to be exactly `{ token }`, verifies it, and works the nearest hotel out again from the signed coordinates: it must be the very hotel being priced. Anything else answers 400 `placeStale` with one sentence (`PLACE_STALE_MESSAGE`) and books nothing.
+- **Where the driver goes.** The booking's `pickup`/`dropoff` and the item's title, `destination` and `hotel` name the place ("Villa Serenity, West End Road, Negril"), so every email, the dispatch console, the driver portal, the calendar and the travel party read it. "Map to hotel" opens the exact Google place (`query_place_id`); the dispatch console says "Not on the rate card: priced as ... away". A ride without a place is stored exactly as before (no new keys).
+- **Identity.** The cart hash appends `:place=<id>` only for a verified place (a `placeId` the request sends is overwritten), so every other cart hashes as before, two villas priced as one hotel are two rides, and the same villa reuses its pending row. The place is in the page's order key, so a changed place supersedes.
+- **The cart never books the hotel instead.** `addQuote` refuses a place not priced as the quote's hotel; another hotel drops the place; a saved place that does not look right drops the whole line on reload.
+- **Never public, never analytics, never Stripe.** The "Latest booking" line and the server GA4 purchase name only rate-card hotels and the airport; client events carry the hotel; the intent's `summary` says "Near <hotel>".
+- **Google's terms.** "Google Maps" (`.gmp-attr`, `translate="no"`, #5E5E5E) under the suggestions and wherever the picked place shows; no map is drawn. Nothing from Google is cached beyond the booking itself and the 30-day token. Google says business names and addresses should not be stored: the booking keeps the guest's chosen place so the driver can find it (the owner's call; the place id alone is the strict reading).
+
+Agents are unchanged: the WebMCP and `/mcp` tools, `/book` links and agent payments know only rate-card ids (an agent can still choose an area's "Other hotel or villa" row).
+
+**The Google key (set up Nov 29 2026, on the owner's "Can you do this for me?"):**
+- It is `mapl-place-finder` in the Google Cloud project `mapl-tours`, the service account's own project. Billing is active there and Places API (New) is enabled.
+- It may call only `AutocompletePlaces` and `GetPlace` on places.googleapis.com. Text search, nearby search and photos answer 403 (checked).
+  - So the older `/api/places/photo` route, which reads the same variable, answers 502 and bills nothing.
+  - Photos or ratings (`lib/google-places.ts`, unused) would need a different key, and a tighter allowlist on that route first.
+- The cost ceiling is Google's default daily limit on the project: 100 autocomplete and 100 place-details requests a day, which stays inside the free monthly allowance. Past it the panel offers the hand-priced request.
+- `GOOGLE_PLACES_API_KEY` is on Netlify as a secret, production context only (as `WISE_API_TOKEN`), and in `.env.local`.
+- The project's other key, "Maps Platform API Key" (Google's setup default, Aug 16 2026, every Maps API, no application restriction), is set on no Netlify site and appears in no file.
+
+**Go-live order:** apply 047 and check `information_schema` and the function body; walk it on the dev server with the real key (search, priced, too far; never complete checkout; done Nov 29 2026 at 390 and 1440 with real Google: Sea Splash Resort priced as Coral Seas Beach Resort, 590 m, $194 round trip; Mandeville too far, 32.3 km); then deploy. Without the key the panel says the map is down and offers the hand-priced request, so a deploy before the key breaks nothing.
+
+Tests: `unlisted-place.spec.ts` (the points file, the zone bands, the 3 km line, Green Island, the south coast, the signature, the words), `places-routes.spec.ts` (both routes over a fake Google), the place block in `transfers-checkout-paths.spec.ts` (the real route: priced and paid out as the hotel, stored names, the hash, ten refusals that book nothing), `transfers-cart-place.spec.ts`, `transfers-activity.spec.ts`, and cases in `transfer-cart-hash`, `ga4-server`, `booking-items-fallback` and `driver-dashboard-legs`. Migration 047 was checked in PGlite 0.2.17 (31 checks: twice-safe; every column 046 writes identical; bad values null, never a failed write; service role only). Walked at 390 and 1440 with Google's answers faked in the browser.
+
 ### ProfileView
 - Hero banner: Jamaica-green gradient, avatar (80px, gold gradient circle), name "Alex Wanderlust", "Toronto - Member since 2024"
 - Stats row: Trips (3), Parishes (4), Experiences Saved — Syne gold numbers

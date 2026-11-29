@@ -16,6 +16,13 @@ export interface TransferCartLine {
   fromAirport?: boolean
   arrivalAt?: string
   departureAt?: string
+  /**
+   * The Google place id of a place not on the rate card, priced as the hotel
+   * `destinationId` names (lib/unlisted-place-server). Set by the checkout
+   * route from the VERIFIED place only, never from the request. Absent on
+   * every other ride, which hashes exactly as before.
+   */
+  placeId?: string
 }
 
 export function hashTransferCart(items: TransferCartLine[], amountCents: number, email: string, giftCode = '', couponCode = ''): string {
@@ -26,7 +33,11 @@ export function hashTransferCart(items: TransferCartLine[], amountCents: number,
           // Direction is part of the cart's identity: two one-ways between
           // the same pair differ only by it, and without it they would share
           // an idempotency key and a pending-booking row.
-          `${i.destinationId}:${i.tripType}:${i.fromAirport === false ? 'to-mbj' : 'from-mbj'}:${i.passengers}:${i.arrivalAt ?? ''}:${i.departureAt ?? ''}`,
+          `${i.destinationId}:${i.tripType}:${i.fromAirport === false ? 'to-mbj' : 'from-mbj'}:${i.passengers}:${i.arrivalAt ?? ''}:${i.departureAt ?? ''}` +
+          // Where the driver goes is part of what is bought: two villas
+          // priced as one hotel are two rides, and a guest who picks another
+          // villa must not be handed the first one's pending row.
+          (typeof i.placeId === 'string' && i.placeId ? `:place=${i.placeId}` : ''),
       )
       .sort(),
     cents: amountCents,

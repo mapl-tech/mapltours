@@ -1,0 +1,622 @@
+{
+ "about": "Where each rate-card hotel stands, for pricing a place that is not on the rate card as the nearest hotel that is (lib/unlisted-place-server). Built Nov 28 2026; the site loads lib/transfer-points.json only, never this file.",
+ "credit": "© OpenStreetMap contributors, ODbL 1.0 (openstreetmap.org/copyright).",
+ "sources": "The Geofabrik Jamaica extract of Nov 28 2026 (md5 976539ede8ea3128c24265fd1218a4ca), an Overpass query for named lodging in Jamaica the same day, Nominatim searches by name, and lib/transportation LOCATIONS (on their OpenStreetMap features since Nov 23 2026). Each hotel was matched by name within its own town and read by hand; a name match outside the town was refused.",
+ "points": {
+  "iberostar-rose-hall": {
+   "src": "osm:way/373442849",
+   "osmName": "Iberostar Waves Rose Hall Beach"
+  },
+  "iberostar-selection-rose-hall": {
+   "src": "osm:way/373442845",
+   "osmName": "Iberostar Selection Rose Hall Suites"
+  },
+  "secrets-st-james": {
+   "src": "locations:Secrets St. James, Montego Bay"
+  },
+  "secrets-wild-orchid": {
+   "src": "osm:relation/13507008",
+   "osmName": "Secrets Wild Orchid Montego Bay"
+  },
+  "jewel-grande-montego-bay": {
+   "src": "osm:node/2078508127",
+   "osmName": "Jewel Grande Montego Bay Resort & Spa"
+  },
+  "hyatt-ziva-rose-hall": {
+   "src": "osm:node/5181706622",
+   "osmName": "Hyatt Ziva Rose Hall"
+  },
+  "hyatt-zilara-rose-hall": {
+   "src": "osm:node/5187412321",
+   "osmName": "Hyatt Zilara Rose Hall"
+  },
+  "hilton-rose-hall": {
+   "src": "locations:Hilton Rose Hall Resort, Montego Bay",
+   "note": "Dreams Rose Hall, formerly Hilton Rose Hall (as lib/transportation)."
+  },
+  "sandals-royal-caribbean": {
+   "src": "locations:Sandals Royal Caribbean, Montego Bay"
+  },
+  "riu-montego-bay": {
+   "src": "osm:way/1425767080",
+   "osmName": "Hotel Riu Montego Bay"
+  },
+  "riu-palace-jamaica": {
+   "src": "osm:way/1008904106",
+   "osmName": "Hotel Riu Palace Jamaica"
+  },
+  "riu-reggae": {
+   "src": "osm:way/1008884127",
+   "osmName": "Hotel Riu Reggae"
+  },
+  "deja-resort": {
+   "src": "osm:way/1008824217",
+   "osmName": "Deja Resort"
+  },
+  "s-hotel-montego-bay": {
+   "src": "osm:way/373417705",
+   "osmName": "S Hotel Jamaica"
+  },
+  "breathless-montego-bay": {
+   "src": "osm:way/1008817993",
+   "osmName": "Breathless Montego Bay Resort & Spa"
+  },
+  "iberostar-grand-rose-hall": {
+   "src": "osm:way/1421970621",
+   "osmName": "JOIA Rose Hall by Iberostar",
+   "note": "Mapped under its new name, JOIA Rose Hall by Iberostar."
+  },
+  "half-moon-resort": {
+   "src": "osm:way/373359111",
+   "osmName": "Half Moon Resort"
+  },
+  "royalton-blue-water-trelawny": {
+   "src": "locations:Royalton Blue Waters, Montego Bay",
+   "note": "Not in OpenStreetMap: the Coopers Pen hamlet, beside Royalton White Sands (as lib/transportation)."
+  },
+  "royalton-white-sands": {
+   "src": "osm:way/373477785",
+   "osmName": "Royalton White Sands Resort"
+  },
+  "riu-aquarelle": {
+   "src": "osm:way/1428974590",
+   "osmName": "Hotel Riu Palace Aquarelle"
+  },
+  "falmouth-cruise-port": {
+   "src": "locations:Falmouth Cruise Port"
+  },
+  "grand-palladium-lucea": {
+   "src": "locations:Grand Palladium Jamaica, Lucea"
+  },
+  "ocean-coral-spring": {
+   "src": "osm:node/8440534617",
+   "osmName": "Ocean Coral Spring"
+  },
+  "round-hill-hotel": {
+   "src": "locations:Round Hill Hotel, Montego Bay",
+   "note": "Not in OpenStreetMap: Round Hill Bluff, the peninsula it stands on (as lib/transportation)."
+  },
+  "tryall-club": {
+   "src": "osm:way/755769608",
+   "osmName": "Tryall Great House",
+   "note": "The Tryall Great House, on the estate."
+  },
+  "sandals-negril": {
+   "src": "locations:Sandals Negril Beach Resort"
+  },
+  "riu-negril": {
+   "src": "locations:Riu Negril"
+  },
+  "riu-palace-tropical-bay": {
+   "src": "osm:way/373931723",
+   "osmName": "Riu Palace Tropical Bay"
+  },
+  "royalton-negril": {
+   "src": "osm:way/626958816",
+   "osmName": "Royalton Negril"
+  },
+  "azul-beach-negril": {
+   "src": "osm:way/626972111",
+   "osmName": "Azul Beach Resort Negril"
+  },
+  "rockhouse-negril": {
+   "src": "locations:Rockhouse Hotel, Negril"
+  },
+  "tensing-pen-negril": {
+   "src": "osm:way/835842131",
+   "osmName": "Tensing Pen Resort"
+  },
+  "the-caves-negril": {
+   "src": "osm:way/374120210",
+   "osmName": "The Caves"
+  },
+  "catcha-falling-star-negril": {
+   "src": "osm:way/1009547247",
+   "osmName": "Catcha Falling Star"
+  },
+  "xtabi-negril": {
+   "src": "osm:way/374169174",
+   "osmName": "Xtabi On The Cliffs",
+   "note": "Xtabi On The Cliffs, the resort's own building."
+  },
+  "negril-escape-negril": {
+   "src": "osm:way/374177239",
+   "osmName": "The Negril Escape Resort and Spa"
+  },
+  "banana-shout-negril": {
+   "src": "osm:way/819215078",
+   "osmName": "Banana Shout"
+  },
+  "blue-cave-castle-negril": {
+   "src": "osm:way/374114856",
+   "osmName": "Blue Cave Castle"
+  },
+  "westender-inn-negril": {
+   "src": "osm:way/829661267",
+   "osmName": "Westender Inn"
+  },
+  "home-sweet-home-negril": {
+   "src": "osm:way/374114853",
+   "osmName": "Home Sweet Home Resort"
+  },
+  "couples-swept-away": {
+   "src": "osm:way/626985462",
+   "osmName": "Couples Swept Away"
+  },
+  "couples-negril": {
+   "src": "osm:node/1338117684",
+   "osmName": "Couples Negril"
+  },
+  "hedonism-ii": {
+   "src": "osm:way/373946845",
+   "osmName": "Hedonism II"
+  },
+  "bahia-principe-runaway-bay": {
+   "src": "osm:node/4256378589",
+   "osmName": "Bahia Principe"
+  },
+  "bahia-principe-escape": {
+   "src": "osm:node/4256378589",
+   "osmName": "Bahia Principe",
+   "note": "Shares the Bahia Principe feature with Bahia Principe Explore: one complex."
+  },
+  "sandals-ochi": {
+   "src": "osm:way/369546812",
+   "osmName": "Sandals Ochi Beach Club"
+  },
+  "sandals-dunns-river": {
+   "src": "osm:node/5157960566",
+   "osmName": "The Jewel Dunn's River",
+   "note": "Mapped under its former name, The Jewel Dunn's River."
+  },
+  "moon-palace-ocho-rios": {
+   "src": "osm:way/180639471",
+   "osmName": "Moon Palace Jamaica"
+  },
+  "riu-ocho-rios": {
+   "src": "osm:way/220476919",
+   "osmName": "Hotel Riu Ocho Rios"
+  },
+  "sandals-royal-plantation": {
+   "src": "osm:way/369281458",
+   "osmName": "Sandals Royal Plantation"
+  },
+  "couples-sans-souci": {
+   "src": "osm:way/369026772",
+   "osmName": "Sans Souci"
+  },
+  "couples-tower-isle": {
+   "src": "osm:way/491841428",
+   "osmName": "couples tower isles tennis court",
+   "note": "The resort's tennis courts (the resort itself is not named in OpenStreetMap)."
+  },
+  "jamaica-inn-ocho-rios": {
+   "src": "locations:Jamaica Inn, Ocho Rios"
+  },
+  "goldeneye-oracabessa": {
+   "src": "osm:node/7058924571",
+   "osmName": "Goldeneye Hotel"
+  },
+  "ocho-rios-cruise-port": {
+   "src": "locations:Ocho Rios Cruise Port"
+  },
+  "sandals-south-coast": {
+   "src": "osm:way/374511290",
+   "osmName": "Sandals Whitehouse",
+   "note": "Mapped as Sandals Whitehouse. Not a price reference (lib/unlisted-place-server NOT_A_PRICE_REFERENCE)."
+  },
+  "jakes-treasure-beach": {
+   "src": "osm:way/837822143",
+   "osmName": "Jakes Hotel Villa and Spa"
+  },
+  "ocean-eden-bay": {
+   "src": "osm:way/1010103494",
+   "osmName": "Ocean Eden Bay"
+  },
+  "grand-palladium-lady-hamilton": {
+   "src": "osm:node/9918881571",
+   "osmName": "Grand Palladium Lady Hamilton Resort & Spa"
+  },
+  "beaches-negril": {
+   "src": "osm:way/626983209",
+   "osmName": "Beaches Negril"
+  },
+  "sunset-at-the-palms": {
+   "src": "osm:way/373931718",
+   "osmName": "Sunset at the Palms"
+  },
+  "charela-inn": {
+   "src": "osm:way/373960034",
+   "osmName": "Charela Inn"
+  },
+  "legends-beach-resort": {
+   "src": "osm:way/373980006",
+   "osmName": "Legends Beach Hotel"
+  },
+  "fdr-runaway-bay": {
+   "src": "osm:way/373456779",
+   "osmName": "Franklin D Resort"
+  },
+  "princess-grand-jamaica": {
+   "src": "osm:way/1254986028",
+   "osmName": "Hotel Princess",
+   "note": "The Princess site at Green Island (still mapped as a construction site); both Princess resorts stand on it."
+  },
+  "princess-senses-mangrove": {
+   "src": "osm:way/1254986028",
+   "osmName": "Hotel Princess",
+   "note": "The Princess site at Green Island (still mapped as a construction site); both Princess resorts stand on it."
+  },
+  "grand-lido-negril": {
+   "src": "osm:relation/13517542",
+   "osmName": "Grand Lido Negril"
+  },
+  "royalton-hideaway-negril": {
+   "src": "osm:way/626958816",
+   "osmName": "Royalton Negril",
+   "note": "Shares the Royalton Negril feature: the Hideaway is the adults-only half of the same resort."
+  },
+  "grand-decameron-montego-beach": {
+   "src": "osm:relation/13506884",
+   "osmName": "Royal Decameron Montego Beach",
+   "note": "Mapped as Royal Decameron Montego Beach."
+  },
+  "grand-decameron-cornwall-beach": {
+   "src": "osm:way/1008908662",
+   "osmName": "Royal Decameron Cornwall Beach",
+   "note": "Mapped as Royal Decameron Cornwall Beach."
+  },
+  "oasis-sunset-beach": {
+   "src": "osm:way/372866898",
+   "osmName": "Sunset Beach Resort",
+   "note": "Mapped under its former name, Sunset Beach Resort."
+  },
+  "unico-jamaica": {
+   "src": "osm:relation/19966410",
+   "osmName": "Unico 1877 - Montego Bay",
+   "note": "Mapped as \"Unico 1877 - Montego Bay\", Barrett Town."
+  },
+  "holiday-inn-montego-bay": {
+   "src": "osm:way/371376916",
+   "osmName": "Holiday Inn Sun Spree Resort",
+   "note": "Mapped under its former name, Holiday Inn SunSpree."
+  },
+  "coyaba-beach-resort": {
+   "src": "osm:way/309841736",
+   "osmName": "Coyaba Beach Resort"
+  },
+  "doctors-cave-beach-hotel": {
+   "src": "osm:way/371389309",
+   "osmName": "Doctor's Cave Beach Hotel"
+  },
+  "wexford-hotel": {
+   "src": "osm:way/371390428",
+   "osmName": "Wexford Hotel"
+  },
+  "altamont-west": {
+   "src": "osm:way/371444453",
+   "osmName": "Altamont West Hotel"
+  },
+  "melia-braco-village": {
+   "src": "osm:way/373476495",
+   "osmName": "Melia Braco Village Hotel & Spa"
+  },
+  "grand-pineapple-negril": {
+   "src": "osm:way/373938187",
+   "osmName": "Grand Pineapple Beach Negril"
+  },
+  "skylark-negril": {
+   "src": "osm:way/374015963",
+   "osmName": "Skylark Negril Beach Resort"
+  },
+  "idle-awhile": {
+   "src": "osm:way/628596000",
+   "osmName": "Idle Awhile Villas"
+  },
+  "merrils-beach-resort": {
+   "src": "osm:way/373965463",
+   "osmName": "Merrils Beach Resort II"
+  },
+  "beaches-ocho-rios": {
+   "src": "osm:way/374204905",
+   "osmName": "Beaches Ocho Rios"
+  },
+  "hermosa-cove": {
+   "src": "osm:way/1008829500",
+   "osmName": "Hermosa Cove"
+  },
+  "shaw-park-beach-hotel": {
+   "src": "osm:way/835544426",
+   "osmName": "Shaw Park Beach Hotel"
+  },
+  "hibiscus-lodge": {
+   "src": "osm:way/369279226",
+   "osmName": "Hibiscus Lodge Hotel"
+  },
+  "big-apple-hotel": {
+   "src": "osm:way/371381487",
+   "osmName": "Big Apple Hotel"
+  },
+  "caribic-house-hotel": {
+   "src": "osm:node/3280292635",
+   "osmName": "Caribic House"
+  },
+  "el-greco-resort": {
+   "src": "osm:way/371531351",
+   "osmName": "El Greco Resort Hotel"
+  },
+  "hotel-gloriana": {
+   "src": "osm:way/371399835",
+   "osmName": "Hotel Gloriana"
+  },
+  "polkerris-bed-breakfast": {
+   "src": "osm:way/373426551",
+   "osmName": "Polkerris Bed and Breakfast"
+  },
+  "reggae-hostel-montego-bay": {
+   "src": "osm:node/6005787785",
+   "osmName": "Reggae hostel"
+  },
+  "sunscape-montego-bay": {
+   "src": "osm:relation/13507052",
+   "osmName": "Sunscape Splash Montego Bay"
+  },
+  "villa-donna-inn": {
+   "src": "osm:way/478746004",
+   "osmName": "Villa Donna Inn"
+  },
+  "brandon-hill-guest-house": {
+   "src": "osm:way/478179381",
+   "osmName": "Brandon Hill Guest House"
+  },
+  "basileia-palace": {
+   "src": "osm:node/10697904205",
+   "osmName": "Basileia Palace"
+  },
+  "bar-b-barn-beach-hotel": {
+   "src": "osm:way/628627380",
+   "osmName": "Bar-B-Barn Beach Hotel"
+  },
+  "beachcomber-club-resort": {
+   "src": "osm:way/373956100",
+   "osmName": "Beachcomber Club Resort"
+  },
+  "blue-cave-castles": {
+   "src": "osm:way/374114856",
+   "osmName": "Blue Cave Castle",
+   "note": "Same feature as Blue Cave Castle, Negril (the rate card lists it twice)."
+  },
+  "cocolapalm-seaside-resort": {
+   "src": "osm:way/373960031",
+   "osmName": "Cocola Palm Seaside Resort"
+  },
+  "coral-seas-beach-resort": {
+   "src": "osm:way/613111977",
+   "osmName": "Coral Seas Beach Resort"
+  },
+  "country-country": {
+   "src": "osm:node/1338117807",
+   "osmName": "Country Country"
+  },
+  "firefly-beach-cottages": {
+   "src": "osm:way/628596615",
+   "osmName": "Firefly Beach Cottages and Suites"
+  },
+  "fun-holiday-beach-resort": {
+   "src": "osm:way/628604797",
+   "osmName": "Fun Holiday Beach Hotel"
+  },
+  "hidden-paradise-resort": {
+   "src": "osm:way/506307241",
+   "osmName": "Hidden Paradise Hotel"
+  },
+  "jackie-s-on-the-reef": {
+   "src": "osm:way/829668285",
+   "osmName": "Jackie's on the Reef"
+  },
+  "kuyaba": {
+   "src": "osm:way/506552051",
+   "osmName": "Kuyaba"
+  },
+  "negril-beach-club": {
+   "src": "osm:way/618810088",
+   "osmName": "Negril Beach Club Condos"
+  },
+  "negril-palms": {
+   "src": "osm:way/373953876",
+   "osmName": "Negril Palms"
+  },
+  "negril-tree-house-resort": {
+   "src": "osm:way/373953877",
+   "osmName": "Negril Tree House Resort"
+  },
+  "rooms-on-the-beach-negril": {
+   "src": "osm:way/628622521",
+   "osmName": "Rooms on the Beach"
+  },
+  "roots-bamboo-beach-resort": {
+   "src": "osm:way/373965455",
+   "osmName": "Roots Bamboo Beach Resort"
+  },
+  "sandy-haven-resort": {
+   "src": "osm:way/373956102",
+   "osmName": "Sandy Haven Resort"
+  },
+  "seastar-inn": {
+   "src": "osm:way/829678862",
+   "osmName": "Seastar Inn"
+  },
+  "sunrise-club-hotel": {
+   "src": "osm:way/628641586",
+   "osmName": "Sunrise Club"
+  },
+  "tamboo-resort": {
+   "src": "osm:way/613083413",
+   "osmName": "Jamaica Tamboo"
+  },
+  "the-boardwalk-village": {
+   "src": "osm:way/310190438",
+   "osmName": "The Boardwalk Village"
+  },
+  "the-spa-retreat-boutique-hotel": {
+   "src": "osm:way/374114072",
+   "osmName": "The Spa Retreat Boutique Hotel"
+  },
+  "tingalaya-s-retreat": {
+   "src": "osm:way/827381581",
+   "osmName": "Tingalayas Retreat"
+  },
+  "whistling-bird-resort": {
+   "src": "osm:way/628621036",
+   "osmName": "Whistling Bird Negril"
+  },
+  "white-sands-negril": {
+   "src": "osm:way/373962367",
+   "osmName": "White Sands Negril"
+  },
+  "coral-cove-wellness-resort": {
+   "src": "osm:way/842009856",
+   "osmName": "Coral Cove Wellness Retreat"
+  },
+  "pure-garden-resort": {
+   "src": "osm:way/628642536",
+   "osmName": "Pure Garden Resort Negril"
+  },
+  "the-oasis-resort": {
+   "src": "osm:way/374199591",
+   "osmName": "The Oasis Resort"
+  },
+  "judy-house-cottages": {
+   "src": "osm:node/2761183084",
+   "osmName": "Judy House Cottages and Rooms"
+  },
+  "piper-s-cove-resort": {
+   "src": "osm:way/371254366",
+   "osmName": "Piper's Cove Resort"
+  },
+  "silver-creek-resort": {
+   "src": "osm:way/842562150",
+   "osmName": "Silver Creek Resort"
+  },
+  "sunflower-resort-villas": {
+   "src": "osm:way/842562188",
+   "osmName": "Sunflower Resort & Villas"
+  },
+  "executive-mamme-bay-hotel": {
+   "src": "osm:node/5157960118",
+   "osmName": "Executive Mammee Bay Hotel"
+  },
+  "fisherman-s-point-resort": {
+   "src": "osm:way/374181054",
+   "osmName": "Fisherman's Point Apartments",
+   "note": "Fisherman's Point, the complex it stands in."
+  },
+  "kaz-kreol-beach-lodge": {
+   "src": "osm:way/369323767",
+   "osmName": "Kaz Kreol Beach Lodge"
+  },
+  "little-shaw-park-guest-house": {
+   "src": "osm:node/5223511871",
+   "osmName": "Little Shaw Park Guest House"
+  },
+  "mystic-ridge-resort": {
+   "src": "osm:way/374192694",
+   "osmName": "Mystic Ridge Resort"
+  },
+  "reggae-hostel-ocho-rios": {
+   "src": "osm:way/321284941",
+   "osmName": "Reggae Hostel"
+  },
+  "the-village-hotel": {
+   "src": "osm:way/247473472",
+   "osmName": "Village Hotel"
+  },
+  "pink-rock-inn": {
+   "src": "osm:node/11372539669",
+   "osmName": "Pink Rock Inn Bed and Breakfast"
+  },
+  "katamah-guesthouse": {
+   "src": "osm:node/3027119766",
+   "osmName": "Katamah Beachfront Resort"
+  },
+  "waikiki-guest-house": {
+   "src": "osm:node/4660622289",
+   "osmName": "Waikiki Guest House"
+  }
+ },
+ "unplaced": {
+  "sandals-montego-bay": "Not found in OpenStreetMap by name.",
+  "excellence-oyster-bay": "Not found in OpenStreetMap by name.",
+  "the-cliff-negril": "Not mapped. Rock Cliff Hotel, nearby, is a different hotel.",
+  "samsara-cliff-negril": "Not mapped. Rock Cliff Hotel, nearby, is a different hotel.",
+  "jewel-paradise-cove": "Only its restaurant is mapped, 24 m from Piper's Cove Resort, which is priced differently: not precise enough to price by.",
+  "toby-resort": "Not found in OpenStreetMap by name.",
+  "sea-garden-montego-bay": "Not found in OpenStreetMap by name.",
+  "catalonia-montego-bay": "Not found in OpenStreetMap by name.",
+  "zoetry-montego-bay": "Not found in OpenStreetMap by name.",
+  "moon-palace-grand-montego-bay": "Not found in OpenStreetMap by name.",
+  "seacastles-resort": "Not found in OpenStreetMap by name.",
+  "blue-diamond-rose-hall": "Not found in OpenStreetMap by name.",
+  "travellers-beach-resort": "Not found in OpenStreetMap by name.",
+  "beaches-runaway-bay": "Not found in OpenStreetMap by name.",
+  "grand-muthu-club-caribbean": "Not found in OpenStreetMap by name.",
+  "club-ambiance": "Not found in OpenStreetMap by name.",
+  "sandcastles-ocho-rios": "Not found in OpenStreetMap by name.",
+  "chelsea-inn": "Not found in OpenStreetMap by name.",
+  "emerald-view-resort": "Not found in OpenStreetMap by name.",
+  "hotel-39-jamaica": "Not found in OpenStreetMap by name.",
+  "mangos-jamaica": "Not found in OpenStreetMap by name.",
+  "relax-resort": "Not found in OpenStreetMap by name.",
+  "rose-hall-deluxe-hotel": "Not found in OpenStreetMap by name.",
+  "sandals-inn": "Not found in OpenStreetMap by name.",
+  "the-royal-kensington-guest-house": "Not found in OpenStreetMap by name.",
+  "tropical-court-hotel": "Not found in OpenStreetMap by name.",
+  "verney-house-resort": "Not found in OpenStreetMap by name.",
+  "sahara-de-la-mer-inn": "Not found in OpenStreetMap by name.",
+  "palm-view-guest-house": "Not mapped. Palm Bay Guest House is a different guesthouse.",
+  "donway": "Not found in OpenStreetMap by name.",
+  "the-vista-inn": "Not found in OpenStreetMap by name.",
+  "retreat-guesthouse-luxury-suites": "Not found in OpenStreetMap by name.",
+  "chippewa-village": "Not found in OpenStreetMap by name.",
+  "coral-seas-cliff": "Not mapped. Only Coral Seas Beach Resort and Coral Seas Garden Resort are.",
+  "foote-prints-on-the-sands": "Not found in OpenStreetMap by name.",
+  "mirage-resort": "Not mapped. Le Mirage Boutique Hotel may be a different hotel.",
+  "rondel-village": "Not found in OpenStreetMap by name.",
+  "zimbali-culinary-retreat": "Not found in OpenStreetMap by name.",
+  "kaiser-s-hotel": "Not found in OpenStreetMap by name.",
+  "little-savoy-guest-house": "Not found in OpenStreetMap by name.",
+  "the-cardiff-hotel-spa": "Only its district, Cardiff Hall, is mapped.",
+  "chrisann-s-beach-resort": "Not found in OpenStreetMap by name.",
+  "marine-view-hotel": "Not found in OpenStreetMap by name.",
+  "pineapple-court-hotel": "Not found in OpenStreetMap by name.",
+  "rooms-on-the-beach-ocho-rios": "Not found in OpenStreetMap by name.",
+  "silver-seas-hotel": "Not found in OpenStreetMap by name.",
+  "tina-s-guest-house": "Not found in OpenStreetMap by name.",
+  "sago-palm-hotel": "Not found in OpenStreetMap by name.",
+  "sand-and-tan-beach-hotel": "Not found in OpenStreetMap by name.",
+  "the-suites-at-ocho-rios": "Not found in OpenStreetMap by name.",
+  "treasure-beach-hotel": "Not found in OpenStreetMap by name.",
+  "beyond-sunset-resort-villas": "Not mapped. Sunset Resort and Villas may be a different hotel.",
+  "indigo-beach-resort": "Not found in OpenStreetMap by name."
+ }
+}

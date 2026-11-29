@@ -1,4 +1,5 @@
 import { getTransferPrice, getDestination, ZONES, MAX_TRANSFER_PASSENGERS } from '@/lib/airport-transfers'
+import { isPlaceOnRide, type PlaceOnRide } from '@/lib/unlisted-place'
 import { trackAddToCart } from './analytics'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
@@ -42,6 +43,13 @@ export interface TransferCartItem {
    * it changes no price, cart hash or PaymentIntent.
    */
   departureFlightAt?: string
+  /**
+   * The guest's own place when it is not on the rate card, priced as the
+   * hotel this line names (lib/unlisted-place). The fare is that hotel's;
+   * the place is where the driver goes. Its signature is checked by the
+   * checkout route, which books nothing when it does not hold.
+   */
+  place?: PlaceOnRide
 }
 
 /**
@@ -57,7 +65,8 @@ function makeId(destinationId: string, tripType: TransferTripType, fromAirport =
 
 interface TransfersCartStore {
   items: TransferCartItem[]
-  addQuote: (quote: TransferQuote, opts?: { fromAirport?: boolean }) => void
+  /** `place`: the guest's own place, priced as the quote's hotel (it must name that hotel). */
+  addQuote: (quote: TransferQuote, opts?: { fromAirport?: boolean; place?: PlaceOnRide }) => void
   removeItem: (id: string) => void
   updateItem: (id: string, patch: Partial<TransferCartItem>) => void
   /**
@@ -101,6 +110,10 @@ export const useTransfersCart = create<TransfersCartStore>()(
        * needs: one booking, one vehicle, one driver.
        */
       addQuote: (quote, opts) => {
+        // A place that is not priced as THIS hotel is refused outright, never
+        // dropped: adding the line without it would book the hotel itself
+        // while the guest believes they booked their villa.
+        if (opts?.place !== undefined && !isPlaceOnRide(opts.place, quote.destinationId)) return
         const id = makeId(quote.destinationId, quote.tripType, opts?.fromAirport ?? true)
         const item: TransferCartItem = {
           id,
@@ -116,6 +129,7 @@ export const useTransfersCart = create<TransfersCartStore>()(
           // A round-trip always begins at the airport; only a one-way can run
           // the other way, so default rather than leaving it undefined.
           fromAirport: opts?.fromAirport ?? true,
+          ...(opts?.place ? { place: opts.place } : {}),
         }
         set({ items: [item] })
         trackAddToCart({
@@ -151,11 +165,15 @@ export const useTransfersCart = create<TransfersCartStore>()(
         if (!dest || priceUsd === null) return
 
         const zone = ZONES[dest.zone]
+        // A guest's own place is priced as ONE hotel; choosing another hotel
+        // means they are going there instead, so the place goes.
+        const keepPlace = destinationId === current.destinationId
         set({
           items: items.map((i) =>
             i.id === id
               ? {
                   ...i,
+                  ...(keepPlace ? {} : { place: undefined }),
                   id: makeId(destinationId, tripType, fromAirport),
                   tripType,
                   // Drop the leg that no longer exists. Leaving a stale
@@ -248,6 +266,10 @@ export const useTransfersCart = create<TransfersCartStore>()(
           const dest = getDestination(i.destinationId)
           const priceUsd = dest ? getTransferPrice(i.destinationId, i.tripType, i.passengers ?? 1) : null
           if (!dest || priceUsd === null) return []
+          // A saved place that is not well formed, or not priced as this
+          // line's hotel, drops the whole line: kept without it, the line
+          // would book the hotel itself and the driver would go there.
+          if (i.place !== undefined && !isPlaceOnRide(i.place, i.destinationId)) return []
           const zone = ZONES[dest.zone]
           return [{
             ...i,

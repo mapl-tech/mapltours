@@ -2273,6 +2273,55 @@ body:has(.xfer-unlisted-panel) .xfer-sticky-cta {
   font-family: var(--font-dm-sans);
 }
 
+/* "Find where you're staying" (components/transfers/PlaceFinder): a place not
+   on the rate card, priced as the nearest hotel. Same panel as the
+   hand-priced request it falls back to; the list is the pp-* combobox. */
+.pf-panel {
+  /* The fade-in leaves a transform, which makes the panel its own stacking
+     context: without a z-index the trip-type cards below (and their "10% OFF"
+     badge) painted over the open list. Below the site header and the menus. */
+  position: relative;
+  z-index: 20;
+  margin-bottom: 18px;
+  padding: 16px;
+  border-radius: var(--r-md);
+  background: var(--bg-warm);
+  border: 1px solid var(--border);
+  font-family: var(--font-dm-sans);
+}
+.pf-title { font-size: 14px; font-weight: 600; color: var(--text-primary); margin-bottom: 4px; }
+.pf-sub { font-size: 14px; line-height: 1.55; color: var(--text-secondary); margin-bottom: 14px; }
+.pf-label { display: block; font-size: 13px; font-weight: 600; color: var(--text-primary); margin-bottom: 6px; }
+.pf-status:not(:empty) { margin-top: 12px; font-size: 14px; line-height: 1.55; color: var(--text-secondary); }
+.pf-ask { margin-top: 12px; font-family: var(--font-dm-sans); cursor: pointer; }
+.pf-ask-primary { width: 100%; min-height: 46px; font-size: 15px; }
+.pf-ask-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pf-attr-row { border-top: 1px solid var(--border); padding: 6px 12px 8px; background: #fff; text-align: right; }
+/* Google's attribution for its Places content where no Google map is shown:
+   the words "Google Maps", untranslated, normal weight, #5E5E5E (6.4:1 on
+   white), 12 to 16px, on one line (developers.google.com/maps/documentation/
+   places/web-service/policies). */
+.gmp-attr {
+  font-family: Roboto, var(--font-dm-sans), sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: normal;
+  color: #5e5e5e;
+  white-space: nowrap;
+}
+
 /* ═══════════════════════════════════════════════════════════════════════
    One-page checkout (tours and transfers). Mobile first: a single column
    with 16px gutters, the summary inline before payment and a bottom bar

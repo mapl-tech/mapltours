@@ -1,7 +1,10 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { NextRequest } from 'next/server'
-import { getTransferPrice } from '@/lib/airport-transfers'
+import { driverCost, getDestination, getTransferPrice } from '@/lib/airport-transfers'
 import { hashTransferCart } from '@/lib/transfer-cart-hash'
+import transferPoints from '@/lib/transfer-points.json'
+import { PLACE_STALE_MESSAGE } from '@/lib/unlisted-place'
+import { placeVerdict, signPlaceClaim, type PlaceClaim } from '@/lib/unlisted-place-server'
 // vi.mock calls are hoisted above this import by vitest, so the handler loads over the fakes.
 import { POST } from '@/app/api/transfers/checkout/route'
 
@@ -583,5 +586,118 @@ describe('POST /api/transfers/checkout: the flight home as the guest gave it', (
     expect(row.departure_pickup_calculated_at).toBe('2027-06-20T11:00:00.000Z')
     expect(row.departure_at).toBe(new Date('2027-06-20T10:00').toISOString())
     expect(intentOf(data.bookingId).amount).toBe(Math.round(getTransferPrice(DEST, 'round_trip', 2)! * 100))
+  })
+})
+
+describe('POST /api/transfers/checkout: a place not on the rate card (owner, Nov 28 2026: "Nearest hotel via Google")', () => {
+  // A villa about 330 m north of the Rockhouse, on Negril's West End.
+  const SECRET = 'test-place-secret-0123456789'
+  const POINTS = transferPoints.points as Record<string, number[]>
+  const lat = Math.round((POINTS['rockhouse-negril'][0] + 0.003) * 1e5) / 1e5
+  const lng = Math.round(POINTS['rockhouse-negril'][1] * 1e5) / 1e5
+  const verdict = placeVerdict(lat, lng)
+  if (verdict.kind !== 'priced') throw new Error('fixture must be priced')
+  const HOTEL = verdict.hotelId
+  const claim = (over: Partial<PlaceClaim> = {}): PlaceClaim => ({
+    v: 1, p: 'ChIJvillaPlaceId001', la: lat, lo: lng, n: 'Villa Serenity', a: 'West End Road, Negril', x: Math.floor(Date.now() / 1000) + 3600, ...over,
+  })
+  const token = (over: Partial<PlaceClaim> = {}) => signPlaceClaim(claim(over), SECRET)
+  const LABEL = 'Villa Serenity, West End Road, Negril'
+  const placeRide = (passengers: number, place: unknown = { token: token() }, destinationId = HOTEL) => ({
+    destinationId, tripType: 'one_way' as const, passengers, fromAirport: true, arrivalAt: '2027-06-15T14:30', arrivalFlight: 'AA1234', place,
+  })
+  /** The same ride to the hotel itself, with no place at all. */
+  const hotelRide = (passengers: number) => ({
+    destinationId: HOTEL, tripType: 'one_way' as const, passengers, fromAirport: true, arrivalAt: '2027-06-15T14:30', arrivalFlight: 'AA1234',
+  })
+  const placeFare = (passengers: number, destinationId = HOTEL) => getTransferPrice(destinationId, 'one_way', passengers)!
+  const placeOrder = (passengers: number, place?: unknown, destinationId = HOTEL, extra: Record<string, unknown> = {}) =>
+    ({ amount: placeFare(passengers, destinationId), items: [placeRide(passengers, place, destinationId)], customer, ...extra })
+  const rowOf = (bookingId: string) => db.items.get(bookingId)![0]
+
+  beforeEach(() => { vi.stubEnv('CART_REMINDER_SECRET', SECRET) })
+  afterEach(() => { vi.unstubAllEnvs() })
+
+  it('is priced, charged and paid out exactly as the hotel, and names the place everywhere the ride is', async () => {
+    const res = await post(placeOrder(2))
+    const data = await res.json()
+    expect(res.status).toBe(200)
+    const b = bookingRow(data.bookingId)
+    expect(b.total_paid).toBe(placeFare(2))
+    expect(b.subtotal).toBe(driverCost(HOTEL, 'one_way', 2))
+    expect(b.booking_fee).toBe(Math.round((placeFare(2) - driverCost(HOTEL, 'one_way', 2)!) * 100) / 100)
+    expect(b.pickup).toBe('Montego Bay Airport (MBJ)')
+    expect(b.dropoff).toBe(LABEL)
+    expect(intentOf(data.bookingId).amount).toBe(Math.round(placeFare(2) * 100))
+    expect(intentOf(data.bookingId).metadata.summary).toBe(`Near ${getDestination(HOTEL)!.name}|one_way|2pax`)
+    const row = rowOf(data.bookingId)
+    expect(row).toMatchObject({
+      hotel: LABEL, destination: LABEL, title: `Airport transfer, ${LABEL} (one-way)`, zone: getDestination(HOTEL)!.zone,
+      price_per_person: placeFare(2), place_id: 'ChIJvillaPlaceId001', priced_as: HOTEL, place_distance_m: verdict.distanceM,
+    })
+    // The place is part of the ride's identity; the request's own `placeId`, if any, is not.
+    expect(b.cart_hash).toBe(hashTransferCart([{ ...placeRide(2), placeId: 'ChIJvillaPlaceId001' }], Math.round(placeFare(2) * 100), customer.email))
+    expect(b.cart_hash).not.toBe(hashTransferCart([placeRide(2)], Math.round(placeFare(2) * 100), customer.email))
+  })
+
+  it('the same ride to the hotel itself is stored exactly as it always was', async () => {
+    const data = await (await post({ amount: placeFare(2), items: [hotelRide(2)], customer })).json()
+    const row = rowOf(data.bookingId)
+    expect(row.hotel).toBe(getDestination(HOTEL)!.name)
+    for (const k of ['place_id', 'priced_as', 'place_distance_m']) expect(row).not.toHaveProperty(k)
+    expect(bookingRow(data.bookingId).cart_hash).toBe(hashTransferCart([hotelRide(2)], Math.round(placeFare(2) * 100), customer.email))
+    expect(intentOf(data.bookingId).metadata.summary).toBe(`${getDestination(HOTEL)!.name}|one_way|2pax`)
+  })
+
+  it('a placeId the request carries itself never reaches the cart hash', async () => {
+    const forged = { ...placeOrder(2), items: [{ ...placeRide(2), placeId: 'ChIJsomeoneElse0001' }] }
+    const data = await (await post(forged)).json()
+    expect(bookingRow(data.bookingId).cart_hash).toBe(hashTransferCart([{ ...placeRide(2), placeId: 'ChIJvillaPlaceId001' }], Math.round(placeFare(2) * 100), customer.email))
+    const plainHotel = await (await post({ amount: placeFare(3), items: [{ ...hotelRide(3), placeId: 'ChIJsomeoneElse0001' }], customer })).json()
+    expect(bookingRow(plainHotel.bookingId).cart_hash).toBe(hashTransferCart([hotelRide(3)], Math.round(placeFare(3) * 100), customer.email))
+  })
+
+  it('two villas priced as one hotel are two rides; the same villa again is the same pending row', async () => {
+    const a = await (await post(placeOrder(2))).json()
+    const again = await (await post(placeOrder(2, { token: token() }))).json()
+    expect(again.bookingId).toBe(a.bookingId)
+    const other = await (await post(placeOrder(2, { token: token({ p: 'ChIJanotherVilla002', n: 'Villa Two' }) }))).json()
+    expect(other.bookingId).not.toBe(a.bookingId)
+    expect(rowOf(other.bookingId).hotel).toBe('Villa Two, West End Road, Negril')
+  })
+
+  it('refuses, booking nothing, a place it cannot confirm: tampered, expired, priced as another hotel, an area row, extra keys, no key', async () => {
+    const [payload, mac] = token().split('.')
+    const moved = Buffer.from(JSON.stringify({ ...claim(), la: 18.0179, lo: -76.8099 })).toString('base64url')
+    const other = HOTEL === 'sandals-negril' ? 'riu-negril' : 'sandals-negril'
+    const cases: Array<{ body: Record<string, unknown>; env?: string }> = [
+      { body: placeOrder(2, { token: `${moved}.${mac}` }) },
+      { body: placeOrder(2, { token: `${payload}.${mac.slice(0, -2)}AA` }) },
+      { body: placeOrder(2, { token: token({ x: Math.floor(Date.now() / 1000) - 1 }) }) },
+      { body: placeOrder(2, { token: token() }, other) },
+      { body: placeOrder(2, { token: token() }, 'negril-other') },
+      { body: placeOrder(2, { token: token(), hotelId: HOTEL }) },
+      { body: placeOrder(2, token()) },
+      { body: placeOrder(2, null) },
+      { body: placeOrder(2, { token: token({ la: 18.0179, lo: -76.8099 }) }) },
+      { body: placeOrder(2), env: '' },
+    ]
+    for (const c of cases) {
+      if (c.env !== undefined) vi.stubEnv('CART_REMINDER_SECRET', c.env)
+      const res = await post(c.body)
+      expect(res.status, JSON.stringify(c.body.items)).toBe(400)
+      expect(await res.json()).toMatchObject({ error: PLACE_STALE_MESSAGE, placeStale: true })
+      vi.stubEnv('CART_REMINDER_SECRET', SECRET)
+    }
+    expect(db.tables.bookings ?? []).toEqual([])
+    expect(db.intents.size).toBe(0)
+    expect(db.items.size).toBe(0)
+  })
+
+  it('the fare is checked to the cent as for any ride: a place never changes what may be claimed', async () => {
+    const res = await post({ ...placeOrder(2), amount: placeFare(2) - 1 })
+    expect(res.status).toBe(400)
+    expect((await res.json()).error).toMatch(/Cart total mismatch/)
+    expect(db.intents.size).toBe(0)
   })
 })

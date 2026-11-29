@@ -35,6 +35,8 @@ import { trackViewItem, trackLead } from '@/lib/analytics'
 import { useI18n } from '@/lib/i18n'
 import { HERO, DESTINATIONS as DESTINATION_IMAGES } from '@/lib/images'
 import PlacePicker, { AIRPORT_ID, type PlaceOffer } from './PlacePicker'
+import PlaceFinder from './PlaceFinder'
+import { pricedAsLine, type PlaceOnRide } from '@/lib/unlisted-place'
 import FareTables from './FareTables'
 import HotelDirectory from './HotelDirectory'
 import Arrow, { RouteText } from '@/components/ui/Arrow'
@@ -139,10 +141,15 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
     initialDestinationId && getDestination(initialDestinationId) ? initialDestinationId : ''
   )
 
-  // "My hotel isn't listed". Held apart from destinationId on purpose: an
-  // unlisted property has no zone and therefore no price, so it must never
-  // produce a quote. This only ever opens a request form.
+  // "My hotel isn't listed". Opens "Find where you're staying" (PlaceFinder):
+  // the guest's own place, found on Google, priced as the nearest hotel we
+  // price within 3 km (lib/unlisted-place). The fare is that hotel's, so the
+  // quote below is an ordinary one for it; `place` only says where the driver
+  // goes. Too far, off the island, or Google down: the hand-priced request
+  // (`askByHand`), which never produces a quote.
   const [notListed, setNotListed] = useState(false)
+  const [askByHand, setAskByHand] = useState(false)
+  const [place, setPlace] = useState<PlaceOnRide | null>(null)
   const [askForm, setAskForm] = useState({ hotel: '', email: '' })
   // The last thing typed into a hotel box. When the picker finds nothing and
   // the visitor asks for a price, the form opens with it already filled in.
@@ -156,10 +163,14 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
   // Read client-side from location so the page stays fully static; runs once
   // after hydration and never overrides a choice the visitor already made.
   useEffect(() => {
-    const to = new URLSearchParams(window.location.search).get('to')
+    const params = new URLSearchParams(window.location.search)
+    const to = params.get('to')
     if (to && getDestination(to)) {
       setDestinationId((cur) => cur || to)
     }
+    // ?find=1: the checkout's "Change place" and "Find it again" land here
+    // with the place search open.
+    if (params.get('find') === '1') setNotListed(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   /**
@@ -194,8 +205,11 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
   // Clearing the airport out of a box means "I start (or finish) somewhere
   // else": the airport moves to the other box on its own and this one waits
   // for a hotel. Clearing a hotel just empties it; the airport stays put.
+  // Choosing or clearing a hotel replaces a place found on the map: the guest
+  // is going there instead. Moving the airport between the boxes keeps it.
   const onPickupChange = (v: string) => {
     if (v === AIRPORT_ID) { setFromAirport(true); return }
+    setPlace(null)
     if (v === '') {
       if (fromAirport) setFromAirport(false)
       setDestinationId('')
@@ -208,6 +222,7 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
   }
   const onDropoffChange = (v: string) => {
     if (v === AIRPORT_ID) { setFromAirport(false); return }
+    setPlace(null)
     if (v === '') {
       if (!fromAirport) setFromAirport(true)
       setDestinationId('')
@@ -217,6 +232,16 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
     setFromAirport(true)
     setDestinationId(v)
   }
+  // A place found on the map rides as the hotel it is priced as.
+  const onPlacePriced = (p: PlaceOnRide) => {
+    setPlace(p)
+    setDestinationId(p.hotelId)
+    setNotListed(false)
+    setAskByHand(false)
+    revealFare()
+  }
+  // What the boxes, the fare line and the shortcut bar call the hotel end.
+  const endName = place ? place.name || place.label : ''
 
   /**
    * Show the fare a hotel pick just produced. On a phone the pick left focus
@@ -346,27 +371,37 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
       existing == null
         ? true
         : existing.fromAirport ?? !(existing.tripType === 'one_way' && !existing.arrivalAt)
+    // A place found on the map is part of the ride's identity: two villas
+    // priced as one hotel are two different rides.
+    const samePlace = (existing?.place?.id ?? null) === (place?.id ?? null)
+    const existingName = existing ? (existing.place ? existing.place.name || existing.place.label : existing.destinationName) : ''
     const replacing =
       existing &&
       (existing.destinationId !== quote.destinationId ||
+        !samePlace ||
         existing.tripType !== quote.tripType ||
         existingFromAirport !== nextFromAirport)
     if (replacing) {
       const oppositeLeg =
         existing.destinationId === quote.destinationId &&
+        samePlace &&
         existing.tripType === quote.tripType &&
         existingFromAirport !== nextFromAirport
       const ok = window.confirm(
         oppositeLeg
-          ? `Your cart holds the ${existingFromAirport ? 'airport-to-hotel' : 'hotel-to-airport'} ride to ${existing.destinationName}. ` +
+          ? `Your cart holds the ${existingFromAirport ? 'airport-to-hotel' : 'hotel-to-airport'} ride to ${existingName}. ` +
             `We book one transfer at a time, so this replaces it with the ${nextFromAirport ? 'airport-to-hotel' : 'hotel-to-airport'} ride. ` +
             `Book the other leg separately afterwards, or choose a round trip to cover both. Continue?`
-          : `Your cart already holds a transfer to ${existing.destinationName}. ` +
+          : `Your cart already holds a transfer to ${existingName}. ` +
             `We book one transfer at a time, so this will replace it. Continue?`,
       )
       if (!ok) return
     }
-    addQuote(quote, { fromAirport: nextFromAirport })
+    addQuote(quote, { fromAirport: nextFromAirport, ...(place ? { place } : {}) })
+    // The cart refuses a place that is not priced as this hotel rather than
+    // booking the hotel itself; never go on to pay for what it did not take.
+    const added = useTransfersCart.getState().items[0]
+    if (!added || added.destinationId !== quote.destinationId || (added.place?.id ?? null) !== (place?.id ?? null)) return
     router.push('/transfers/checkout')
   }
 
@@ -401,6 +436,7 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
   /** Open the "tell us your hotel" form with whatever the visitor typed. */
   const openNotListed = (typed?: string) => {
     setNotListed(true)
+    setAskByHand(false)
     setAskState('idle')
     setAskError(null)
     setAskForm({ hotel: (typed ?? hotelQuery).trim(), email: '' })
@@ -660,6 +696,7 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
                   <PlacePicker
                     label="Pickup location"
                     value={pickupValue}
+                    valueLabel={!fromAirport && place ? endName : undefined}
                     offer={pickupOffer}
                     otherEnd="drop-off"
                     clearable={tripType === 'one_way' || !fromAirport}
@@ -690,6 +727,7 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
                   <PlacePicker
                     label="Drop-off location"
                     value={dropoffValue}
+                    valueLabel={fromAirport && place ? endName : undefined}
                     offer={dropoffOffer}
                     otherEnd="pickup"
                     clearable={tripType === 'one_way' || fromAirport}
@@ -709,12 +747,12 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
                   : 'One-way from your hotel to the airport. Arriving instead? Tap Swap.'}
             </p>
 
-            {/* Out-of-zone escape hatch. Every AREA we drive has an "Other
-                hotel or villa" row in the picker, so this is not for a missing
-                hotel inside a served zone, it is for Port Antonio, Kingston
-                and anywhere else priced by custom quote. Toggling it does not
-                touch destinationId, so it can never reach buildQuote, the cart
-                or the checkout POST. */}
+            {/* For a place that is not on the list: "Find where you're
+                staying" (PlaceFinder). A place within 3 km of a hotel we price
+                becomes an ordinary quote for that hotel, carrying the place;
+                anything else (Kingston, Port Antonio, the south coast, a
+                place far from every hotel) goes to the hand-priced request,
+                which never produces a quote. */}
             {!notListed && (
               <button
                 type="button"
@@ -742,7 +780,19 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
                 : ''}
             </div>
 
-            {notListed && <UnlistedHotelPanel
+            {notListed && !askByHand && (
+              <PlaceFinder
+                initialQuery={askForm.hotel}
+                onPriced={onPlacePriced}
+                onAskByHand={(text) => {
+                  setAskForm((f) => ({ ...f, hotel: text }))
+                  setAskState('idle')
+                  setAskError(null)
+                  setAskByHand(true)
+                }}
+              />
+            )}
+            {notListed && askByHand && <UnlistedHotelPanel
               form={askForm}
               setForm={setAskForm}
               state={askState}
@@ -751,6 +801,7 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
               setWebsite={setAskWebsite}
               onSubmit={submitHotelRequest}
               onReset={resetAsk}
+              onBackToSearch={() => setAskByHand(false)}
             />}
 
             <Field label="Trip type">
@@ -841,7 +892,7 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
                 commit as its text is never announced. */}
             <div role="status" aria-live="polite" className="visually-hidden">
               {quote
-                ? `${formatUsd(quote.priceUsd)} ${quote.tripType === 'round_trip' ? 'round trip' : 'one way'} to ${quote.destinationName}, zone ${quote.zone}, ${quote.zoneDuration}. ${quote.passengers > 4 ? `Price covers all ${quote.passengers} passengers.` : 'One fare covers 1 to 4 passengers.'}`
+                ? `${formatUsd(quote.priceUsd)} ${quote.tripType === 'round_trip' ? 'round trip' : 'one way'} to ${place ? `${endName}. ${pricedAsLine(place)}` : `${quote.destinationName}, zone ${quote.zone}, ${quote.zoneDuration}.`} ${quote.passengers > 4 ? `Price covers all ${quote.passengers} passengers.` : 'One fare covers 1 to 4 passengers.'}`
                 : ''}
             </div>
 
@@ -856,14 +907,22 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
                   {quote ? (
                     <RouteText
                       text={tripType === 'round_trip'
-                        ? `MBJ → ${quote.destinationName} → MBJ`
+                        ? `MBJ → ${place ? endName : quote.destinationName} → MBJ`
                         : fromAirport
-                          ? `MBJ → ${quote.destinationName}`
-                          : `${quote.destinationName} → MBJ`}
+                          ? `MBJ → ${place ? endName : quote.destinationName}`
+                          : `${place ? endName : quote.destinationName} → MBJ`}
                     />
                   ) : 'Pick your hotel to see your fare.'}
                 </p>
-                {quote && (
+                {quote && place && (
+                  <>
+                    <p className="xfer-quote-readout-meta" style={{ marginTop: 4 }}>
+                      {pricedAsLine(place)}
+                    </p>
+                    <p style={{ marginTop: 2 }}><span className="gmp-attr" translate="no">Google Maps</span></p>
+                  </>
+                )}
+                {quote && !place && (
                   <p className="xfer-quote-readout-meta" style={{ marginTop: 4 }}>
                     Zone {quote.zone} &middot; {quote.zoneDuration}
                   </p>
@@ -1272,7 +1331,7 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
         {quote ? (
           <>
             <div>
-              <p className="xfer-sticky-dest">{quote.destinationName}</p>
+              <p className="xfer-sticky-dest">{place ? endName : quote.destinationName}</p>
               <p className="xfer-sticky-meta">
                 {quote.tripType === 'round_trip' ? 'Round-trip' : 'One-way'} ·{' '}
                 Zone {quote.zone} · {quote.passengers} {quote.passengers === 1 ? 'passenger' : 'passengers'}
@@ -2233,7 +2292,7 @@ function Kicker({
  * existing /api/contact route — no quote, no cart write, no PaymentIntent.
  */
 function UnlistedHotelPanel({
-  form, setForm, state, error, website, setWebsite, onSubmit, onReset,
+  form, setForm, state, error, website, setWebsite, onSubmit, onReset, onBackToSearch,
 }: {
   form: { hotel: string; email: string }
   setForm: (f: { hotel: string; email: string }) => void
@@ -2243,6 +2302,8 @@ function UnlistedHotelPanel({
   setWebsite: (v: string) => void
   onSubmit: (e: React.FormEvent) => void
   onReset: () => void
+  /** Back to "Find where you're staying", for a guest who came here by mistake. */
+  onBackToSearch?: () => void
 }) {
   const hotelId = useId()
   const emailId = useId()
@@ -2382,6 +2443,11 @@ function UnlistedHotelPanel({
       >
         {state === 'sending' ? 'Sending…' : 'Ask for a price'}
       </button>
+      {onBackToSearch && (
+        <button type="button" className="pf-ask pf-ask-link" onClick={onBackToSearch}>
+          Search for it on the map instead
+        </button>
+      )}
     </form>
   )
 }

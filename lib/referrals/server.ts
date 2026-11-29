@@ -2,7 +2,6 @@ import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
-import { SITE_ORIGIN } from '@/lib/site-origin'
 import { emailKey, mayCreateCodes, resolveReferrerAccess, type ReferralDenied, type ReferrerRow } from './access'
 import {
   codeProblem, codeProblemMessage, cleanLabel, normalizeReferralCode,
@@ -123,23 +122,8 @@ export async function readLedger(svc: DB, scope: { referrerId?: string; events?:
 
 /* ── Requests ────────────────────────────────────────────────────────── */
 
-/**
- * A state-changing request must come from this site's own pages: the browser
- * sends Origin on every POST, PATCH and DELETE, and the referral routes take
- * only JSON (a cross-site form cannot send it without a preflight, which is
- * never allowed). Behind the custom domain the function's own URL is
- * Netlify's per-deploy host, so that origin is accepted too.
- */
-export function sameSiteRequest(req: Request): boolean {
-  const origin = req.headers.get('origin')
-  if (!origin) return false
-  const allowed = new Set([SITE_ORIGIN, 'https://www.mapltours.com'])
-  try { allowed.add(new URL(req.url).origin) } catch { /* no URL: only the site */ }
-  const fwd = req.headers.get('x-forwarded-host')
-  if (fwd && /^[a-z0-9.-]+(:\d+)?$/i.test(fwd)) allowed.add(`https://${fwd}`)
-  const ct = (req.headers.get('content-type') ?? '').toLowerCase()
-  return allowed.has(origin) && ct.startsWith('application/json')
-}
+/** The site's own pages only, as JSON (lib/same-site, where the rule now lives). */
+export { sameSiteRequest } from '@/lib/same-site'
 
 /* ── A referrer's own actions ────────────────────────────────────────── */
 

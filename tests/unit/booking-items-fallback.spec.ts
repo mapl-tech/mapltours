@@ -35,3 +35,10 @@ describe('replaceBookingItems without the RPC', () => {
     expect(withoutColumnsFrom046([{ a: 1, departure_flight_at: 'x', departure_pickup_calculated_at: 'y', departure_pickup_booked_at: 'z', arrival_booked_at: 'w' }])).toEqual([{ a: 1 }])
   })
 })
+
+describe('a place not on the rate card (migration 047) without the RPC', () => {
+  test('the 047 columns are left out of the raw insert too, and the place still names the ride', () => {
+    const rows = [{ booking_id: 'b1', item_type: 'transfer', hotel: 'Villa Serenity, West End Road, Negril', place_id: 'ChIJvillaPlaceId001', priced_as: 'rockhouse-negril', place_distance_m: 330 }]
+    expect(withoutColumnsFrom046(rows)).toEqual([{ booking_id: 'b1', item_type: 'transfer', hotel: 'Villa Serenity, West End Road, Negril' }])
+  })
+})

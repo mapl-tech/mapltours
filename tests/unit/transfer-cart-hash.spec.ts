@@ -58,3 +58,18 @@ describe('the flight home as the guest gave it is not part of the identity (lib/
     expect(hashTransferCart([{ ...ride, departureAt: '2027-06-20T11:30' }], 21600, 'guest@example.com')).not.toBe(plain)
   })
 })
+
+describe('a place not on the rate card is part of the identity (lib/unlisted-place)', () => {
+  test('no place, or an empty one, hashes exactly as before; each place hashes apart', () => {
+    const ride = { destinationId: 'rockhouse-negril', tripType: 'one_way', passengers: 2, fromAirport: true, arrivalAt: '2027-06-15T14:30' }
+    const plain = hashTransferCart([ride], 21600, 'guest@example.com')
+    expect(plain).toBe(originalHashCart([ride] as never, 21600, 'guest@example.com', '', ''))
+    expect(hashTransferCart([{ ...ride, placeId: undefined }], 21600, 'guest@example.com')).toBe(plain)
+    expect(hashTransferCart([{ ...ride, placeId: '' }], 21600, 'guest@example.com')).toBe(plain)
+    const a = hashTransferCart([{ ...ride, placeId: 'ChIJvillaPlaceId001' }], 21600, 'guest@example.com')
+    const b = hashTransferCart([{ ...ride, placeId: 'ChIJanotherVilla002' }], 21600, 'guest@example.com')
+    expect(a).not.toBe(plain)
+    expect(b).not.toBe(a)
+    expect(hashTransferCart([{ ...ride, placeId: 'ChIJvillaPlaceId001' }], 21600, 'guest@example.com')).toBe(a)
+  })
+})

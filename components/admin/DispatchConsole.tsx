@@ -17,6 +17,8 @@ import DriverUpdateCard from '@/components/admin/DriverUpdateCard'
 import { bookingDriverColumns, driverOptionLabel, type Driver } from '@/lib/drivers'
 import { sentDriverKey, sentKey } from '@/lib/driver-update'
 import type { RideTimeLine, RideTimes } from '@/lib/ride-times'
+import { getDestination } from '@/lib/airport-transfers'
+import { distanceText } from '@/lib/unlisted-place'
 
 const dm = 'var(--font-dm-sans)'
 const ink = 'var(--text-primary, #171614)'
@@ -215,6 +217,15 @@ export default function DispatchConsole({ booking, stripeFee, driverEmailConfigu
 
         {/* Trip */}
         <Card title="Trip (Jamaica time)">
+          {/* A guest's own place, not on the rate card (lib/unlisted-place):
+              priced and paid out as the nearest hotel we price. */}
+          {leg.placeId && (
+            <p style={{ fontSize: 13, color: soft, margin: '0 0 12px', lineHeight: 1.5 }}>
+              Not on the rate card: priced as {(leg.pricedAs && getDestination(leg.pricedAs)?.name) || leg.pricedAs || 'the nearest hotel'}
+              {leg.placeDistanceM != null ? `, ${distanceText(leg.placeDistanceM)} away` : ''}.{' '}
+              <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(leg.hotel + ', Jamaica')}&query_place_id=${encodeURIComponent(leg.placeId)}`} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', textDecoration: 'underline' }}>Open the place on Google Maps</a>
+            </p>
+          )}
           {!departureOnly && (
             <>
               <p style={{ ...tnum, fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: faint, margin: '0 0 6px' }}>Arrival</p>

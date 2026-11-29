@@ -25,9 +25,15 @@ import type { SupabaseClient } from '@supabase/supabase-js'
  * 046 creates one, so these columns cannot exist there: they are left out.
  */
 const COLUMNS_FROM_046 = ['departure_flight_at', 'departure_pickup_calculated_at', 'departure_pickup_booked_at', 'arrival_booked_at']
+/**
+ * A place not on the rate card (migration 047): its Google id, the hotel it
+ * was priced as, the distance. Same reasoning: 046's RPC ignores them, the
+ * raw insert would fail on them, and 047 creates its own RPC.
+ */
+const COLUMNS_FROM_047 = ['place_id', 'priced_as', 'place_distance_m']
 
 export function withoutColumnsFrom046(rows: Record<string, unknown>[]): Record<string, unknown>[] {
-  return rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !COLUMNS_FROM_046.includes(k))))
+  return rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !COLUMNS_FROM_046.includes(k) && !COLUMNS_FROM_047.includes(k))))
 }
 
 export async function replaceBookingItems(

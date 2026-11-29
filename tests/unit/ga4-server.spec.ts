@@ -71,3 +71,19 @@ describe('server-side GA4 purchase', () => {
     expect(never).not.toHaveBeenCalled()
   })
 })
+
+describe('a ride to a guest\'s own place (lib/unlisted-place)', () => {
+  beforeEach(() => { process.env.GA4_API_SECRET = 'test-secret' })
+  afterEach(() => { delete process.env.GA4_API_SECRET })
+  test('GA never receives where a guest is staying: only a listed hotel or the airport is ever named', () => {
+    const p = buildPurchasePayload({ ...booking, pickup: 'Montego Bay Airport (MBJ)', dropoff: 'Villa Serenity, West End Road, Negril' }, NOW)
+    if ('skipped' in p) throw new Error('skipped')
+    const ev = (p.body.events as { params: { items: Array<{ item_name: string }> } }[])[0]
+    expect(ev.params.items[0].item_name).toBe('Airport transfer')
+    expect(JSON.stringify(p.body)).not.toContain('Villa Serenity')
+    const listed = buildPurchasePayload({ ...booking, pickup: 'Montego Bay Airport (MBJ)', dropoff: 'Riu Negril' }, NOW)
+    if ('skipped' in listed) throw new Error('skipped')
+    expect((listed.body.events as { params: { items: Array<{ item_name: string }> } }[])[0].params.items[0].item_name)
+      .toBe('Airport transfer: Montego Bay Airport (MBJ) to Riu Negril')
+  })
+})

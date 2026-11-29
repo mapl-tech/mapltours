@@ -75,6 +75,7 @@ export default function PlacePicker({
   id,
   label,
   value,
+  valueLabel,
   onChange,
   offer = 'both',
   otherEnd = 'drop-off',
@@ -88,6 +89,11 @@ export default function PlacePicker({
   label: string
   /** A destination id, AIRPORT_ID, or '' for nothing chosen yet. */
   value: string
+  /**
+   * What the box shows instead of the hotel's name: the guest's own place,
+   * found on the map and priced as `value` (lib/unlisted-place).
+   */
+  valueLabel?: string
   onChange: (id: string) => void
   offer?: PlaceOffer
   /** Name of the opposite box, for the "the airport is already your…" hint. */
@@ -117,7 +123,7 @@ export default function PlacePicker({
     [value],
   )
   const isAirport = value === AIRPORT_ID
-  const chosenLabel = isAirport ? AIRPORT_SHORT : chosen?.name ?? ''
+  const chosenLabel = isAirport ? AIRPORT_SHORT : valueLabel || chosen?.name || ''
 
   const placeholderText =
     placeholder ??
@@ -341,8 +347,8 @@ export default function PlacePicker({
               ) : (
                 <>
                   No match for “{query}”. Try the town: Negril, Ocho Rios,
-                  Falmouth, Montego Bay. If your place is not listed, tell us
-                  below; the fare is set by area, so it will be the right price.
+                  Falmouth, Montego Bay. Or find your place on the map below,
+                  and we will price it.
                 </>
               )}
             </li>
@@ -402,7 +408,7 @@ export default function PlacePicker({
               // and the click-away handler would close the popover under it.
               onMouseDown={(e) => { e.preventDefault(); notListed() }}
             >
-              {query.trim() ? `Not listed? Tell us about “${query.trim()}”` : 'Not listed? Tell us your hotel or villa'}
+              {query.trim() ? `Not listed? Find “${query.trim()}” on the map` : 'Not listed? Find your place on the map'}
             </button>
           </div>
         )}

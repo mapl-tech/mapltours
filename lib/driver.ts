@@ -103,6 +103,8 @@ export interface DriverTrip {
   fullyPaid: boolean
   /** Who drives it, as the booking names them (Nov 24 2026, driver roles). */
   driver: AssignedDriver | null
+  /** Google's id for a guest's own place (not on the rate card): "Map to hotel" opens on it. */
+  placeId?: string
   /**
    * Fleet managers only (lib/driver-portal-data): the ride's times as the guest
    * gave them and as booked, and who changed them since (lib/ride-times).
@@ -171,6 +173,7 @@ export function driverTrip(b: Bk, opts: { withPay?: boolean } = {}): DriverTrip 
     payoutLegs: withPay ? payoutLegs : [],
     fullyPaid: withPay ? payoutLegs.every((p) => p.paid) : true,
     driver: assignedDriver(b),
+    ...(leg.placeId ? { placeId: leg.placeId } : {}),
   }
 }
 

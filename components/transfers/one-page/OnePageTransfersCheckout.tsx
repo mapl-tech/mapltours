@@ -22,6 +22,7 @@ import AskFirst from '@/components/AskFirst'
 import { Card, SectionTitle, TextField, Stepper, Reassurance, LinkButton, focusFirstError } from '@/components/checkout/one-page/fields'
 import { useHydrated } from '@/components/checkout/one-page/useHydrated'
 import { RouteText } from '@/components/ui/Arrow'
+import { FIND_PLACE_HREF, PLACE_STALE_MESSAGE, pricedAsLine } from '@/lib/unlisted-place'
 
 /**
  * The airport-transfer checkout, on one page.
@@ -194,7 +195,10 @@ export default function OnePageTransfersCheckout() {
 
   const body = useMemo(() => ({
     amount: total,
-    items: item ? [{ destinationId: item.destinationId, passengers: item.passengers, ...legs }] : [],
+    // A place not on the rate card travels as its signature alone; the server
+    // reads the place from it and prices the hotel (lib/unlisted-place-server).
+    // Part of the order on purpose: another place is another ride.
+    items: item ? [{ destinationId: item.destinationId, passengers: item.passengers, ...legs, ...(item.place ? { place: { token: item.place.token } } : {}) }] : [],
     customer: {
       email: form.email.trim(),
       firstName: form.firstName.trim(),
@@ -348,7 +352,10 @@ export default function OnePageTransfersCheckout() {
 
   const contactName = `${form.firstName.trim()} ${form.lastName.trim()}`.trim()
   const rt = tripType === 'round_trip'
-  const routeLine = item ? (rt || fromAirport ? `Sangster (MBJ) → ${item.destinationName}` : `${item.destinationName} → Sangster (MBJ)`) : ''
+  // A place not on the rate card is named by its own name (or its address,
+  // when that is all it has); the hotel it is priced as is said under it.
+  const endName = item ? (item.place ? item.place.name || item.place.label : item.destinationName) : ''
+  const routeLine = item ? (rt || fromAirport ? `Sangster (MBJ) → ${endName}` : `${endName} → Sangster (MBJ)`) : ''
   const askContext = item
     ? `the ${rt ? 'round trip' : 'one way'} airport transfer ${routeLine.replace('→', 'to')} for ${item.passengers} ${item.passengers === 1 ? 'passenger' : 'passengers'}`
     : 'an airport transfer'
@@ -413,9 +420,25 @@ export default function OnePageTransfersCheckout() {
                   </p>
                   <p style={{ fontFamily: FONT, fontWeight: 700, fontSize: 19, flexShrink: 0 }}>{formatUsd(item.priceUsd)}</p>
                 </div>
+                {item.place && (
+                  <div style={{ marginTop: 6, fontFamily: FONT, fontSize: 14, lineHeight: 1.5, color: 'var(--text-secondary)' }}>
+                    {item.place.name && item.place.address && <p>{item.place.address}</p>}
+                    <p>{pricedAsLine(item.place)}</p>
+                    {/* The place's name and address are Google's, shown without a map. */}
+                    <p style={{ marginTop: 2 }}><span className="gmp-attr" translate="no">Google Maps</span></p>
+                  </div>
+                )}
+                {serverError === PLACE_STALE_MESSAGE && (
+                  <p role="alert" style={{ marginTop: 8, fontFamily: FONT, fontSize: 14, lineHeight: 1.5, color: '#B42318' }}>
+                    {PLACE_STALE_MESSAGE}{' '}
+                    <Link href={FIND_PLACE_HREF} style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 2, fontWeight: 600 }}>Find it again</Link>
+                  </p>
+                )}
                 <p style={{ fontFamily: FONT, fontSize: 13, color: 'var(--text-tertiary)', marginTop: 6, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Car size={13} /> {item.passengers <= 4 ? 'Private vehicle, seats up to 7' : 'Private vehicle, priced per person'}</span>
-                  <Link href={`/transfers?to=${item.destinationId}`} aria-label="Change hotel, back to the fare page" style={{ textDecoration: 'underline', textUnderlineOffset: 2, color: 'var(--text-secondary)', minHeight: 44, padding: '0 4px', display: 'inline-flex', alignItems: 'center' }}>Change hotel</Link>
+                  {item.place
+                    ? <Link href={FIND_PLACE_HREF} aria-label="Change where you are staying, back to the fare page" style={{ textDecoration: 'underline', textUnderlineOffset: 2, color: 'var(--text-secondary)', minHeight: 44, padding: '0 4px', display: 'inline-flex', alignItems: 'center' }}>Change place</Link>
+                    : <Link href={`/transfers?to=${item.destinationId}`} aria-label="Change hotel, back to the fare page" style={{ textDecoration: 'underline', textUnderlineOffset: 2, color: 'var(--text-secondary)', minHeight: 44, padding: '0 4px', display: 'inline-flex', alignItems: 'center' }}>Change hotel</Link>}
                 </p>
               </div>
 
@@ -659,7 +682,7 @@ function RideSummary(p: {
       <div className="opc-pad-x" style={{ paddingTop: 20, paddingBottom: 14 }}>
         <h2 className="opc-eyebrow" style={{ marginBottom: 10 }}>Order Summary</h2>
         <p style={{ fontFamily: FONT, fontWeight: 700, fontSize: 15, lineHeight: 1.3, letterSpacing: '-0.01em', marginBottom: 4 }}>
-          {rt ? 'Round trip' : 'One way'}, {item.destinationName}
+          {rt ? 'Round trip' : 'One way'}, {item.place ? item.place.name || item.place.label : item.destinationName}
         </p>
         {p.facts.length > 0 && (
           <ul style={{ listStyle: 'none', margin: '10px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>

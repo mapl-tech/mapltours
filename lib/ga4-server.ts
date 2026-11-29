@@ -1,6 +1,15 @@
 import 'server-only'
 import { GA4_MEASUREMENT_ID } from './attribution'
 import { bookingRef } from './dispatch'
+import { DESTINATIONS } from './airport-transfers'
+
+/**
+ * The names a purchase may carry to GA4: the rate card's hotels and the
+ * airport. A ride to a guest's own place stores that place (a villa, a house)
+ * as its pickup or drop-off (lib/unlisted-place), and GA never receives
+ * where a guest is staying.
+ */
+const NAMEABLE = new Set([...DESTINATIONS.map((d) => d.name), 'Montego Bay Airport (MBJ)', 'Sangster International Airport (MBJ)'])
 
 /**
  * Server-side purchase reporting to GA4 (Measurement Protocol), so Google Ads
@@ -48,7 +57,9 @@ export function buildPurchasePayload(b: PurchaseBookingRow, nowMs: number = Date
   const value = b.total_paid == null || b.total_paid === '' ? NaN : Number(b.total_paid)
   if (!Number.isFinite(value) || value < 0) return { skipped: 'no total_paid' }
   const isTransfer = b.booking_type === 'transfer'
-  const route = isTransfer && b.pickup && b.dropoff ? `: ${String(b.pickup)} to ${String(b.dropoff)}`.slice(0, 90) : ''
+  const route = isTransfer && b.pickup && b.dropoff && NAMEABLE.has(String(b.pickup)) && NAMEABLE.has(String(b.dropoff))
+    ? `: ${String(b.pickup)} to ${String(b.dropoff)}`.slice(0, 90)
+    : ''
   const paidMs = b.paid_at ? Date.parse(b.paid_at) : NaN
   // MP accepts a timestamp up to 72 hours back; anything else falls back to "now".
   const timestampMicros = Number.isFinite(paidMs) && paidMs <= nowMs && nowMs - paidMs < 72 * 3_600_000 ? paidMs * 1000 : undefined

@@ -410,7 +410,8 @@ export function TripCard({ t, open, onToggle, showPay = true, fleet }: {
     // return is "leg 2 of 2" and reads the second payout.
     details: `Drop at ${t.airport}. Hotel pickup ${jaTime(t.departureAt)} Jamaica time (${depSetBy ? `time set by ${depSetBy}` : 'time the guest requested'})${t.departureFlight ? `, flight ${t.departureFlight}` : ''}.${showPay && t.payoutLegs[0] ? ` Your pay: ${money(isRT ? (t.payoutLegs[1]?.amount ?? 0) : t.payoutLegs[0].amount)}${isRT ? ' (leg 2 of 2)' : ''}.` : ''}`,
   }) : null
-  const mapsHotel = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.hotel + ', Jamaica')}`
+  // A guest's own place (not on the rate card) opens on its exact Google place.
+  const mapsHotel = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.hotel + ', Jamaica')}${t.placeId ? `&query_place_id=${encodeURIComponent(t.placeId)}` : ''}`
 
   return (
     <article ref={ref} aria-label={`Trip ${t.ref}`} style={{ background: '#fff', border, borderLeft: `4px solid ${showPay && t.fullyPaid ? green : goldWarm}`, borderRadius: 16, overflow: 'hidden', boxShadow: '0 1px 2px rgba(23,22,20,0.04), 0 6px 22px rgba(23,22,20,0.05)', scrollMarginTop: 74 }}>

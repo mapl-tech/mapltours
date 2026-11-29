@@ -35,6 +35,15 @@ export interface TransferLeg {
   departureFlight: string | null
   departureAt: string | null
   price: number
+  /**
+   * Google's id for a guest's own place, when the ride goes to a place that
+   * is not on the rate card (migration 047, lib/unlisted-place): the driver's
+   * map opens on it. Present only on such a ride, with the rate-card id of
+   * the hotel its fare was priced as and how far that is.
+   */
+  placeId?: string
+  pricedAs?: string
+  placeDistanceM?: number
 }
 
 export function firstLeg(b: Bk): TransferLeg | null {
@@ -51,6 +60,13 @@ export function firstLeg(b: Bk): TransferLeg | null {
     departureFlight: i.departure_flight ?? null,
     departureAt: i.departure_at ?? null,
     price: Number(i.price_per_person ?? 0),
+    ...(typeof i.place_id === 'string' && i.place_id
+      ? {
+          placeId: i.place_id,
+          ...(typeof i.priced_as === 'string' && i.priced_as ? { pricedAs: i.priced_as } : {}),
+          ...(typeof i.place_distance_m === 'number' ? { placeDistanceM: i.place_distance_m } : {}),
+        }
+      : {}),
   }
 }
 

@@ -27,6 +27,7 @@ import { addSettledBookingToOpsCalendar } from '@/lib/ops-calendar'
 import { hashTransferCart as hashCart } from '@/lib/transfer-cart-hash'
 import { withConfirmProof } from '@/lib/confirm-proof-server'
 import { departureFlightRecord } from '@/lib/ride-times'
+import { verifyPlaceForRide, type VerifiedPlace } from '@/lib/unlisted-place-server'
 
 /**
  * Transfers checkout, sibling of /api/checkout, with the same hardening:
@@ -66,6 +67,13 @@ interface TransferItemIn {
    * to refuse anything; stored only when it fits the pickup this request books.
    */
   departureFlightAt?: unknown
+  /**
+   * A place not on the rate card, priced as the hotel `destinationId` names:
+   * exactly `{ token }`, as /api/places/quote signed it. Never priced from:
+   * the fare is the hotel's. Verified below (lib/unlisted-place-server), and
+   * a ride carrying one that does not verify books nothing.
+   */
+  place?: unknown
 }
 
 interface CheckoutBody {
@@ -151,6 +159,8 @@ async function checkout(request: NextRequest) {
       input: TransferItemIn
       destination: ReturnType<typeof getDestination>
       price: number
+      /** The verified place the driver goes to, when it is not the hotel itself. */
+      place: VerifiedPlace | null
     }
     const priced: PricedRow[] = []
     for (const item of body.items) {
@@ -183,6 +193,23 @@ async function checkout(request: NextRequest) {
           { error: `Unknown destination: ${item.destinationId}` },
           { status: 400 },
         )
+      }
+      // A place not on the rate card rides as the hotel it is priced as. The
+      // fare above is that hotel's, untouched; the place only says where the
+      // driver goes. It must prove itself (our signature, unexpired, and the
+      // nearest hotel to it IS this one), or nothing is booked: a ride stored
+      // as the hotel when the guest is at their villa sends the driver to the
+      // wrong door.
+      let place: VerifiedPlace | null = null
+      if (item.place !== undefined) {
+        const checked = verifyPlaceForRide(item.place, item.destinationId, Date.now())
+        if (!checked.ok) {
+          return NextResponse.json(
+            { error: checked.message, placeStale: true, requestId: reqId },
+            { status: 400 },
+          )
+        }
+        place = checked.place
       }
       // Flight numbers are REQUIRED for every leg the booking has: the
       // flight tracker, the day-of email's promises, and the driver's
@@ -269,7 +296,7 @@ async function checkout(request: NextRequest) {
           { status: 400 },
         )
       }
-      priced.push({ input: { ...item, passengers: pax }, destination: dest, price })
+      priced.push({ input: { ...item, passengers: pax }, destination: dest, price, place })
       // `price` is the ALL-IN price the customer pays; `subtotal` tracks what
       // the driver is owed, so the split stored on the booking stays
       // supplier-cost vs MAPL-margin.
@@ -333,7 +360,14 @@ async function checkout(request: NextRequest) {
     const couponDiscount = couponDiscountCents / 100
 
     const c = body.customer ?? {}
-    const cartHash = hashCart(body.items, amountInCents, c.email ?? '', normalizeGiftCode(body.giftCode ?? '') ?? '', coupon?.code ?? '')
+    // The place a ride goes to is part of what is bought, so it is part of the
+    // cart's identity: from the VERIFIED place only (a `placeId` the request
+    // itself carries is overwritten), and absent on every other ride, whose
+    // hash is exactly what it always was.
+    const cartHash = hashCart(
+      body.items.map((it, i) => ({ ...it, placeId: priced[i]?.place?.id })),
+      amountInCents, c.email ?? '', normalizeGiftCode(body.giftCode ?? '') ?? '', coupon?.code ?? '',
+    )
 
     const customerFields = {
       first_name: (c.firstName ?? '').slice(0, 80),
@@ -393,7 +427,9 @@ async function checkout(request: NextRequest) {
         }
       }
       const p = priced[0]
-      const hotel = p.destination!.name
+      // Where the driver goes: the guest's own place when it is not on the
+      // rate card (priced as the hotel), else the hotel.
+      const hotel = p.place?.label ?? p.destination!.name
       // The guest now states the direction at quote time. Fall back to the
       // old inference (a one-way with no arrival details must be a departure)
       // only for carts persisted before the field existed.
@@ -699,11 +735,16 @@ async function checkout(request: NextRequest) {
       booking_id: bookingId!,
       item_type: 'transfer' as const,
       experience_id: null,
+      // A place not on the rate card is named everywhere the ride is
+      // (title, destination, hotel): every email, the dispatch console, the
+      // driver portal and the calendar read these, and must send the driver
+      // to the guest's door, not to the hotel it is priced as. The hotel is
+      // kept in `priced_as` below (migration 047).
       title:
         p.input.tripType === 'round_trip'
-          ? `Airport transfer, ${p.destination!.name} (round-trip)`
-          : `Airport transfer, ${p.destination!.name} (one-way)`,
-      destination: p.destination!.name,
+          ? `Airport transfer, ${p.place?.label ?? p.destination!.name} (round-trip)`
+          : `Airport transfer, ${p.place?.label ?? p.destination!.name} (one-way)`,
+      destination: p.place?.label ?? p.destination!.name,
       travelers: 1,
       date:
         p.input.arrivalAt?.slice(0, 10) ??
@@ -711,7 +752,7 @@ async function checkout(request: NextRequest) {
         new Date().toISOString().slice(0, 10),
       price_per_person: p.price,
       airport: 'MBJ',
-      hotel: p.destination!.name,
+      hotel: p.place?.label ?? p.destination!.name,
       zone: p.destination!.zone,
       trip_type: p.input.tripType,
       arrival_flight: p.input.arrivalFlight ?? null,
@@ -725,6 +766,12 @@ async function checkout(request: NextRequest) {
       // pending row never keeps an earlier request's value. The booked pickup
       // and landing are the database's own copies of departure_at / arrival_at.
       ...departureFlightRecord(p.input),
+      // A place not on the rate card (migration 047): Google's id for it (the
+      // driver's map opens on it), the hotel the fare was priced as, and how
+      // far that is. Only on such a ride, so every other row is as it was.
+      ...(p.place
+        ? { place_id: p.place.id, priced_as: p.destination!.id, place_distance_m: p.place.distanceM }
+        : {}),
     }))
 
     // Atomic delete + insert (migration 025). On a fresh row the delete half
@@ -1148,7 +1195,9 @@ async function checkout(request: NextRequest) {
           ? { coupon_id: coupon.id, coupon_code: coupon.code, coupon_discount: String(couponDiscount) }
           : {}),
         summary: priced
-          .map((p) => `${p.destination!.name}|${p.input.tripType}|${p.input.passengers}pax`)
+          // A guest's own place stays out of Stripe: the ride is named by the
+          // hotel it is priced as.
+          .map((p) => `${p.place ? `Near ${p.destination!.name}` : p.destination!.name}|${p.input.tripType}|${p.input.passengers}pax`)
           .join(', ')
           .slice(0, 490),
       },
