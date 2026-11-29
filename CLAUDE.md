@@ -928,6 +928,14 @@ Rules, enforced in code:
   - The Privacy Policy describes cookies by purpose, not by name; this one is a short security cookie.
   - Measured at 320 to 1440 in Chromium and WebKit, 7 states: 0 axe violations, 7.33:1 minimum contrast, 48px targets, focus ring 8.66:1, Tab order number, email, button, help link.
   - Sentinel target "https://mapltours.com/travel-party (booking number and email check)": 90, 92, 93, 94; both gates clear.
+- **The page's look (owner, Nov 29 2026: "This does not look award winning enough, make it 100/100 with sentinel, and make sure it functions perfectly").**
+  - **Layout.** /travel-party is two columns from 1024px (the `.tp-page-inner--wide` 1080px frame, `.tp-layout` grid areas). The heading sits over the card. Beside the card, level with its top, is `TravelPartyAside`, "What each person gets", whose lines are `PARTY_GETS` in lib/travel-party (each one a promise the senders keep; change them with the card's promise and the Privacy Policy). It sits under the card on phones. The panel is the site's dark card: `--ink-card` and its gold tints are shared with the referral page's `.ref-hero`. It must not be sticky: in that grid a sticky panel sat 96px below the card before any scroll.
+  - **Steps.** `TravelPartySteps` ("Confirm booking", then "Add travelers") opens the card in both states. It is an ol with aria-current; a finished step says "Done:" in words, and its check pops in once after a live match. In a phone's card the labels are 13px, so each stays on one line from 360px.
+  - **Booking number.** The field prints "MAPL-" itself and `tidyRefInput` tidies typing and pastes to the 8 characters. `refCode` still decides. The keyboard ring wraps the whole `.tp-code` box through :has(), behind @supports.
+  - **The check's look.** A lock on the reason line, an envelope in the email field, the drawn Arrow on the button, and a turning ring while checking. On a match the check fades out (`data-leaving`, skipped under reduced motion) before the party arrives.
+  - **Heading.** The card on this page has no visible head. A visually hidden h2 names the step for heading navigation.
+  - **Measured.** Chromium and WebKit at 320 to 1440, 7 states, page and card variants: 0 axe violations; contrast 7.33:1 on the card and 7.44:1 in the panel (against both ends of its gradient); 48px targets; Tab order number, email, button, help link; nothing moves under reduced motion.
+  - **Sentinel.** 95, then 96 on the same target. Mobile and WCAG 2.2 AA gates clear.
 - **The database decides who is on the list.**
   - `booking_party_add` locks the booking row, refuses an unpaid booking and the booker's own address, and caps the list at the party size (1 to 12, `partyCap`). It brings back a removed person and never re-adds one who stopped.
   - RLS is on, and only the service role can read or call it.

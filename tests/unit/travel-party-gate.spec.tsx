@@ -46,7 +46,7 @@ import TravelPartyPage from '@/app/travel-party/page'
 import TravelPartyCard from '@/components/checkout/TravelPartyCard'
 import { addProof } from '@/lib/confirm-proof'
 import { bookingProof } from '@/lib/confirm-proof-server'
-import { PARTY_COPY, bookingRef, partyTripLines, refCode } from '@/lib/travel-party'
+import { PARTY_COPY, PARTY_GETS, bookingRef, partyTripLines, refCode, tidyRefInput } from '@/lib/travel-party'
 import {
   PARTY_ACCESS_COOKIE, PARTY_ACCESS_TTL_S, hasPartyAccess, partyAccessCookie, readPartyAccess, signPartyAccess,
 } from '@/lib/travel-party-server'
@@ -95,6 +95,21 @@ describe('the booking number, typed any way a guest types it', () => {
 
   test('the reference is printed as every page and email prints it', () => {
     expect(bookingRef(BOOKING_ID)).toBe(REF)
+  })
+
+  test('the field (which prints MAPL- itself) tidies what is typed or pasted into the 8 characters after it', () => {
+    // Pasted whole, with words, spaces or a #: only the code stays.
+    for (const pasted of ['MAPL-ABCD1234', 'mapl-abcd1234', 'Booking: MAPL-ABCD1234', '#MAPL ABCD 1234', 'MAPL-ABCD1234 thanks', 'abcd-1234']) {
+      expect(tidyRefInput(pasted), pasted).toBe('ABCD1234')
+    }
+    // Typed one key at a time, MAPL- included: a lone MAPL stays until the next character, then folds into the printed prefix.
+    const typed = 'MAPL-ABCD1234'.split('').reduce<string[]>((seen, ch) => [...seen, tidyRefInput((seen.at(-1) ?? '') + ch)], [])
+    expect(typed).toEqual(['M', 'MA', 'MAP', 'MAPL', 'MAPL', 'A', 'AB', 'ABC', 'ABCD', 'ABCD1', 'ABCD12', 'ABCD123', 'ABCD1234'])
+    // O, I and L are read as 0 and 1; never more than 8; whatever it shows, refCode accepts the same code.
+    expect(tidyRefInput('5697eb5o')).toBe('5697EB50')
+    expect(tidyRefInput('abcd123456')).toBe('ABCD1234')
+    expect(refCode(tidyRefInput('Booking: MAPL-ABCD1234'))).toBe('ABCD1234')
+    expect(tidyRefInput('')).toBe('')
   })
 })
 
@@ -305,6 +320,25 @@ describe('what the page and the card show before and after', () => {
     const html = await page()
     for (const s of [`Booking ${REF}`, 'Their email address', 'friend1@example.com']) expect(html).toContain(s)
     expect(html).not.toContain('Email you booked with')
+    // The first step reads as done, in words; the second is the one being done.
+    expect(html).toContain(`Done: </span>${PARTY_COPY.stepConfirm}`)
+    expect(html).toMatch(new RegExp(`aria-current="step"[^>]*>.*?${PARTY_COPY.stepAdd}`))
+  })
+
+  test('the page names the two steps and what each person gets, before anything is typed, and still nothing about the booking', async () => {
+    env.svc = fakeDb({ bookings: [rideBooking()] }).svc
+    holdsLink()
+    const html = await page()
+    expect(html).toContain(`aria-label="${PARTY_COPY.stepsLabel}"`)
+    expect(html).toMatch(new RegExp(`aria-current="step"[^>]*>.*?${PARTY_COPY.stepConfirm}`))
+    expect(html).toContain('MAPL-</span>')
+    expect(html).toContain(PARTY_GETS.title)
+    for (const item of PARTY_GETS.items) expect(html).toContain(item.head.replace('’', '’'))
+    expect(html).toContain(PARTY_GETS.foot)
+    for (const s of [REF, 'Riu Negril']) expect(html).not.toContain(s)
+    // One h1, and the panel's heading under it.
+    expect(html.match(/<h1/g)).toHaveLength(1)
+    expect(html).toContain('<h2 id="tp-aside-title"')
   })
 
   test('the card on a confirmation page while locked: the ask, the promise and the two fields, never a list', () => {

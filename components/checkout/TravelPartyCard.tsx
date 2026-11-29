@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { PARTY_COPY, partyEmail, type PartyMemberView, type PartyUnlockedView } from '@/lib/travel-party'
 import TravelPartyGate from '@/components/checkout/TravelPartyGate'
+import TravelPartySteps from '@/components/checkout/TravelPartySteps'
 
 /**
  * The booker's travel party (lib/travel-party): on the confirmation page,
@@ -235,14 +236,19 @@ export default function TravelPartyCard({ bookingId, cap: initialCap, initial, k
   const sending = busy?.action === 'add'
 
   return (
-    <section className={head ? 'tp-card' : 'tp-card tp-card--bare'} aria-labelledby={head ? titleId : undefined} id="travel-party">
-      {head && (
+    <section className={head ? 'tp-card' : 'tp-card tp-card--bare'} aria-labelledby={titleId} id="travel-party">
+      {head ? (
         <div className="tp-head">
           <h2 id={titleId} className="tp-title">Travel party</h2>
         </div>
+      ) : (
+        // /travel-party: the page's h1 names the card on screen; this names it, by step, for heading navigation.
+        <h2 id={titleId} className="visually-hidden">{locked ? PARTY_COPY.sectionLocked : PARTY_COPY.sectionOpen}</h2>
       )}
       <div className="tp-body">
         {ask && <p className="tp-ask">Traveling with others?</p>}
+        {/* On /travel-party the steps open the card in both states (the gate draws its own); on a confirmation page they follow the question. */}
+        {!ask && !pending && !locked && <TravelPartySteps at={2} pop={revealed} />}
         {/* On /travel-party before the check, the page's own lead already says this: the card opens on why we ask. */}
         {!(locked && !ask) && <p className="tp-lead">{lead}</p>}
 
@@ -255,6 +261,7 @@ export default function TravelPartyCard({ bookingId, cap: initialCap, initial, k
           <TravelPartyGate bookingId={bookingId} notice={relocked} focusOnMount={relocked !== null} onUnlocked={unlock} />
         ) : (
           <>
+            {ask && <TravelPartySteps at={2} pop={revealed} />}
             <form className={revealed ? 'tp-form tp-reveal' : 'tp-form'} onSubmit={onSubmit} noValidate>
               <div className="tp-field">
                 <label htmlFor={`${uid}-email`} className="tp-label">Their email address</label>

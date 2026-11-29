@@ -99,6 +99,22 @@ export function refCode(raw: unknown): string | null {
   return /^[0-9A-F]{8}$/.test(s) ? s : null
 }
 
+/**
+ * What the booking number field shows while a guest types or pastes, the
+ * field printing "MAPL-" in front of it: capitals, letters and digits only,
+ * and once anything follows a typed or pasted MAPL (or "Booking: MAPL-..."),
+ * only what follows it; O, I and L read as 0 and 1; at most 8 characters. A
+ * lone "MAPL" is left as typed until the next character, so it never seems
+ * to vanish mid-word. refCode still decides on submit.
+ */
+export function tidyRefInput(raw: string): string {
+  let s = raw.toUpperCase().replace(/[^0-9A-Z]/g, '')
+  const at = s.indexOf('MAPL')
+  if (at >= 0 && s.length > at + 4) s = s.slice(at + 4)
+  else if (at >= 0) return s.slice(0, 12)
+  return s.replace(/O/g, '0').replace(/[IL]/g, '1').slice(0, 8)
+}
+
 /** What the person sees once the booking number and email match: enough to recognise the trip, never money or contact details. */
 export interface PartyUnlockedView {
   ref: string
@@ -126,7 +142,15 @@ export const PARTY_COPY = {
   // of the two was wrong, so nobody can find out which booking numbers exist.
   gateIntro: 'To keep your trip private, enter your booking number and the email you booked with.',
   refLabel: 'Booking number',
-  refHint: 'It starts with MAPL- and is in your confirmation email.',
+  // The field prints "MAPL-" itself: the guest types the 8 characters after it.
+  refHint: 'The 8 letters and numbers after MAPL-, in your confirmation email.',
+  stepsLabel: 'Two steps',
+  // /travel-party's card has no visible head (the page's h1 names it): these name it for heading navigation, by step.
+  sectionLocked: 'Confirm your booking',
+  sectionOpen: 'Add the people traveling with you',
+  // Short enough to stay on one line in a phone's card (two columns of about 118px of text at 360px).
+  stepConfirm: 'Confirm booking',
+  stepAdd: 'Add travelers',
   gateEmailLabel: 'Email you booked with',
   gateButton: 'Open my travel party',
   gateBusy: 'Checking your booking…',
@@ -141,6 +165,24 @@ export const PARTY_COPY = {
   inactive: 'This booking is no longer active, so there is no trip to share. Questions? Write to contact@mapltours.com.',
   confirmed: 'Booking confirmed. Now add the people traveling with you.',
   verifyAgain: 'For your security, enter your booking number and email again.',
+} as const
+
+/**
+ * /travel-party's side panel: what each person added gets, said before the
+ * check asks for anything. Each line is a promise the senders keep
+ * (lib/travel-party-server): their own email the moment they are added, never
+ * a CC; the driver's details before pickup on rides; this trip only, then the
+ * one review request; a stop link; the party size as the limit; removal.
+ * Change these with the card's promise and the Privacy Policy sentence.
+ */
+export const PARTY_GETS = {
+  title: 'What each person gets',
+  items: [
+    { key: 'copy', head: 'Their own copy of the trip', body: 'Sent the moment you add them, as their own email, never a CC.' },
+    { key: 'driver', head: 'The driver’s name, plate and WhatsApp', body: 'Before pickup, on airport rides.' },
+    { key: 'only', head: 'Only this trip', body: 'Then once to ask for a review. They can stop at any time.' },
+  ],
+  foot: 'Add up to your party size, and remove anyone at any time.',
 } as const
 
 interface LineItem {

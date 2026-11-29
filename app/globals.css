@@ -67,6 +67,10 @@
   --shadow-md:  0 2px 4px rgba(23,22,20,0.04), 0 8px 16px -4px rgba(23,22,20,0.08);
   --shadow-lg:  0 4px 8px rgba(23,22,20,0.05), 0 18px 36px -8px rgba(23,22,20,0.12);
   --shadow-xl:  0 8px 16px rgba(23,22,20,0.06), 0 28px 56px -12px rgba(23,22,20,0.16);
+  /* The site's dark card (the referral page's next-step card, /travel-party's panel): one source, so they cannot drift. */
+  --ink-card:            linear-gradient(135deg, #171614 0%, #26231E 78%, #322B1D 100%);
+  --ink-card-gold-tint:  rgba(214, 187, 99, 0.14);
+  --ink-card-gold-edge:  rgba(214, 187, 99, 0.35);
   --shadow-card-hover: 0 4px 8px rgba(23,22,20,0.06), 0 24px 50px -12px rgba(23,22,20,0.22);
 
   /* Motion vocabulary */
@@ -3095,7 +3099,8 @@ a.pf-stat:hover { background: var(--surface); }
   margin: 0;
   font-family: var(--font-dm-sans);
   font-size: var(--fs-body-lg);
-  font-weight: 500;
+  /* Body weight, so the instruction never competes with the 600-weight field labels. */
+  font-weight: 400;
   line-height: 1.5;
   color: var(--text-primary);
   text-wrap: pretty;
@@ -3112,9 +3117,66 @@ a.pf-stat:hover { background: var(--surface); }
   line-height: 1.45;
   color: var(--gold-text);
 }
-/* A booking number reads as one: capitals as it is printed, figures one width. */
-.tp-input--code { text-transform: uppercase; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
+/* Two steps, confirm then add: a 3px rule over each (ink while it is the step,
+   emerald once done, a light rule still to come), the mark and the words under it. */
+.tp-steps { list-style: none; margin: 0 0 var(--sp-5); padding: 0; max-width: 28rem; display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
+.tp-gate > .tp-steps { margin-bottom: var(--sp-1); }
+.tp-step {
+  display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: center; gap: var(--sp-2);
+  padding-top: var(--sp-3); border-top: 3px solid var(--surface-hover);
+  font-family: var(--font-dm-sans); font-size: var(--fs-body); font-weight: 600; line-height: 1.3; color: var(--text-tertiary);
+}
+.tp-step.is-current { border-top-color: var(--accent); color: var(--text-primary); }
+.tp-step.is-done { border-top-color: var(--emerald); color: var(--emerald); }
+.tp-step-mark {
+  width: 22px; height: 22px; display: inline-grid; place-items: center; border-radius: 50%;
+  border: 1.5px solid currentColor; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.tp-step.is-current .tp-step-mark { background: var(--accent); border-color: var(--accent); color: #fff; }
+.tp-step.is-done .tp-step-mark { background: var(--emerald); border-color: var(--emerald); color: #fff; }
+@keyframes tpPop { 0% { transform: scale(0.4); opacity: 0; } 70% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+/* A phone's card: the labels at the site's 13px secondary size, so each step stays on one line from 360px. */
+@container tp-card (max-width: 24rem) {
+  .tp-steps { gap: var(--sp-2); }
+  .tp-step { grid-template-columns: 20px minmax(0, 1fr); gap: 6px; font-size: var(--fs-body-sm); }
+  .tp-step-mark { width: 20px; height: 20px; font-size: 11px; }
+}
+/* Why we ask, with the lock that says it. */
+.tp-gate-intro { display: flex; align-items: flex-start; gap: var(--sp-2); }
+.tp-gate-lock { flex: 0 0 auto; margin-top: 2px; color: var(--emerald); }
+/* The booking number as a ticket code: the field prints MAPL- (as the
+   confirmation does) and takes the 8 characters after it, in capitals,
+   figures one width. The field is the box; the keyboard ring goes round all
+   of it where :has() is there to do it, else stays on the input itself. */
+.tp-code {
+  display: flex; align-items: center; height: 48px; margin-top: var(--sp-1); padding-left: 14px;
+  background: var(--bg-warm); border: 1px solid var(--tp-field-edge); border-radius: var(--r-md); cursor: text;
+  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+.tp-code:focus-within { background: #fff; border-color: var(--accent); }
+.tp-code[data-invalid] { border-color: var(--danger); }
+.tp-code-prefix {
+  flex: 0 0 auto; font-family: var(--font-dm-sans); font-size: 16px; font-weight: 600; letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums; color: var(--text-tertiary); user-select: none;
+}
+.tp-code-input {
+  flex: 1 1 auto; min-width: 0; height: 100%; padding: 0 14px 0 1px; border: 0; border-radius: var(--r-md); background: transparent;
+  font-family: var(--font-dm-sans); font-size: 16px; font-weight: 600; letter-spacing: 0.08em; font-variant-numeric: tabular-nums;
+  text-transform: uppercase; color: var(--text-primary);
+}
+@supports selector(:has(*)) {
+  .tp-code .tp-code-input:focus-visible { outline: none !important; }
+  .tp-code:has(.tp-code-input:focus-visible) { outline: 2px solid var(--gold-text); outline-offset: 2px; }
+}
+/* The email, with its envelope. */
+.tp-iconfield { position: relative; }
+.tp-iconfield-icon { position: absolute; left: 14px; top: calc(50% + 2px); transform: translateY(-50%); color: var(--text-tertiary); pointer-events: none; }
+.tp-input--icon { padding-left: 42px; }
+/* The button: the drawn arrow nudges on hover and focus (.ui-arrow); while
+   checking, a ring turns beside the words (still under reduced motion). */
 .tp-gate-send.btn-primary { width: 100%; }
+.tp-spin { width: 16px; height: 16px; flex: 0 0 16px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.35); border-top-color: #fff; }
+@keyframes tpSpin { to { transform: rotate(360deg); } }
 /* The way out of a dead end, quiet under the button (8.16:1); the address is an inline link in the sentence. */
 .tp-gate-help { margin: 0; font-family: var(--font-dm-sans); font-size: var(--fs-body); line-height: 1.5; color: var(--text-tertiary); text-wrap: pretty; }
 .tp-gate-help a { color: var(--text-primary); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
@@ -3122,8 +3184,55 @@ a.pf-stat:hover { background: var(--surface); }
 .tp-card--bare .tp-body { padding-top: var(--sp-5); }
 /* /travel-party's frame: under the fixed header, on warm paper, one 720px measure
    (two classes, so it outranks .container's padding at every breakpoint). */
-.tp-page { min-height: 100vh; padding-top: var(--nav-h); background: var(--bg-warm); color: var(--text-primary); }
-.tp-page .tp-page-inner { max-width: 720px; padding: clamp(40px, 9vw, 72px) 20px; }
+.tp-page {
+  min-height: 100vh; padding-top: var(--nav-h); color: var(--text-primary);
+  /* A faint gold light over the top of the page, on the warm paper. */
+  background: radial-gradient(1100px 420px at 50% -140px, rgba(201, 169, 78, 0.13), transparent 70%), var(--bg-warm);
+}
+/* 28px under the header on a phone (the first field sits higher), 72px from about 960px. */
+.tp-page .tp-page-inner { max-width: 720px; padding: clamp(28px, 7.5vw, 72px) 20px; }
+/* The party itself: the heading over the card, and from 1024px what each person gets beside the card. */
+@media (min-width: 1024px) { .tp-page .tp-page-inner--wide { max-width: 1080px; } }
+.tp-layout { display: grid; }
+.tp-intro, .tp-main { min-width: 0; }
+@media (min-width: 1024px) {
+  .tp-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 352px);
+    grid-template-areas: "intro ." "main aside";
+    column-gap: 40px;
+    align-items: start;
+  }
+  .tp-intro { grid-area: intro; }
+  .tp-main { grid-area: main; }
+  /* Level with the card's top. Not sticky: in this grid a sticky panel was pushed 96px below the card before any scroll, and the card is short enough not to need it. */
+  .tp-aside { grid-area: aside; }
+}
+.tp-card--bare { box-shadow: var(--shadow-lg); }
+/* Beside the panel the card is the form's own column: the steps and fields use its whole width. */
+.tp-card--bare :is(.tp-gate, .tp-steps) { max-width: none; }
+/* What each person gets: the site's dark card (the referral page's .ref-hero), never anything about a booking. */
+.tp-aside {
+  position: relative; overflow: hidden;
+  margin-top: var(--sp-5);
+  padding: var(--sp-6) var(--sp-5);
+  border-radius: var(--r-xl);
+  background: var(--ink-card);
+  color: #fff;
+  /* Lighter than the referral card's lift, so the white card beside it keeps the first glance. */
+  box-shadow: var(--shadow-md);
+}
+@media (min-width: 1024px) { .tp-aside { margin-top: 0; padding: var(--sp-6); } }
+.tp-aside > :not(.tp-aside-art) { position: relative; }
+/* The faint mark sits up in the corner beside the short title, clear of the list, the hairline and the footer. */
+.tp-aside-art { position: absolute; right: -44px; top: -58px; width: 150px; height: 150px; color: #fff; opacity: 0.07; pointer-events: none; }
+.tp-aside-title { margin: 0 0 var(--sp-5); font-family: var(--font-dm-sans); font-size: var(--fs-label); font-weight: 700; line-height: 1.3; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold-warm); }
+.tp-aside-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-5); }
+.tp-aside-item { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: var(--sp-3); align-items: start; }
+.tp-aside-icon { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: var(--ink-card-gold-tint); border: 1px solid var(--ink-card-gold-edge); color: var(--gold-warm); }
+.tp-aside-text { display: flex; flex-direction: column; gap: 2px; padding-top: 1px; }
+.tp-aside-head { font-family: var(--font-dm-sans); font-size: var(--fs-body-lg); font-weight: 600; line-height: 1.35; color: #fff; }
+.tp-aside-body { font-family: var(--font-dm-sans); font-size: var(--fs-body); line-height: 1.5; color: rgba(255, 255, 255, 0.8); text-wrap: pretty; }
+.tp-aside-foot { margin: var(--sp-5) 0 0; padding-top: var(--sp-4); border-top: 1px solid rgba(255, 255, 255, 0.14); font-family: var(--font-dm-sans); font-size: var(--fs-body); line-height: 1.5; color: rgba(255, 255, 255, 0.8); }
 /* /travel-party's heading, on the site's type scale, in all three of its states. */
 .tp-page-eyebrow { margin: 0 0 var(--sp-3); font-family: var(--font-dm-sans); font-size: var(--fs-label); font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: var(--emerald); }
 .tp-page-h1 { margin: 0 0 var(--sp-3); font-family: var(--font-dm-sans); font-size: var(--fs-h1); font-weight: 700; line-height: 1.08; letter-spacing: -0.02em; color: var(--text-primary); }
@@ -3210,6 +3319,11 @@ a.pf-stat:hover { background: var(--surface); }
   .tp-status:not(:empty), .tp-error { animation: tpFadeIn var(--dur-fast) var(--ease-out) both; }
   /* The booking number and email matched: the party, and the trip above it, arrive as one step. */
   .tp-reveal { animation: tpRowIn var(--dur-base) var(--ease-out) both; }
+  .tp-step-mark--pop { animation: tpPop 0.42s var(--ease-out) both; }
+  .tp-spin { animation: tpSpin 0.8s linear infinite; }
+  /* Matched: the check lifts away before the party arrives (TravelPartyGate waits --dur-fast; it skips this under reduced motion). */
+  .tp-gate { transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+  .tp-gate[data-leaving] { opacity: 0; transform: translateY(-4px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .tp-input, .tp-act { transition: none; }
@@ -5530,7 +5644,7 @@ h2.ref-progress-label:focus { outline: none; }
 @media (min-width: 1024px) { .ref-overview { grid-template-columns: minmax(0, 1.65fr) minmax(16rem, 1fr); gap: 16px; } }
 .ref-hero {
   position: relative; overflow: hidden; padding: 24px 16px; border-radius: 18px;
-  background: linear-gradient(135deg, #171614 0%, #26231E 78%, #322B1D 100%); color: #fff;
+  background: var(--ink-card); color: #fff;
   box-shadow: 0 10px 32px rgba(23, 22, 20, 0.22);
 }
 .ref-hero > :not(.ref-hero-art) { position: relative; }

@@ -72,7 +72,7 @@ export default async function TravelPartyPage({ searchParams }: { searchParams: 
 
   return (
     <div className="tp-page">
-      <div className="container tp-page-inner">
+      <div className={view.state === 'party' ? 'container tp-page-inner tp-page-inner--wide' : 'container tp-page-inner'}>
         {view.state === 'party' ? (
           <TravelPartyPageBody bookingId={view.bookingId} initial={view.initial} />
         ) : view.state === 'inactive' ? (
