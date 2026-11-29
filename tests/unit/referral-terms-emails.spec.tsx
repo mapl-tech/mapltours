@@ -60,6 +60,8 @@ describe('the emails', () => {
     expect(html).not.toMatch(/token=|\?t=|secret/i)
     // Paid monthly, on the 1st (owner, Nov 28 2026): the invitation says the terms' day, never Monday.
     expect(text).toContain('We pay you on the 1st of each month, free, into your Wise US-dollar account.')
+    // Wise holds no money for people who live in Jamaica: said up front (owner, Nov 29 2026).
+    expect(text).toContain('Wise does not offer one to people who live in Jamaica.')
     expect(text).not.toMatch(/Monday/)
     HOUSE(text)
   })

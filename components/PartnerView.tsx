@@ -1,9 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { DESTINATION_IMAGES } from '@/lib/experiences'
+import Arrow from '@/components/ui/Arrow'
 import Footer from './Footer'
 
 /**
@@ -28,12 +29,45 @@ function spell(n: number): string {
  * experience, and an established tour company with a fleet — so the page keeps
  * naming both rather than pretending they want the same thing.
  *
- * Commercial terms are deliberately left to a conversation. Every rate we
- * would print here (commission, payout timing) varies by what someone runs,
- * and a number on a public page becomes a promise.
+ * Commercial terms for a listed experience are deliberately left to a
+ * conversation. Every rate we would print for one (commission, payout
+ * timing) varies by what someone runs, and a number on a public page becomes
+ * a promise.
+ *
+ * The referral program is the exception (owner, Nov 29 2026: "Add the
+ * referrals program to the partnership page"). It pays everyone the same, so
+ * its section prints its terms, and every figure arrives as a prop read from
+ * lib/referrals/rules: the page can only promise what the program pays. Its
+ * one ask carries the referral choice into the enquiry form below, which
+ * still goes to /api/contact; joining stays by invitation, from
+ * /admin/referrals.
  */
 
 const INK = '#171614'
+
+/** The referral program's terms as this page prints them (read on the server from lib/referrals/rules). */
+export interface PartnerReferralTerms {
+  /** The standard commission, as people read it: "3%". */
+  rate: string
+  /** What a partner's code takes off a booking: "5%". */
+  discount: string
+  /** How many codes a partner may hold at once. */
+  maxCodes: number
+  /** The day of the month payouts go. */
+  payoutDay: number
+  /** The free-cancellation window, in hours after booking, that must close before a booking counts. */
+  windowHours: number
+}
+
+/** 1 -> "1st", 22 -> "22nd": the payout day as people say it. */
+function ordinal(n: number): string {
+  const teen = n % 100 >= 11 && n % 100 <= 13
+  const suffix = teen ? 'th' : n % 10 === 1 ? 'st' : n % 10 === 2 ? 'nd' : n % 10 === 3 ? 'rd' : 'th'
+  return `${n}${suffix}`
+}
+
+/** The enquiry form's answer for a referral partner; it also goes into the email's subject line. Short enough for a phone's select box. */
+const REFERRAL_KIND = 'Referrals: hotel, host or creator'
 
 const WHO = [
   {
@@ -116,7 +150,11 @@ const STANDARDS = [
   },
 ]
 
-export default function PartnerView({ experienceCount, placeCount }: { experienceCount: number; placeCount: number }) {
+export default function PartnerView({ experienceCount, placeCount, referral }: {
+  experienceCount: number
+  placeCount: number
+  referral: PartnerReferralTerms
+}) {
   const [sent, setSent] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -125,6 +163,31 @@ export default function PartnerView({ experienceCount, placeCount }: { experienc
   })
   // Honeypot, same as the contact form. Real people never fill this in.
   const [website, setWebsite] = useState('')
+  // True while the referral answer is the one the referral section's ask chose, so the form can say so.
+  const [kindFromAsk, setKindFromAsk] = useState(false)
+  // Each use of the ask, so the effect below runs after the form shows the referral wording.
+  const [asked, setAsked] = useState(0)
+  const applyHeading = useRef<HTMLHeadingElement>(null)
+  const referralAsk = form.kind === REFERRAL_KIND
+
+  // The referral section's ask: choose the referral answer in the form, then
+  // (below, once the form shows it) bring the form into view and put focus on
+  // its heading, not a field, so a phone's keyboard does not open over the
+  // form before it is read. A plain link to #apply without JavaScript.
+  function askForInvitation(e: React.MouseEvent<HTMLAnchorElement>) {
+    e.preventDefault()
+    setForm((f) => ({ ...f, kind: REFERRAL_KIND }))
+    setKindFromAsk(true)
+    setAsked((n) => n + 1)
+  }
+
+  useEffect(() => {
+    if (!asked) return
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    // Focus first, after the heading already reads "Ask for your invitation.", so that is what a screen reader hears.
+    applyHeading.current?.focus({ preventScroll: true })
+    document.getElementById('apply')?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' })
+  }, [asked])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -306,6 +369,33 @@ export default function PartnerView({ experienceCount, placeCount }: { experienc
                 </p>
               </div>
             ))}
+            {/* The fifth kind of partner sends guests rather than running a day, so its row points to the referral program further down. */}
+            <div className="partner-who-wide" style={{ borderTop: '1px solid rgba(23,22,20,0.14)', paddingTop: 22 }}>
+              <p style={{
+                fontFamily: 'var(--font-dm-sans)', fontSize: 12,
+                fontWeight: 700, color: 'var(--gold-text)',
+                letterSpacing: '0.1em', marginBottom: 12,
+              }}>
+                05
+              </p>
+              <h3 style={{
+                fontFamily: 'var(--font-dm-sans)', fontWeight: 700,
+                fontSize: 19, color: INK, marginBottom: 10, letterSpacing: '-0.01em',
+              }}>
+                Hotels, villa hosts and creators
+              </h3>
+              <p style={{
+                fontFamily: 'var(--font-dm-sans)', fontSize: 15,
+                lineHeight: 1.72, color: 'var(--text-secondary)', maxWidth: 680,
+              }}>
+                Visitors ask you how to get from the airport and what to do. Your own code
+                gives them {referral.discount} off our rides and tours, and you earn {referral.rate} of
+                what they pay.{' '}
+                <a href="#referrals" className="partner-inline-link">
+                  See the referral program<Arrow />
+                </a>
+              </p>
+            </div>
           </div>
         </div>
       </section>
@@ -484,10 +574,10 @@ export default function PartnerView({ experienceCount, placeCount }: { experienc
             fontFamily: 'var(--font-dm-sans)', fontSize: 14.5,
             lineHeight: 1.75, color: 'rgba(255,255,255,0.62)', maxWidth: 720,
           }}>
-            Commission and payout terms depend on what you run and how often, so we
-            agree them with you directly rather than printing a number that would not
-            fit your operation. Nothing is exclusive: keep selling your
-            experience anywhere else you already do.
+            For experiences you list with us, commission and payout terms depend on
+            what you run and how often, so we agree them with you directly rather than
+            printing a number that would not fit your operation. Nothing is exclusive:
+            keep selling your experience anywhere else you already do.
           </p>
         </div>
       </section>
@@ -541,6 +631,143 @@ export default function PartnerView({ experienceCount, placeCount }: { experienc
       </section>
 
       {/* ═══════════════════════════════════
+         REFERRAL PROGRAM
+         ═══════════════════════════════════ */}
+      <section
+        id="referrals"
+        aria-labelledby="referrals-title"
+        style={{ background: 'var(--surface)', scrollMarginTop: 'var(--nav-h)' }}
+      >
+        <div style={{
+          maxWidth: 1260, margin: '0 auto',
+          padding: 'clamp(56px, 8vh, 100px) 6vw',
+        }}>
+          {/* Phones read the heading, then the terms card, then how to join; from 1024px the card sits beside both. */}
+          <div className="partner-ref">
+            <div className="partner-ref-head">
+              <p style={{
+                fontFamily: 'var(--font-dm-sans)', fontSize: 11,
+                fontWeight: 600, textTransform: 'uppercase',
+                letterSpacing: '0.24em', color: 'var(--gold-text)', marginBottom: 16,
+              }}>
+                Referral program
+              </p>
+              <h2 id="referrals-title" style={{
+                fontFamily: 'var(--font-dm-sans)', fontWeight: 700,
+                fontSize: 'clamp(1.5rem, 2.6vw, 2.125rem)',
+                lineHeight: 1.14, letterSpacing: '-0.018em',
+                color: INK, marginBottom: 20, textWrap: 'balance',
+              }}>
+                {/* One sentence a line, and the discount never split from its "off". */}
+                Your guests get {referral.discount}&nbsp;off.<br />You earn {referral.rate}.
+              </h2>
+              <p style={{
+                fontFamily: 'var(--font-dm-sans)', fontSize: 16.5,
+                lineHeight: 1.75, color: 'var(--text-secondary)', maxWidth: 600,
+              }}>
+                For hotels, guesthouses, villa hosts and creators: the people visitors ask
+                how to get from the airport, and what to do once they land. Share your own
+                code, and MAPL Tours Jamaica takes care of the ride and the day.
+              </p>
+            </div>
+
+            <div className="partner-ref-card">
+              <h3 className="partner-ref-eyebrow">At a glance</h3>
+              <dl className="partner-ref-terms">
+                <div>
+                  <dt>{referral.discount} off</dt>
+                  <dd>for your guests, on our airport rides and tours</dd>
+                </div>
+                <div>
+                  <dt>{referral.rate}</dt>
+                  <dd>of what they pay comes to you, on every booking made with your codes</dd>
+                </div>
+                <div>
+                  <dt>The {ordinal(referral.payoutDay)}</dt>
+                  {/* Wise's limit said where the payout is (owner, Nov 29 2026, "Wise only, said up front"): nobody should find out at the payout step. */}
+                  <dd>of each month, we pay you in US dollars into your own Wise account. Wise does not offer one to people who live in Jamaica.</dd>
+                </div>
+              </dl>
+              <p className="partner-ref-foot">
+                A booking counts once the trip has happened and the {referral.windowHours}-hour
+                cancellation window has closed. Cancelled or refunded bookings earn nothing.
+                You see what each booking earned, never your guests&rsquo; names or contact
+                details.
+              </p>
+              {/* The section's one ask, beside the deal and the conditions it depends on: on
+                  phones it follows them directly, not three steps later. */}
+              <a href="#apply" onClick={askForInvitation} className="partner-ref-ask">
+                Ask for my invitation<Arrow />
+              </a>
+              <p className="partner-ref-trust">
+                Free to join. Guests book and pay online, so there is nothing for you to arrange.
+              </p>
+            </div>
+
+            <div className="partner-ref-join">
+              <h3 style={{
+                fontFamily: 'var(--font-dm-sans)', fontSize: 12.5, fontWeight: 700,
+                textTransform: 'uppercase', letterSpacing: '0.14em',
+                color: 'var(--gold-text)', marginBottom: 16,
+              }}>
+                How to join
+              </h3>
+              {/* role=list: Safari drops a list's semantics when its markers are hidden. */}
+              <ol className="partner-ref-steps" role="list">
+                {[
+                  {
+                    title: 'Ask for an invitation',
+                    body: 'Use the form below and tell us where your guests or followers come from. We reply within two working days.',
+                  },
+                  {
+                    title: 'Sign in and make your codes',
+                    body: `Your invitation opens your own dashboard at mapltours.com/referrals. Make up to ${spell(referral.maxCodes).toLowerCase()} codes, one for each place you share them.`,
+                  },
+                  {
+                    title: 'Add your Wise account, then share',
+                    body: 'Add the Wise US-dollar account we pay into, then share your code in welcome messages, booking confirmations or posts. In a post, say that you earn a commission.',
+                  },
+                ].map((s, i) => (
+                  <li key={s.title} style={{ display: 'flex', gap: 16 }}>
+                    <span aria-hidden style={{
+                      flexShrink: 0, width: 30, height: 30, borderRadius: '50%',
+                      background: 'rgba(196,164,74,0.16)',
+                      border: '1px solid rgba(166,139,60,0.4)',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      fontFamily: 'var(--font-dm-sans)', fontWeight: 700,
+                      fontSize: 13, color: 'var(--gold-text)',
+                    }}>
+                      {i + 1}
+                    </span>
+                    <div>
+                      <p style={{
+                        fontFamily: 'var(--font-dm-sans)', fontWeight: 700,
+                        fontSize: 16.5, color: INK, marginBottom: 4,
+                      }}>
+                        {s.title}
+                      </p>
+                      <p style={{
+                        fontFamily: 'var(--font-dm-sans)', fontSize: 16,
+                        lineHeight: 1.65, color: 'var(--text-secondary)',
+                      }}>
+                        {s.body}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+
+              <div className="partner-ref-signin">
+                <Link href="/referrals/login" className="partner-text-link">
+                  Already a partner? Sign in
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ═══════════════════════════════════
          APPLY
          ═══════════════════════════════════ */}
       <section id="apply" style={{ background: '#FAF9F7', scrollMarginTop: 'var(--nav-h)' }}>
@@ -557,19 +784,22 @@ export default function PartnerView({ experienceCount, placeCount }: { experienc
               }}>
                 Get in touch
               </p>
-              <h2 style={{
+              {/* Focusable (not in the Tab order) so the referral ask can bring focus here. */}
+              <h2 ref={applyHeading} tabIndex={-1} style={{
                 fontFamily: 'var(--font-dm-sans)', fontWeight: 700,
                 fontSize: 'clamp(1.5rem, 2.6vw, 2.125rem)',
                 lineHeight: 1.14, letterSpacing: '-0.018em',
                 color: INK, marginBottom: 20, textWrap: 'balance',
               }}>
-                Tell us what you run.
+                {referralAsk ? 'Ask for your invitation.' : 'Tell us what you run.'}
               </h2>
               <p style={{
                 fontFamily: 'var(--font-dm-sans)', fontSize: 15.5,
                 lineHeight: 1.75, color: 'var(--text-secondary)', marginBottom: 16,
               }}>
-                A few lines is plenty. We read every one and reply within two working days.
+                {referralAsk
+                  ? 'Tell us who you are and where your guests or followers come from. We reply within two working days, and if it is a fit, your invitation goes to the email you give us.'
+                  : 'A few lines is plenty. We read every one and reply within two working days.'}
               </p>
               <p style={{
                 fontFamily: 'var(--font-dm-sans)', fontSize: 15.5,
@@ -605,8 +835,17 @@ export default function PartnerView({ experienceCount, placeCount }: { experienc
                     fontFamily: 'var(--font-dm-sans)', fontSize: 14.5,
                     lineHeight: 1.7, color: 'var(--text-secondary)', marginBottom: 22,
                   }}>
-                    We&rsquo;ll read it properly and come back to you within two working
-                    days. If it looks like a fit, the next step is us booking it as a guest.
+                    {referralAsk ? (
+                      <>
+                        We&rsquo;ll read it properly and come back to you within two working
+                        days. If it is a fit, your invitation comes to {form.email}.
+                      </>
+                    ) : (
+                      <>
+                        We&rsquo;ll read it properly and come back to you within two working
+                        days. If it looks like a fit, the next step is us booking it as a guest.
+                      </>
+                    )}
                   </p>
                   <Link
                     href="/explore"
@@ -628,6 +867,7 @@ export default function PartnerView({ experienceCount, placeCount }: { experienc
                         <Label htmlFor="partner-name">Your name</Label>
                         <input
                           id="partner-name" className="field-input" required
+                          autoComplete="name"
                           placeholder="Your name"
                           value={form.name}
                           onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -637,6 +877,7 @@ export default function PartnerView({ experienceCount, placeCount }: { experienc
                         <Label htmlFor="partner-email">Email</Label>
                         <input
                           id="partner-email" className="field-input" type="email" required
+                          autoComplete="email"
                           placeholder="you@email.com"
                           value={form.email}
                           onChange={(e) => setForm({ ...form, email: e.target.value })}
@@ -649,7 +890,9 @@ export default function PartnerView({ experienceCount, placeCount }: { experienc
                         <Label htmlFor="partner-business">Business or operation</Label>
                         <input
                           id="partner-business" className="field-input"
-                          placeholder="Name, or your own if it’s just you"
+                          // WCAG 1.3.5: name, email and organization say what they are, so browsers can fill them. Not the parish: a browser would offer the visitor's own home province.
+                          autoComplete="organization"
+                          placeholder={referralAsk ? 'Hotel, villa or channel name' : 'Name, or your own if it’s just you'}
                           value={form.business}
                           onChange={(e) => setForm({ ...form, business: e.target.value })}
                         />
@@ -670,7 +913,13 @@ export default function PartnerView({ experienceCount, placeCount }: { experienc
                       <select
                         id="partner-kind" className="field-input"
                         value={form.kind}
-                        onChange={(e) => setForm({ ...form, kind: e.target.value })}
+                        onChange={(e) => {
+                          setForm({ ...form, kind: e.target.value })
+                          setKindFromAsk(false)
+                        }}
+                        aria-describedby={referralAsk && kindFromAsk ? 'partner-kind-note' : undefined}
+                        // A gold edge while it holds the answer the referral ask picked, so the eye finds the change.
+                        data-picked={referralAsk && kindFromAsk ? '' : undefined}
                         style={{ appearance: 'none' }}
                       >
                         <option value="">Choose one</option>
@@ -679,15 +928,26 @@ export default function PartnerView({ experienceCount, placeCount }: { experienc
                         <option>Driver or transport</option>
                         <option>Restaurant or food spot</option>
                         <option>Attraction or heritage site</option>
+                        <option>{REFERRAL_KIND}</option>
                         <option>Something else</option>
                       </select>
+                      {referralAsk && kindFromAsk && (
+                        <p id="partner-kind-note" className="partner-kind-note" style={{
+                          marginTop: 6, fontFamily: 'var(--font-dm-sans)', fontSize: 13,
+                          lineHeight: 1.5, color: 'var(--text-tertiary)',
+                        }}>
+                          Picked from the referral program above. You can change it.
+                        </p>
+                      )}
                     </div>
 
                     <div>
                       <Label htmlFor="partner-message">Tell us about it</Label>
                       <textarea
                         id="partner-message" className="field-input" required rows={5}
-                        placeholder="What happens on the day, how long it takes, how many guests you can take, and what you charge."
+                        placeholder={referralAsk
+                          ? 'Where your guests or followers come from, and where you would share your code: welcome messages, booking confirmations, posts.'
+                          : 'What happens on the day, how long it takes, how many guests you can take, and what you charge.'}
                         value={form.message}
                         onChange={(e) => setForm({ ...form, message: e.target.value })}
                       />
@@ -724,7 +984,8 @@ export default function PartnerView({ experienceCount, placeCount }: { experienc
                         cursor: submitting ? 'wait' : 'pointer',
                       }}
                     >
-                      {submitting ? 'Sending…' : 'Send enquiry'}
+                      {/* Echoes the referral ask that brought them here, without repeating its name on a different control. */}
+                      {submitting ? 'Sending…' : referralAsk ? 'Request my invitation' : 'Send enquiry'}
                     </button>
 
                     <p style={{

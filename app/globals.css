@@ -1933,6 +1933,169 @@ img[alt="Devon House Patty & Ice Cream Tour"] {
     grid-template-columns: 1fr;
   }
 }
+/* The fifth "who we work with" row (hotels, hosts and creators) spans the
+   grid, so it reads as its own line, never as one card left over. */
+.partner-who-wide { grid-column: 1 / -1; }
+.partner-inline-link {
+  color: var(--text-primary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+/* The referral program (Nov 29 2026). Phones read the heading, the terms
+   card, then how to join, in that order (the DOM's); from 1024px the card
+   sits beside both, level with the heading. */
+.partner-ref {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+}
+@media (min-width: 1024px) {
+  .partner-ref {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+    grid-template-areas: 'head card' 'join card';
+    column-gap: clamp(40px, 5vw, 72px);
+    row-gap: 40px;
+    align-items: start;
+  }
+  .partner-ref-head { grid-area: head; }
+  .partner-ref-card { grid-area: card; }
+  .partner-ref-join { grid-area: join; }
+}
+/* The referral portal's own ink card (.ref-hero), so the page and the
+   partner's dashboard look like one program. It holds the section's one
+   ask, after the terms and the conditions it depends on. A size container,
+   so its rows set figure beside words by its own width, not the window's
+   (at 1024 the card is ~409px wide in a two-column layout). */
+.partner-ref-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--ink-card);
+  color: #fff;
+  box-shadow: 0 10px 32px rgba(23, 22, 20, 0.22);
+  padding: 24px;
+  container: partner-ref-card / inline-size;
+}
+@media (min-width: 768px) { .partner-ref-card { padding: 32px; } }
+/* The AA-safe olive ring disappears on ink: the dark-ground swap, as on the footer. */
+.partner-ref-card :focus-visible { outline-color: var(--gold-warm) !important; }
+/* The section's sub-labels share one treatment: 12.5px, 0.14em, as "How to
+   join" beside it and "MAPL Tours Jamaica handles" above. */
+.partner-ref-eyebrow {
+  margin: 0 0 16px;
+  font-family: var(--font-dm-sans);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold-warm);
+}
+.partner-ref-terms { margin: 0; }
+.partner-ref-terms > div {
+  padding: 16px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+.partner-ref-terms > div:first-child { border-top: 0; padding-top: 0; }
+.partner-ref-terms dt {
+  font-size: clamp(1.875rem, 1.5rem + 1.4vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  color: var(--gold-warm);
+  font-variant-numeric: tabular-nums;
+}
+.partner-ref-terms dd {
+  margin: 6px 0 0;
+  font-size: 16px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.84);
+}
+/* Figure and words side by side once the card's own content box can give
+   the words at least ~240px; narrower cards stack them. */
+@container partner-ref-card (min-width: 400px) {
+  .partner-ref-terms > div {
+    display: grid;
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    column-gap: 16px;
+    align-items: baseline;
+  }
+  .partner-ref-terms dd { margin: 0; }
+}
+.partner-ref-foot {
+  margin-top: 0;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 14px;
+  line-height: 1.65;
+  color: rgba(255, 255, 255, 0.76);
+}
+/* The one ask: brand gold with its own ink (8:1), the full width of the card. */
+.partner-ref-ask {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 24px;
+  padding: 0 24px;
+  border-radius: 9999px;
+  background: var(--gold);
+  color: var(--gold-ink);
+  font-family: var(--font-dm-sans);
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  transition: background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.partner-ref-ask:hover { background: var(--gold-warm); }
+.partner-ref-ask:active { transform: scale(0.98); }
+.partner-ref-trust {
+  margin-top: 16px;
+  font-family: var(--font-dm-sans);
+  font-size: 14px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.82);
+}
+.partner-ref-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.partner-ref-signin { margin-top: 24px; }
+/* The enquiry form's answer the referral ask picked: a gold edge while it
+   holds it, and its note fading in, so the eye finds what changed. The note's
+   words carry the meaning; the edge only points at them. */
+.field-input[data-picked] {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(201, 169, 78, 0.22);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .partner-kind-note { animation: partner-note-in 0.32s var(--ease-out) both; }
+}
+@keyframes partner-note-in {
+  from { opacity: 0; transform: translateY(-2px); }
+  to { opacity: 1; transform: none; }
+}
+.partner-text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 2px;
+  font-family: var(--font-dm-sans);
+  font-size: 14.5px;
+  color: var(--text-primary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 
 /* ══════════════════════════════════════════════════════════════
    TRANSFERS: the phone "Book now" bar
