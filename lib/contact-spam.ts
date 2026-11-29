@@ -53,7 +53,9 @@ const PRICE_SUBJECT = /^Unlisted hotel · /
 // Matched anywhere, not by line, so text that lost its line breaks is read
 // the same. PartnerView's own options: one added there and not here leaves its
 // words in, which can only let spam through, never hold a guest.
-const PARTNER_KINDS = 'Guided experience or tour|Tour company|Driver or transport|Restaurant or food spot|Attraction or heritage site|Something else|\\(not given\\)'
+// The referral answer (Nov 29 2026) too; tests/unit/partner-referrals.spec.tsx
+// fails when the form offers an answer this list does not know.
+const PARTNER_KINDS = 'Guided experience or tour|Tour company|Driver or transport|Restaurant or food spot|Attraction or heritage site|Referrals: hotel, host or creator|Something else|\\(not given\\)'
 const PARTNER_TEXT = [/Business \/ operation: /g, /Parish or area: /g, new RegExp(`Type: (?:${PARTNER_KINDS})`, 'g'), /\(not given\)/g]
 const PRICE_TEXT = [
   /A visitor could not find their hotel in the transfers picker\./g,

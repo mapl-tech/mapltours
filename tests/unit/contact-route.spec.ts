@@ -68,6 +68,39 @@ describe('contact route', () => {
     expect(team).not.toContain(NOT_REPLIED)
   })
 
+  // The partner page's form (components/PartnerView) posts here, built exactly
+  // as below; its referral answer (Nov 29 2026) must reach the team and be
+  // answered like any other enquiry, a link to the guest's own site included.
+  const partnerBody = (kind: string, business: string, typed: string) => ({
+    name: 'Ann Lee',
+    email: 'ann@example.com',
+    subject: `Partner enquiry · ${kind}${business ? ` · ${business}` : ''}`,
+    message: `Business / operation: ${business || '(not given)'}\nParish or area: Trelawny\nType: ${kind}\n\n${typed}`,
+    website: '',
+  })
+
+  test('a referral enquiry from the partner page reaches the team and is answered', async () => {
+    const r = await POST(req(partnerBody(
+      'Referrals: hotel, host or creator',
+      'The Vista Inn',
+      'Studios and suites in Falmouth. We would put the code in every booking confirmation. Our site: https://www.myvistainn.com',
+    )))
+    expect(r.status).toBe(200)
+    expect(await r.json()).toEqual({ ok: true })
+    expect(sent.map((m) => m.to)).toEqual(['contact@mapltours.com', 'ann@example.com'])
+    expect(sent[0].subject).toBe('MAPL Tours Jamaica · Contact · Partner enquiry · Referrals: hotel, host or creator · The Vista Inn')
+    const team = await teamText(sent[0].react)
+    expect(team).toContain('Type: Referrals: hotel, host or creator')
+    expect(team).toContain(REPLIED)
+  })
+
+  test('an operator enquiry from the partner page still reaches the team and is answered', async () => {
+    const r = await POST(req(partnerBody('Guided experience or tour', 'Irie Rafting Co', 'We run bamboo rafting on the Rio Grande.')))
+    expect(r.status).toBe(200)
+    expect(sent.map((m) => m.to)).toEqual(['contact@mapltours.com', 'ann@example.com'])
+    expect(sent[0].subject).toBe('MAPL Tours Jamaica · Contact · Partner enquiry · Guided experience or tour · Irie Rafting Co')
+  })
+
   // Oct 26 2026: browsers filled the hidden field for real people and their
   // requests vanished. A filled field is now flagged, never dropped.
   test('a filled hidden field still reaches the inbox, flagged, with no auto-reply', async () => {

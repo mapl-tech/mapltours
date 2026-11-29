@@ -116,6 +116,17 @@ describe('contact spam', () => {
     expect(noRealWords('Airport ride', '8765551234')).toBe(false)
   })
 
+  // Nov 29 2026: the partner form gained a referral answer. Its words are the
+  // form's, so the bot's partner post is still spam when it picks that answer.
+  test('the referral answer is the form\'s wording, not the visitor\'s', () => {
+    const p = partner('Vcvsjglm LLC', 'jiOuTbHLjwyCPAoQP', 'jBiOJqqjeEKqpcxfT', 'Referrals: hotel, host or creator')
+    expect(contactSpam({ email: 'w.iz.imi.ja.g44.3@gmail.com', ...p })).toBe('padded Gmail, no words')
+    // A real host's words still read as words.
+    const real = partner('The Vista Inn', 'Trelawny', 'We would share the code with every guest.', 'Referrals: hotel, host or creator')
+    expect(contactSpam({ email: 'w.iz.imi.ja.g44.3@gmail.com', ...real })).toBeNull()
+    expect(noRealWords(real.subject, real.message)).toBe(false)
+  })
+
   test('the forms\' own wording is not counted as the visitor\'s words', () => {
     expect(typedText(...Object.values(partner('Vcvsjglm LLC', '', 'x')) as [string, string]).replace(/\s+/g, ' ').trim()).toBe('Vcvsjglm LLC Vcvsjglm LLC x')
     expect(typedText(...Object.values(price('Villa Old')) as [string, string]).replace(/\s+/g, ' ').trim()).toBe('Villa Old Villa Old')

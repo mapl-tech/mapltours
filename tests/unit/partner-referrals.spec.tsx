@@ -10,6 +10,7 @@ import PartnerPage, { metadata } from '../../app/partner/page'
 import { CANCELLATION_WINDOW_HOURS } from '../../lib/refund-pricing'
 import { DEFAULT_COMMISSION_PERCENT, MAX_LIVE_CODES, REFERRAL_DISCOUNT_PERCENT, percentText } from '../../lib/referrals/rules'
 import { referralTerms } from '../../lib/referrals/terms'
+import { typedText } from '../../lib/contact-spam'
 
 /**
  * /partner describes the referral program (owner, Nov 29 2026: "Add the
@@ -97,6 +98,15 @@ describe('one ask, and it reaches the form', () => {
     // Before any ask, the form is the operators' form as it was.
     expect(page).toContain('Tell us what you run.')
     expect(page).toContain('Send enquiry')
+  })
+
+  test('every answer the form offers is the form’s own wording to the spam filter', () => {
+    const kinds = Array.from(html.matchAll(/<option(?: [^>]*)?>([^<]+)<\/option>/g), (m) => m[1]).filter((k) => k !== 'Choose one')
+    expect(kinds).toContain('Referrals: hotel, host or creator')
+    for (const kind of kinds) {
+      // The subject and message the form builds for that answer, with nothing typed: nothing must be left to judge.
+      expect(typedText(`Partner enquiry · ${kind}`, `Type: ${kind}`).replace(/\s+/g, ' ').trim()).toBe('')
+    }
   })
 
   test('partners already invited find their sign-in', () => {
