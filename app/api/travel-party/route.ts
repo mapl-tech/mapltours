@@ -2,8 +2,9 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { canSeeConfirmation } from '@/lib/confirm-proof-server'
 import { getIp, rateLimit } from '@/lib/rate-limit'
+import { sameSiteRequest } from '@/lib/same-site'
 import { PARTY_COPY, partyCap, partyEmail, type PartyMemberView } from '@/lib/travel-party'
-import { addToParty, partyView, readPartyRows, removeFromParty, sendPartyConfirmation } from '@/lib/travel-party-server'
+import { addToParty, hasPartyAccess, partyView, readPartyRows, removeFromParty, sendPartyConfirmation } from '@/lib/travel-party-server'
 
 /**
  * The booker's travel party (lib/travel-party), from the confirmation page
@@ -20,6 +21,11 @@ import { addToParty, partyView, readPartyRows, removeFromParty, sendPartyConfirm
  * (the checkout always gives the browser that paid its booking proof). Any
  * other caller learns nothing, not even whether the booking exists.
  *
+ * And only after the booking number and email were typed in this browser in
+ * the last half hour (app/api/travel-party/verify; owner, Nov 29 2026): the
+ * proof alone answers 401 `verify`, before anything about the booking's state
+ * is said, and the card asks for them again.
+ *
  * Nothing here touches the booking, its payment or the booker's own emails.
  */
 
@@ -33,6 +39,8 @@ interface Answer {
   message?: string
   members?: PartyMemberView[]
   cap?: number
+  /** The booking number and email are needed (again) before this can be done. */
+  verify?: boolean
 }
 
 const answer = (status: number, body: Answer) =>
@@ -48,6 +56,8 @@ type Booking = {
 
 /** The booking, when this request may change its party; else the answer to give. */
 async function authorize(req: NextRequest, body: unknown): Promise<{ booking: Booking; email: unknown; svc: ReturnType<typeof createServiceClient> } | NextResponse> {
+  // Our own pages only: JSON with our Origin.
+  if (!sameSiteRequest(req)) return answer(403, { ok: false, message: PARTY_COPY.notAllowed })
   if (rateLimit(getIp(req), { bucket: 'travel-party', max: 30, windowMs: 60_000 })) {
     return answer(429, { ok: false, message: PARTY_COPY.busy })
   }
@@ -68,6 +78,8 @@ async function authorize(req: NextRequest, body: unknown): Promise<{ booking: Bo
   if (!booking || !(await canSeeConfirmation({ id: booking.id, email: booking.email, user_id: booking.user_id }))) {
     return answer(403, { ok: false, message: PARTY_COPY.notAllowed })
   }
+  // The booking number and email first (owner, Nov 29 2026), before anything about the booking's state.
+  if (!hasPartyAccess(booking.id)) return answer(401, { ok: false, verify: true, message: PARTY_COPY.verifyAgain })
   if (booking.status !== 'paid') return answer(409, { ok: false, message: PARTY_COPY.notPaid })
   return { booking, email: b.email, svc }
 }

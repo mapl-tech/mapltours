@@ -1,6 +1,7 @@
 import 'server-only'
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import type React from 'react'
+import { cookies } from 'next/headers'
 import { sendEmail, sendEmailBatch } from '@/lib/email/send'
 import { bookingProof, canSeeConfirmation } from '@/lib/confirm-proof-server'
 import { SITE_ORIGIN } from '@/lib/site-origin'
@@ -59,6 +60,70 @@ export const PARTY_STOP_PATH = '/api/travel-party/stop'
 export function partySecret(env: NodeJS.ProcessEnv = process.env): string | null {
   const s = env.CART_REMINDER_SECRET || env.MENTIONS_SECRET || env.TRIP_TIPS_SECRET
   return s && s.length >= 16 ? s : null
+}
+
+/* ── The booking number and email check (owner, Nov 29 2026) ─────────── */
+
+/**
+ * Holding the link (or being the browser that paid, or the owner signed in)
+ * is no longer enough to see or change a party: the person must also type the
+ * booking number and then the email it was booked with
+ * (app/api/travel-party/verify). A match is remembered in this browser for
+ * half an hour by one HttpOnly cookie naming that booking, signed with the
+ * party key under its own prefix; every add and remove checks it on the
+ * server (app/api/travel-party), and the pages show nothing about the booking
+ * without it.
+ */
+export const PARTY_ACCESS_COOKIE = 'mapl_party'
+export const PARTY_ACCESS_TTL_S = 30 * 60
+const ACCESS_PREFIX = 'travel-party:v1:access:'
+const ACCESS_VALUE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(\d{9,11})\.([A-Za-z0-9_-]{43})$/
+
+function accessMac(bookingId: string, expS: number, secret: string): string {
+  return createHmac('sha256', secret).update(`${ACCESS_PREFIX}${bookingId}:${expS}`).digest('base64url')
+}
+
+/** The cookie value that opens `bookingId`'s party until `expS` (Unix seconds). */
+export function signPartyAccess(bookingId: string, expS: number, secret: string): string {
+  const id = bookingId.toLowerCase()
+  return `${id}.${expS}.${accessMac(id, expS, secret)}`
+}
+
+/** The booking a cookie value opens while it lasts; null for anything expired, forged, too long-lived or malformed. */
+export function readPartyAccess(raw: unknown, secret: string, nowMs: number = Date.now()): string | null {
+  if (typeof raw !== 'string' || raw.length > 120) return null
+  const m = ACCESS_VALUE.exec(raw)
+  if (!m) return null
+  const exp = Number(m[2])
+  if (!Number.isSafeInteger(exp) || exp * 1000 <= nowMs || exp * 1000 > nowMs + (PARTY_ACCESS_TTL_S + 60) * 1000) return null
+  const want = Buffer.from(accessMac(m[1], exp, secret))
+  const got = Buffer.from(m[3])
+  return want.length === got.length && timingSafeEqual(want, got) ? m[1] : null
+}
+
+/** HttpOnly so no script or tag can read it; Lax as the proof cookie; gone after half an hour. */
+export function partyAccessCookie(value: string, secure: boolean) {
+  return {
+    name: PARTY_ACCESS_COOKIE,
+    value,
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    secure,
+    path: '/',
+    maxAge: PARTY_ACCESS_TTL_S,
+  }
+}
+
+/** Whether this browser typed this booking's number and email in the last half hour. Any doubt is no. */
+export function hasPartyAccess(bookingId: string): boolean {
+  try {
+    const secret = partySecret()
+    if (!secret || typeof bookingId !== 'string') return false
+    const opened = readPartyAccess(cookies().get(PARTY_ACCESS_COOKIE)?.value, secret)
+    return opened !== null && opened === bookingId.toLowerCase()
+  } catch {
+    return false
+  }
 }
 
 export function signPartyStop(memberId: string, secret: string): string {
@@ -178,6 +243,8 @@ export interface ConfirmParty {
   members: PartyMemberView[]
   /** Paid at Stripe, the webhook not yet in: the card explains and waits. */
   pending: boolean
+  /** The booking number and email have not been typed in this browser in the last half hour: the card asks for them first, and `members` is empty. */
+  locked: boolean
 }
 
 /**
@@ -195,10 +262,12 @@ export async function partyForConfirmation(
   try {
     if (!(await canSeeConfirmation({ id: booking.id, email: booking.email, user_id: booking.user_id }))) return null
     const cap = partyCap(items)
-    if (booking.status === 'pending') return { bookingId: booking.id, cap, members: [], pending: true }
+    if (booking.status === 'pending') return { bookingId: booking.id, cap, members: [], pending: true, locked: true }
     if (booking.status !== 'paid') return null
+    // The list (other people's addresses) only after the booking number and email (owner, Nov 29 2026).
+    if (!hasPartyAccess(booking.id)) return { bookingId: booking.id, cap, members: [], pending: false, locked: true }
     const rows = await readPartyRows(svc, booking.id)
-    return { bookingId: booking.id, cap, members: rows ? partyView(rows) : [], pending: false }
+    return { bookingId: booking.id, cap, members: rows ? partyView(rows) : [], pending: false, locked: false }
   } catch {
     return null
   }

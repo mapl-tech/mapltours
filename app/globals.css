@@ -3082,6 +3082,52 @@ a.pf-stat:hover { background: var(--surface); }
 .tp-status:empty { margin: 0; }
 .tp-status--warn { color: var(--gold-text); }
 .tp-status--error { color: var(--danger); }
+/* The booking number and email, asked for before anything else (owner, Nov 29
+   2026). One column: why we ask, the two fields in the order they are asked,
+   then the button at the column's full width right under the email (the
+   nearest, biggest target), and a refusal under the button it answers. 16px
+   between the groups, 4px inside each (label, hint, field). */
+.tp-gate { display: grid; gap: var(--sp-4); max-width: 28rem; }
+.tp-gate .tp-field { flex: none; }
+.tp-gate .tp-field .tp-error { margin: var(--sp-1) 0 0; }
+.tp-gate > .tp-error { margin: 0; }
+.tp-gate-intro {
+  margin: 0;
+  font-family: var(--font-dm-sans);
+  font-size: var(--fs-body-lg);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--text-primary);
+  text-wrap: pretty;
+}
+/* Asked again after the half hour: said first, in the card's own waiting colours (7.72:1). */
+.tp-gate-notice {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md);
+  background: var(--tp-waiting-bg);
+  font-family: var(--font-dm-sans);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--gold-text);
+}
+/* A booking number reads as one: capitals as it is printed, figures one width. */
+.tp-input--code { text-transform: uppercase; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
+.tp-gate-send.btn-primary { width: 100%; }
+/* The way out of a dead end, quiet under the button (8.16:1); the address is an inline link in the sentence. */
+.tp-gate-help { margin: 0; font-family: var(--font-dm-sans); font-size: var(--fs-body); line-height: 1.5; color: var(--text-tertiary); text-wrap: pretty; }
+.tp-gate-help a { color: var(--text-primary); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+/* /travel-party: the page's own heading names the card, so it carries no head of its own. */
+.tp-card--bare .tp-body { padding-top: var(--sp-5); }
+/* /travel-party's frame: under the fixed header, on warm paper, one 720px measure
+   (two classes, so it outranks .container's padding at every breakpoint). */
+.tp-page { min-height: 100vh; padding-top: var(--nav-h); background: var(--bg-warm); color: var(--text-primary); }
+.tp-page .tp-page-inner { max-width: 720px; padding: clamp(40px, 9vw, 72px) 20px; }
+/* /travel-party's heading, on the site's type scale, in all three of its states. */
+.tp-page-eyebrow { margin: 0 0 var(--sp-3); font-family: var(--font-dm-sans); font-size: var(--fs-label); font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: var(--emerald); }
+.tp-page-h1 { margin: 0 0 var(--sp-3); font-family: var(--font-dm-sans); font-size: var(--fs-h1); font-weight: 700; line-height: 1.08; letter-spacing: -0.02em; color: var(--text-primary); }
+.tp-page-lead { margin: 0 0 var(--sp-5); font-family: var(--font-dm-sans); font-size: var(--fs-body-xl); line-height: 1.55; color: var(--text-secondary); }
 /* One grid for the whole list, its rows on its columns (subgrid): the
    statuses start on one line and the buttons end on one, like a table. */
 .tp-list {
@@ -3162,6 +3208,8 @@ a.pf-stat:hover { background: var(--surface); }
 @media (prefers-reduced-motion: no-preference) {
   .tp-row--new { animation: tpRowIn var(--dur-base) var(--ease-out) both; }
   .tp-status:not(:empty), .tp-error { animation: tpFadeIn var(--dur-fast) var(--ease-out) both; }
+  /* The booking number and email matched: the party, and the trip above it, arrive as one step. */
+  .tp-reveal { animation: tpRowIn var(--dur-base) var(--ease-out) both; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tp-input, .tp-act { transition: none; }

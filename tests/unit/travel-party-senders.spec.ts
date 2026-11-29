@@ -276,6 +276,8 @@ describe('party addresses reach nothing else', () => {
       'app/api/webhooks/stripe/route.ts',
       'app/api/travel-party/route.ts',
       'app/api/travel-party/stop/route.ts',
+      // The booking number and email check (Nov 29 2026): reads the list to show it once they match; sends nothing.
+      'app/api/travel-party/verify/route.ts',
       'app/travel-party/page.tsx',
       'app/checkout/confirm/page.tsx',
       'app/transfers/confirm/page.tsx',

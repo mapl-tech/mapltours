@@ -549,6 +549,7 @@ function Success({ data }: { data: ConfirmData }) {
           initial={data.party.members}
           kind="tour"
           pending={data.party.pending}
+          locked={data.party.locked}
         />
       )}
 

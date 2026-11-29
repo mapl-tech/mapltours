@@ -67,6 +67,47 @@ export interface PartyMemberView {
   stopped: boolean
 }
 
+/*
+ * The check before anyone is added (owner, Nov 29 2026: "For safety and
+ * security, we can't have this. We need the person to also enter the booking
+ * number and then enter the email so it can be more secure."). The link in a
+ * confirmation email is forwarded, copied to the office and kept in browsers,
+ * so holding it is not enough: the person also types the booking number and
+ * then the email it was booked with, and sees nothing about the booking until
+ * both match (app/api/travel-party/verify).
+ */
+
+/** A booking's reference as every page and email prints it. */
+export function bookingRef(bookingId: string): string {
+  return `MAPL-${bookingId.slice(0, 8).toUpperCase()}`
+}
+
+/**
+ * The 8 characters after MAPL- in what a guest typed as their booking number,
+ * or null. Forgives what copying from an email or typing on a phone does: any
+ * case, spaces, dashes, a leading # or words before it ("Booking: MAPL-..."),
+ * the MAPL- prefix or its absence, and the letters O, I and L for the digits
+ * 0 and 1. A reference is 0-9 and A-F only, so no real one is ever changed by
+ * that, and MAPL can never be part of one.
+ */
+export function refCode(raw: unknown): string | null {
+  if (typeof raw !== 'string' || raw.length > 40) return null
+  let s = raw.toUpperCase().replace(/[^0-9A-Z]/g, '')
+  const at = s.indexOf('MAPL')
+  if (at >= 0) s = s.slice(at + 4)
+  s = s.replace(/O/g, '0').replace(/[IL]/g, '1')
+  return /^[0-9A-F]{8}$/.test(s) ? s : null
+}
+
+/** What the person sees once the booking number and email match: enough to recognise the trip, never money or contact details. */
+export interface PartyUnlockedView {
+  ref: string
+  kind: 'transfer' | 'tour'
+  cap: number
+  lines: string[]
+  members: PartyMemberView[]
+}
+
 /** Every sentence the booker can see about an address, shared by the form and the server so they never disagree. */
 export const PARTY_COPY = {
   invalid: 'Check the address. It should look like name@example.com.',
@@ -81,6 +122,25 @@ export const PARTY_COPY = {
   added: (email: string) => `Sent the trip details to ${email}.`,
   addedNotSent: (email: string) => `Added ${email}, but the email did not go yet. Tap Send again.`,
   removed: (email: string) => `Removed ${email}. They will not get any more emails about this trip.`,
+  // The check before anyone is added. The refusal is one sentence whichever
+  // of the two was wrong, so nobody can find out which booking numbers exist.
+  gateIntro: 'To keep your trip private, enter your booking number and the email you booked with.',
+  refLabel: 'Booking number',
+  refHint: 'It starts with MAPL- and is in your confirmation email.',
+  gateEmailLabel: 'Email you booked with',
+  gateButton: 'Open my travel party',
+  gateBusy: 'Checking your booking…',
+  // The way out of a dead end, where the decision is made; the address follows it as a link.
+  gateHelp: 'Booked with a different email, or can’t find the number? Write to',
+  refMissing: 'Enter your booking number. It starts with MAPL-.',
+  refInvalid: 'Check the booking number. It is MAPL- and then 8 letters and numbers.',
+  gateEmailMissing: 'Enter the email you booked with.',
+  gateEmailInvalid: 'Check the email. It should look like name@example.com.',
+  mismatch: 'That booking number and email do not match. Check both in your confirmation email and try again.',
+  tooMany: 'Too many tries. Wait 15 minutes and try again, or write to contact@mapltours.com.',
+  inactive: 'This booking is no longer active, so there is no trip to share. Questions? Write to contact@mapltours.com.',
+  confirmed: 'Booking confirmed. Now add the people traveling with you.',
+  verifyAgain: 'For your security, enter your booking number and email again.',
 } as const
 
 interface LineItem {

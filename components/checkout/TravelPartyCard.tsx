@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useId, useRef, useState } from 'react'
-import { PARTY_COPY, partyEmail, type PartyMemberView } from '@/lib/travel-party'
+import { PARTY_COPY, partyEmail, type PartyMemberView, type PartyUnlockedView } from '@/lib/travel-party'
+import TravelPartyGate from '@/components/checkout/TravelPartyGate'
 
 /**
  * The booker's travel party (lib/travel-party): on the confirmation page,
@@ -23,6 +24,13 @@ import { PARTY_COPY, partyEmail, type PartyMemberView } from '@/lib/travel-party
  * A refusal is heard once. Typed with focus in the field, it is an alert
  * (focus does not move, so nothing else would say it); after a press of the
  * button, focus moves to the field, whose description carries it.
+ *
+ * Nothing until the booking number and email (owner, Nov 29 2026): while
+ * `locked`, the card shows TravelPartyGate instead of the form and the list,
+ * and never renders anyone's address. A match unlocks it in place, focus
+ * moves to the address field and the status says so. The server keeps the
+ * match for half an hour; an add or remove after that answers 401 `verify`,
+ * and the card asks again, focus on the booking number.
  */
 
 interface Props {
@@ -30,11 +38,20 @@ interface Props {
   /** The party size: how many people may be added (lib/travel-party partyCap). */
   cap: number
   initial: PartyMemberView[]
-  kind: 'transfer' | 'tour'
+  /** Ride or tour, for what the lead promises. Unknown before the check on /travel-party: the plain promise. */
+  kind?: 'transfer' | 'tour'
   /** The payment is still being confirmed: explain, and show no form yet. */
   pending?: boolean
   /** Open with "Traveling with others?": the confirmation pages. /travel-party, opened to add people, leaves it out. */
   ask?: boolean
+  /** The booking number and email have not been typed in this browser in the last half hour: ask for them first. */
+  locked?: boolean
+  /** Told when the check passes, with what /travel-party shows above the card. */
+  onUnlock?: (view: PartyUnlockedView) => void
+  /** Told when the check is asked for again. */
+  onRelock?: () => void
+  /** The "Travel party" head that lines the card up with the confirmation page's other cards. /travel-party, whose own heading names it, leaves it out. */
+  head?: boolean
 }
 
 interface Answer {
@@ -42,6 +59,7 @@ interface Answer {
   message?: string
   members?: PartyMemberView[]
   cap?: number
+  verify?: boolean
 }
 
 type Busy = { action: 'add' } | { action: 'send' | 'remove'; email: string } | null
@@ -58,12 +76,18 @@ function breakable(email: string): React.ReactNode[] {
   return [...local, '@', <wbr key="at" />, email.slice(at + 1)]
 }
 
-export default function TravelPartyCard({ bookingId, cap: initialCap, initial, kind, pending, ask = true }: Props) {
+export default function TravelPartyCard({ bookingId, cap: initialCap, initial, kind: initialKind, pending, ask = true, locked: initialLocked = false, onUnlock, onRelock, head = true }: Props) {
   const uid = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const countRef = useRef<HTMLParagraphElement>(null)
-  const [members, setMembers] = useState<PartyMemberView[]>(initial)
+  const [members, setMembers] = useState<PartyMemberView[]>(initialLocked ? [] : initial)
   const [cap, setCap] = useState(initialCap)
+  const [kind, setKind] = useState(initialKind)
+  const [locked, setLocked] = useState(initialLocked)
+  // Asked again after a half hour: say why first, and put focus in the booking number.
+  const [relocked, setRelocked] = useState<string | null>(null)
+  // Opened by a match just now (not on load): the form arrives with a short fade.
+  const [revealed, setRevealed] = useState(false)
   const [value, setValue] = useState('')
   // A refusal under the field. `n` changes with each one, so an alert is announced again when the words repeat.
   const [error, setError] = useState<{ text: string; n: number; alert: boolean } | null>(null)
@@ -88,7 +112,7 @@ export default function TravelPartyCard({ bookingId, cap: initialCap, initial, k
       ? 'Each person you add gets their own email with this trip’s details and, before pickup, the driver’s name, plate and WhatsApp.'
       : 'Each person you add gets their own email with this trip’s details.'
 
-  async function call(method: 'POST' | 'DELETE', email: string): Promise<{ ok: boolean; message: string; members: PartyMemberView[] | null }> {
+  async function call(method: 'POST' | 'DELETE', email: string): Promise<{ ok: boolean; message: string; members: PartyMemberView[] | null; relocked?: boolean }> {
     try {
       const res = await fetch('/api/travel-party', {
         method,
@@ -97,6 +121,11 @@ export default function TravelPartyCard({ bookingId, cap: initialCap, initial, k
         body: JSON.stringify({ bookingId, email }),
       })
       const body = (await res.json().catch(() => ({}))) as Answer
+      // The half hour ran out: back to the booking number and email, and the list goes with it.
+      if (res.status === 401 && body.verify) {
+        relock(body.message || PARTY_COPY.verifyAgain)
+        return { ok: false, message: body.message || PARTY_COPY.verifyAgain, members: null, relocked: true }
+      }
       const list = Array.isArray(body.members) ? body.members : null
       if (list) setMembers(list)
       if (typeof body.cap === 'number') setCap(body.cap)
@@ -104,6 +133,30 @@ export default function TravelPartyCard({ bookingId, cap: initialCap, initial, k
     } catch {
       return { ok: false, message: PARTY_COPY.failed, members: null }
     }
+  }
+
+  function relock(message: string) {
+    setLocked(true)
+    setRelocked(message)
+    setMembers([])
+    setError(null)
+    setStatus({ text: '', tone: 'ok' })
+    setValue('')
+    onRelock?.()
+  }
+
+  function unlock(view: PartyUnlockedView, message: string) {
+    setMembers(view.members)
+    setCap(view.cap)
+    setKind(view.kind)
+    setLocked(false)
+    setRelocked(null)
+    setRevealed(true)
+    setError(null)
+    setStatus({ text: message, tone: 'ok' })
+    // The next thing to do is type an address: focus goes there.
+    setRefocus((n) => n + 1)
+    onUnlock?.(view)
   }
 
   /** Green when the email went, gold when the person is on the list but the email did not go yet, red when refused. */
@@ -138,6 +191,7 @@ export default function TravelPartyCard({ bookingId, cap: initialCap, initial, k
     setError(null)
     const r = await call('POST', email)
     setBusy(null)
+    if (r.relocked) return
     if (r.ok) {
       setValue('')
       setStatus({ text: r.message, tone: toneOf(true, email, r.members) })
@@ -155,6 +209,7 @@ export default function TravelPartyCard({ bookingId, cap: initialCap, initial, k
     setStatus({ text: '', tone: 'ok' })
     const r = await call('POST', email)
     setBusy(null)
+    if (r.relocked) return
     setStatus({ text: r.message, tone: toneOf(r.ok, email, r.members) })
     // Sent: its Send again button is gone, so focus goes back to the form. Otherwise the button is still there, and keeps it.
     if (r.members?.find((m) => m.email === email)?.sent) setRefocus((n) => n + 1)
@@ -167,6 +222,7 @@ export default function TravelPartyCard({ bookingId, cap: initialCap, initial, k
     setStatus({ text: '', tone: 'ok' })
     const r = await call('DELETE', email)
     setBusy(null)
+    if (r.relocked) return
     setStatus({ text: r.message, tone: r.ok ? 'ok' : 'error' })
     // The row, and the button that had focus, is gone: the field is the natural next stop.
     if (r.members && !r.members.some((m) => m.email === email)) setRefocus((n) => n + 1)
@@ -179,22 +235,27 @@ export default function TravelPartyCard({ bookingId, cap: initialCap, initial, k
   const sending = busy?.action === 'add'
 
   return (
-    <section className="tp-card" aria-labelledby={titleId} id="travel-party">
-      <div className="tp-head">
-        <h2 id={titleId} className="tp-title">Travel party</h2>
-      </div>
+    <section className={head ? 'tp-card' : 'tp-card tp-card--bare'} aria-labelledby={head ? titleId : undefined} id="travel-party">
+      {head && (
+        <div className="tp-head">
+          <h2 id={titleId} className="tp-title">Travel party</h2>
+        </div>
+      )}
       <div className="tp-body">
         {ask && <p className="tp-ask">Traveling with others?</p>}
-        <p className="tp-lead">{lead}</p>
+        {/* On /travel-party before the check, the page's own lead already says this: the card opens on why we ask. */}
+        {!(locked && !ask) && <p className="tp-lead">{lead}</p>}
 
         {pending ? (
           <p className="tp-note">
             Your payment is still being confirmed. Refresh this page in a minute to add people, or use the link in your
             confirmation email.
           </p>
+        ) : locked ? (
+          <TravelPartyGate bookingId={bookingId} notice={relocked} focusOnMount={relocked !== null} onUnlocked={unlock} />
         ) : (
           <>
-            <form className="tp-form" onSubmit={onSubmit} noValidate>
+            <form className={revealed ? 'tp-form tp-reveal' : 'tp-form'} onSubmit={onSubmit} noValidate>
               <div className="tp-field">
                 <label htmlFor={`${uid}-email`} className="tp-label">Their email address</label>
                 {/* The promise sits where the booker types someone else's address. */}
@@ -237,11 +298,12 @@ export default function TravelPartyCard({ bookingId, cap: initialCap, initial, k
             <p id={hintId} ref={countRef} tabIndex={-1} className="tp-meta">
               {full ? PARTY_COPY.full(cap) : `${active} of ${cap} added.`}
             </p>
-            <p className={`tp-status tp-status--${status.tone}`} role="status" aria-live="polite">{status.text}</p>
           </>
         )}
+        {/* Mounted before the check passes too, so "Booking confirmed" is a change a screen reader announces. */}
+        {!pending && <p className={`tp-status tp-status--${status.tone}`} role="status" aria-live="polite">{status.text}</p>}
 
-        {members.length > 0 && (
+        {!locked && members.length > 0 && (
           <ul className="tp-list" aria-label="People you added">
             {members.map((m) => {
               const pressed = busy && busy.action !== 'add' && busy.email === m.email ? busy.action : null

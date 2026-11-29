@@ -913,6 +913,21 @@ Rules, enforced in code:
 - **Only the booker adds, by the confirmation's own proof** (`canSeeConfirmation`: the browser that booked or its signed-in owner).
   - A missing booking and someone else's booking get the same 403; an unpaid booking gets 409.
   - The limit is 30 requests a minute per IP. The route never writes to `bookings`.
+- **And only after typing the booking number, then the email it was booked with** (owner, Nov 29 2026: "For safety and security, we can't have this. We need the person to also enter the booking number and then enter the email so it can be more secure", and "make sure sentinel remembers this decision", saved as Sentinel insight 5204c4df). The emailed link travels: it is forwarded and copied to office inboxes.
+  - `TravelPartyGate` (inside `TravelPartyCard`, on /travel-party and both confirmation pages) asks first. Nothing about the booking shows before both match: no reference, trip, state or list. /travel-party says only what it is for, and its card has no head of its own.
+  - `POST /api/travel-party/verify` checks in this order:
+    1. our own pages only (`sameSiteRequest`), and at most 10 tries in 15 minutes per IP;
+    2. the shape of what was typed, per field;
+    3. possession (`canSeeConfirmation`), before anything typed is compared;
+    4. at most 6 tries in 15 minutes per booking;
+    5. the booking number (`refCode`: any case, spaces, a pasted "Booking: MAPL-...", O/I/L for 0/1) AND the booking email, with one identical refusal for either (`mismatch`);
+    6. only then whether the booking is paid.
+  - A match sets `mapl_party` for 30 minutes: HttpOnly, Lax, signed under `travel-party:v1:access:` with the party key (`signPartyAccess` / `hasPartyAccess`, lib/travel-party-server). It names one booking.
+  - The verify route answers the view (reference, trip lines, cap, list). It writes and sends nothing.
+  - `POST`/`DELETE /api/travel-party` now also require our Origin. Without the access cookie they answer 401 `verify` before saying anything about the booking's state; the card then asks again, with a notice, focus in the booking number.
+  - The Privacy Policy describes cookies by purpose, not by name; this one is a short security cookie.
+  - Measured at 320 to 1440 in Chromium and WebKit, 7 states: 0 axe violations, 7.33:1 minimum contrast, 48px targets, focus ring 8.66:1, Tab order number, email, button, help link.
+  - Sentinel target "https://mapltours.com/travel-party (booking number and email check)": 90, 92, 93, 94; both gates clear.
 - **The database decides who is on the list.**
   - `booking_party_add` locks the booking row, refuses an unpaid booking and the booker's own address, and caps the list at the party size (1 to 12, `partyCap`). It brings back a removed person and never re-adds one who stopped.
   - RLS is on, and only the service role can read or call it.
@@ -946,7 +961,8 @@ Rules, enforced in code:
 Tests:
 - `travel-party.spec.ts`: rules and emails.
 - `travel-party-server.spec.ts`.
-- `travel-party-routes.spec.ts`: API, stop and middleware.
+- `travel-party-routes.spec.ts`: API, stop and middleware; the link alone, the paying browser alone or the account alone adds nobody (401 `verify`).
+- `travel-party-gate.spec.tsx`: the booking number parser, the signed half hour, the verify route (shape, possession first, one refusal for either field, state only after a match, the cookie, the whole way from link to add), and server renders that show nothing about the booking before the check.
 - `travel-party-senders.spec.ts`: send order and exclusions, the review path included.
 - `email-send-batch.spec.ts`: one request, separate recipients, no CC or BCC, refusals mapped to the right person, timeouts. A real two-email batch to contact@ was read back from Resend on Nov 24 2026 (delivered, CC and BCC empty).
 - The migration was checked in PGlite (29 checks), and the card was measured in Chromium at 320 to 1440 and WebKit at 360 and 390 (47 results).

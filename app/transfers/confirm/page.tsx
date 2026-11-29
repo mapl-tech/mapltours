@@ -524,6 +524,7 @@ function Success({ data }: { data: ConfirmData }) {
           initial={data.party.members}
           kind="transfer"
           pending={data.party.pending}
+          locked={data.party.locked}
         />
       )}
 
