@@ -10,6 +10,7 @@ import {
   msgFlightLanded, msgCustomerFollowup, msgReviewRequest,
 } from '@/lib/dispatch'
 import { flightLinks, flightDate, type FlightStatus } from '@/lib/flight'
+import { zonePickupLeadMin } from '@/lib/airport-transfers'
 import Arrow from '@/components/ui/Arrow'
 import { stamp } from '@/lib/admin-format'
 import { useResultNote } from '@/components/admin/AdminUi'
@@ -71,6 +72,13 @@ function CopyBtn({ text, label }: { text: string; label: string }) {
     } catch { /* no-op */ }
   }
   return <Btn onClick={copy}>{done ? '✓ Copied' : label}</Btn>
+}
+
+/** A pickup lead in the console's short form: "3 h 30 min", "4 h". */
+function leadHm(min: number): string {
+  const h = Math.floor(min / 60)
+  const m = min % 60
+  return `${h} h${m ? ` ${m} min` : ''}`
 }
 
 /** A leg's times as the guest gave them, as booked, and as changed since (lib/ride-times). */
@@ -275,7 +283,7 @@ export default function DispatchConsole({ booking, stripeFee, driverEmailConfigu
               <FlightTracking legLabel="Arrival flight" flightRaw={leg.arrivalFlight} dateIso={leg.arrivalAt} bookedLabel={jaTime(leg.arrivalAt)} mbjRole="arrival" />
             )}
             {hasDepartureLeg && (
-              <FlightTracking legLabel="Departure flight" flightRaw={leg.departureFlight} dateIso={leg.departureAt} bookedLabel={jaTime(leg.departureAt)} mbjRole="departure" />
+              <FlightTracking legLabel="Departure flight" flightRaw={leg.departureFlight} dateIso={leg.departureAt} bookedLabel={jaTime(leg.departureAt)} mbjRole="departure" pickupLeadMin={zonePickupLeadMin(leg.zone)} />
             )}
           </div>
         </Card>
@@ -404,7 +412,7 @@ export default function DispatchConsole({ booking, stripeFee, driverEmailConfigu
       </div>
 
       <p style={{ fontSize: 12, color: faint, marginTop: 16, lineHeight: 1.5, maxWidth: 720 }}>
-        All amounts are in USD, the currency the customer was charged. Your Stripe account settles in CAD, so the Stripe fee (processing plus currency conversion) is converted back to USD here at the transaction rate. Trip times are Jamaica time exactly as the customer entered them; calendar events use the America/Jamaica timezone; ticked steps show when, on your own clock. Checkout suggests a departure pickup {Math.floor(MIN_PICKUP_LEAD_MIN / 60)} h {MIN_PICKUP_LEAD_MIN % 60} min before the flight; adjust for zone and traffic.
+        All amounts are in USD, the currency the customer was charged. Your Stripe account settles in CAD, so the Stripe fee (processing plus currency conversion) is converted back to USD here at the transaction rate. Trip times are Jamaica time exactly as the customer entered them; calendar events use the America/Jamaica timezone; ticked steps show when, on your own clock. Checkout suggests a departure pickup {leadHm(zonePickupLeadMin(leg.zone))} before the flight for hotels in this zone; adjust for traffic.
       </p>
       {toast}
     </div>
@@ -528,12 +536,14 @@ function clockMinutes(s: string | null | undefined): number | null {
   return h * 60 + Number(m[2])
 }
 
-function FlightTracking({ legLabel, flightRaw, dateIso, bookedLabel, mbjRole }: {
+function FlightTracking({ legLabel, flightRaw, dateIso, bookedLabel, mbjRole, pickupLeadMin = MIN_PICKUP_LEAD_MIN }: {
   legLabel: string
   flightRaw: string | null
   dateIso: string | null
   bookedLabel: string
   mbjRole: 'arrival' | 'departure'
+  /** How long before the flight the hotel pickup should be, by the ride's zone (lib/airport-transfers zonePickupLeadMin). */
+  pickupLeadMin?: number
 }) {
   const [st, setSt] = useState<FlightStatus | null>(null)
   const [loading, setLoading] = useState(false)
@@ -555,7 +565,7 @@ function FlightTracking({ legLabel, flightRaw, dateIso, bookedLabel, mbjRole }: 
   const diff = authTime ? (() => { const a = clockMinutes(bookedLabel); const b = clockMinutes(authTime); return a != null && b != null ? b - a : null })() : null
   const lead = isDeparture && diff != null ? (diff < -720 ? diff + 1440 : diff) : null // pickup -> flight, wrap overnight
   const leadLabel = lead != null ? `${Math.floor(Math.abs(lead) / 60)}h ${String(Math.abs(lead) % 60).padStart(2, '0')}m` : ''
-  const warn = isDeparture ? (lead != null && lead < MIN_PICKUP_LEAD_MIN) : (diff != null && Math.abs(diff) > 30)
+  const warn = isDeparture ? (lead != null && lead < pickupLeadMin) : (diff != null && Math.abs(diff) > 30)
 
   return (
     <div>
@@ -588,7 +598,7 @@ function FlightTracking({ legLabel, flightRaw, dateIso, bookedLabel, mbjRole }: 
                   <div style={{ fontSize: 12, color: '#B01C0C', marginTop: 4 }}>
                     The requested {bookedLabel} pickup is at or after the flight time. Fix this with the guest before dispatch.
                   </div>
-                ) : lead < MIN_PICKUP_LEAD_MIN ? (
+                ) : lead < pickupLeadMin ? (
                   <div style={{ fontSize: 12, color: '#B01C0C', marginTop: 4 }}>
                     Pickup at {bookedLabel} leaves only {leadLabel} before the flight. Confirm with the guest; suggest an earlier pickup.
                   </div>

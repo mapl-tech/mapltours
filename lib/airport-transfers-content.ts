@@ -4,13 +4,25 @@
  * JSON-LD alongside the client-side TransfersView component that renders it.
  */
 
-import { MIN_LEAD_TIME_HOURS, MIN_PICKUP_LEAD_MIN } from './booking-window'
+import { AIRPORT_TIME_MIN, MIN_LEAD_TIME_HOURS, MIN_PICKUP_LEAD_MIN, leadHoursText } from './booking-window'
+import { ZONES, zonePickupLeadMin, type TransferZone } from './airport-transfers'
 
-/** The checkout's suggested hotel pickup before the flight home, in words: "3 hours 30 minutes". */
-const PICKUP_LEAD = [
-  `${Math.floor(MIN_PICKUP_LEAD_MIN / 60)} hours`,
-  MIN_PICKUP_LEAD_MIN % 60 ? `${MIN_PICKUP_LEAD_MIN % 60} minutes` : '',
-].filter(Boolean).join(' ')
+/**
+ * The checkout's suggested hotel pickup before the flight home, in words, read
+ * from the zones (lib/airport-transfers zonePickupLeadMin): "3½ hours before
+ * the flight from most hotels, 4 hours from Negril and Runaway Bay, and 4½
+ * hours from Ocho Rios and the South Coast".
+ */
+const PICKUP_LEADS = (() => {
+  const words = (label: string) => label.replace(/ & /g, ' and ').replace(/\bSouth Coast\b/, 'the South Coast')
+  const far = (Object.keys(ZONES) as TransferZone[])
+    .map((z) => ({ label: ZONES[z].label, lead: zonePickupLeadMin(z) }))
+    .filter((z) => z.lead > MIN_PICKUP_LEAD_MIN)
+    .map((z) => `${leadHoursText(z.lead)} from ${words(z.label)}`)
+  const most = `${leadHoursText(MIN_PICKUP_LEAD_MIN)} before the flight from most hotels`
+  if (!far.length) return `${leadHoursText(MIN_PICKUP_LEAD_MIN)} before the flight`
+  return far.length === 1 ? `${most}, and ${far[0]}` : `${most}, ${far.slice(0, -1).join(', ')}, and ${far[far.length - 1]}`
+})()
 
 export interface TransferReview {
   quote: string
@@ -69,7 +81,7 @@ export const TRANSFER_FAQS: TransferFaq[] = [
   },
   {
     q: 'How do we set the pickup for our flight home?',
-    a: `You choose it at checkout. Enter the time your flight home departs and we suggest a hotel pickup ${PICKUP_LEAD} before it, which you can change. Your driver picks you up at your hotel or villa. Any other instructions go in the "Anything we should know?" box at checkout.`,
+    a: `You choose it at checkout. Enter the time your flight home departs and we suggest a hotel pickup that leaves time for the drive and ${leadHoursText(AIRPORT_TIME_MIN)} at the airport: ${PICKUP_LEADS}. You can change it. Your driver picks you up at your hotel or villa. Any other instructions go in the "Anything we should know?" box at checkout.`,
   },
   {
     q: 'How late can I book?',

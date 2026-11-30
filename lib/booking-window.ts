@@ -44,13 +44,53 @@ function startOfDayJamaicaMs(date: string): number | null {
 }
 
 /**
- * Sensible gap between hotel pickup and the flight home: roughly an hour's
- * drive from most zones plus 2.5 hours of international check-in. Below this
- * the dispatch consoles warn; the WebMCP tools derive a pickup from it when
- * an agent only knows the flight time. (Moved from lib/dispatch, which is
- * server-only and cannot be imported by browser code.)
+ * The shortest gap we suggest between the hotel pickup and the flight home:
+ * up to an hour's drive plus AIRPORT_TIME_MIN at the airport. It is the whole
+ * rule for hotels within an hour of MBJ. Farther hotels get more
+ * (pickupLeadForDrive), and their zone decides how much
+ * (lib/airport-transfers zonePickupLeadMin). (Moved from lib/dispatch, which
+ * is server-only and cannot be imported by browser code.)
  */
 export const MIN_PICKUP_LEAD_MIN = 210
+
+/**
+ * Time at the airport before an international flight home: check-in, bags and
+ * security at MBJ. The 3½ hours above always assumed it.
+ */
+export const AIRPORT_TIME_MIN = 150
+
+/**
+ * Minutes before the flight home to suggest the hotel pickup for a drive of
+ * `driveMin` to MBJ: the drive plus AIRPORT_TIME_MIN, never less than
+ * MIN_PICKUP_LEAD_MIN.
+ *
+ * On Nov 29 2026 the owner was asked whether the suggested pickup should
+ * allow for the real drive. Ocho Rios is about 1 hr 50 min from MBJ, so a
+ * pickup 3½ hours before the flight left those guests under 2 hours at the
+ * airport. The owner's answer: "Allow for the drive".
+ *
+ * An unknown drive gets MIN_PICKUP_LEAD_MIN.
+ */
+export function pickupLeadForDrive(driveMin: number | null | undefined): number {
+  if (typeof driveMin !== 'number' || !Number.isFinite(driveMin) || driveMin < 0) return MIN_PICKUP_LEAD_MIN
+  return Math.max(MIN_PICKUP_LEAD_MIN, Math.round(driveMin) + AIRPORT_TIME_MIN)
+}
+
+/** A pickup lead for a guest: "3½ hours", "4 hours", "4½ hours", or "3 hours 45 minutes". */
+export function leadHoursText(min: number): string {
+  const h = Math.floor(min / 60)
+  const m = min % 60
+  if (m === 0) return `${h} ${h === 1 ? 'hour' : 'hours'}`
+  if (m === 30) return `${h}½ hours`
+  return `${h} ${h === 1 ? 'hour' : 'hours'} ${m} minutes`
+}
+
+/** A pickup lead in plain words for an AI agent: "3 hours 30 minutes", "4 hours". */
+export function leadWords(min: number): string {
+  const h = Math.floor(min / 60)
+  const m = min % 60
+  return `${h} ${h === 1 ? 'hour' : 'hours'}${m ? ` ${m} minutes` : ''}`
+}
 
 /** The cutoff instant: nothing starting before this may be booked. */
 export function leadTimeCutoff(now: Date = new Date()): Date {

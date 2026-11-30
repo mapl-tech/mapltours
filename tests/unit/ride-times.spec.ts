@@ -69,6 +69,21 @@ describe('departureFlightRecord: what the transfers checkout stores beside the r
     expect(departureFlightRecord({ tripType: 'one_way', departureAt: '2026-12-08T11:00', departureFlightAt: '2026-12-08T14:30' })).not.toBeNull()
   })
 
+  test('the pickup worked out is the hotel\'s own lead, as checkout suggested it (Nov 29 2026, "Allow for the drive")', () => {
+    // Ocho Rios, zone E: 4½ hours before the flight. Negril, zone D: 4. Montego Bay, zone A: 3½.
+    expect(departureFlightRecord({ ...home, destinationId: 'riu-ocho-rios', departureAt: '2026-12-07T12:00', departureFlightAt: '2026-12-07T16:30' })).toEqual({
+      departure_flight_at: '2026-12-07T16:30:00.000Z',
+      departure_pickup_calculated_at: '2026-12-07T12:00:00.000Z',
+    })
+    expect(departureFlightRecord({ ...home, destinationId: 'sandals-negril', departureAt: '2026-12-07T12:30', departureFlightAt: '2026-12-07T16:30' })?.departure_pickup_calculated_at).toBe('2026-12-07T12:30:00.000Z')
+    expect(departureFlightRecord({ ...home, destinationId: 'riu-montego-bay', departureAt: '2026-12-07T13:00', departureFlightAt: '2026-12-07T16:30' })?.departure_pickup_calculated_at).toBe('2026-12-07T13:00:00.000Z')
+    // The guest moved an Ocho Rios pickup to 1:00 PM: we still record the 12:00 we set.
+    expect(departureFlightRecord({ ...home, destinationId: 'riu-ocho-rios', departureAt: '2026-12-07T13:00', departureFlightAt: '2026-12-07T16:30' })?.departure_pickup_calculated_at).toBe('2026-12-07T12:00:00.000Z')
+    // An unknown hotel id takes 3½ hours, never a throw.
+    expect(departureFlightRecord({ ...home, destinationId: 'no-such-hotel', departureAt: '2026-12-07T13:00', departureFlightAt: '2026-12-07T16:30' })?.departure_pickup_calculated_at).toBe('2026-12-07T13:00:00.000Z')
+    expect(calculatedPickup('2026-12-07T16:30', 270)).toBe('2026-12-07T12:00')
+  })
+
   test('nothing without a ride home, a fitting time, or a wall-clock pickup', () => {
     const none = [
       { ...home },

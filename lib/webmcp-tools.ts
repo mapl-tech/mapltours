@@ -43,7 +43,10 @@ import {
   type TransferDestination,
   type TransferQuote,
   type TransferTripType,
+  type TransferZone,
+  pickupLeadMinFor,
   reopensAhead,
+  zonePickupLeadMin,
 } from './airport-transfers'
 import {
   MIN_LEAD_TIME_HOURS,
@@ -52,6 +55,7 @@ import {
   isExperienceDateBookable,
   isPickupBookable,
   leadTimeCutoff,
+  leadWords,
 } from './booking-window'
 import type { CartItem } from './cart'
 import { fitTourToDay, type DayContext } from './day-route'
@@ -244,12 +248,20 @@ export const legBookable = (wallClock: string, now: Date) => isPickupBookable(`$
 /** Earliest bookable moment as Jamaica wall clock (UTC-5, no DST). */
 const earliestJamaica = (now: Date) => new Date(leadTimeCutoff(now).getTime() - 5 * 3_600_000).toISOString().slice(0, 16)
 const shiftWallClock = (wallClock: string, minutes: number) => new Date(Date.parse(`${wallClock}:00Z`) + minutes * 60_000).toISOString().slice(0, 16)
-export const leadText = (() => {
-  const h = Math.floor(MIN_PICKUP_LEAD_MIN / 60)
-  const m = MIN_PICKUP_LEAD_MIN % 60
-  return `${h} hours${m ? ` ${m} minutes` : ''}`
-})()
-export const PICKUP_RULE = `hotel pickup for the flight home is ${leadText} before the flight departs`
+/**
+ * The pickup rule for the flight home, in words: 3½ hours before the flight,
+ * or more from zones farther from MBJ. Read from the zones
+ * (lib/airport-transfers zonePickupLeadMin), never typed.
+ */
+const FAR_ZONE_LEADS = (Object.keys(ZONES) as TransferZone[])
+  .map((z) => ({ label: ZONES[z].label, lead: zonePickupLeadMin(z) }))
+  .filter((z) => z.lead > MIN_PICKUP_LEAD_MIN)
+export const PICKUP_RULE = `hotel pickup for the flight home is ${leadWords(MIN_PICKUP_LEAD_MIN)} before the flight departs${
+  FAR_ZONE_LEADS.length ? `, or ${FAR_ZONE_LEADS.map((z) => `${leadWords(z.lead)} from ${z.label}`).join(' and ')}` : ''
+}`
+/** The same rule for one hotel. */
+export const pickupRuleFor = (d: { id: string; name: string }) =>
+  `hotel pickup for the flight home from ${d.name} is ${leadWords(pickupLeadMinFor(d.id))} before the flight departs`
 const PAYMENT_BUSY = 'A payment is being confirmed on this page. Wait for it to finish before changing the cart.'
 
 /* ── Transfers ───────────────────────────────────────────────────────────── */
@@ -308,7 +320,7 @@ function describeQuote(q: TransferQuote, fromAirport: boolean, origin: string, n
     roundTripDiscount: `${Math.round(ROUND_TRIP_DISCOUNT * 100)}% off two one-ways`,
     includes: ['private driver', 'meet and greet at MBJ arrivals with a name sign', 'flight tracking', 'driver name, vehicle and plate sent before pickup'],
     bookingNotice: `pickups need ${MIN_LEAD_TIME_HOURS} hours' notice`,
-    departurePickupGuide: `${PICKUP_RULE}; give start_transfer_booking departure_flight_at and it works the pickup out`,
+    departurePickupGuide: `${pickupRuleFor({ id: q.destinationId, name: q.destinationName })}; give start_transfer_booking departure_flight_at and it works the pickup out`,
     cancellation: CANCELLATION_SUMMARY.short,
     ...closedUntil(dest, now),
     bookUrl: `${origin}/transfers?to=${q.destinationId}`,
@@ -473,13 +485,14 @@ export function buildWebMcpTools(actions: WebMcpActions): WebMcpTool[] {
 
   const check_transfer_timing: WebMcpTool = {
     name: 'check_transfer_timing',
-    description: `Check whether a pickup can be booked online. Bookings need ${MIN_LEAD_TIME_HOURS} hours' notice in Jamaica time. Give arrival_at (flight lands at MBJ) and, for the flight home, departure_at (hotel pickup) or departure_flight_at (flight departs; the pickup is worked out from it), each as "YYYY-MM-DDTHH:MM" Jamaica local time with no timezone suffix. Returns whether each leg is bookable and the earliest bookable time. Read-only.`,
+    description: `Check whether a pickup can be booked online. Bookings need ${MIN_LEAD_TIME_HOURS} hours' notice in Jamaica time. Give arrival_at (flight lands at MBJ) and, for the flight home, departure_at (hotel pickup) or departure_flight_at (flight departs; the pickup is worked out from it, for the hotel in destination), each as "YYYY-MM-DDTHH:MM" Jamaica local time with no timezone suffix. Returns whether each leg is bookable and the earliest bookable time. Read-only.`,
     inputSchema: {
       type: 'object',
       properties: {
         arrival_at: { type: 'string', description: 'Flight arrival at MBJ, "YYYY-MM-DDTHH:MM" Jamaica time' },
         departure_at: { type: 'string', description: 'Hotel pickup for the flight home, "YYYY-MM-DDTHH:MM" Jamaica time' },
-        departure_flight_at: { type: 'string', description: `Flight home departs MBJ, "YYYY-MM-DDTHH:MM" Jamaica time; the hotel pickup is ${leadText} earlier` },
+        departure_flight_at: { type: 'string', description: `Flight home departs MBJ, "YYYY-MM-DDTHH:MM" Jamaica time; the hotel pickup is ${leadWords(MIN_PICKUP_LEAD_MIN)} earlier, or more from hotels far from MBJ (give destination)` },
+        destination: { type: 'string', description: 'Hotel or villa name, or id from find_transfer_destination: sets how early the pickup for departure_flight_at is' },
       },
     },
     annotations: { readOnlyHint: true },
@@ -490,7 +503,16 @@ export function buildWebMcpTools(actions: WebMcpActions): WebMcpTool[] {
       if (d.error) return { error: d.error }
       const f = legTime('departure_flight_at', input.departure_flight_at)
       if (f.error) return { error: f.error }
-      const recommended = f.value ? shiftWallClock(f.value, -MIN_PICKUP_LEAD_MIN) : undefined
+      // The hotel sets how early the pickup is (pickupLeadMinFor). Without one,
+      // the 3½-hour rule, with the rule's words for the farther areas.
+      let dest: TransferDestination | null = null
+      if (f.value && input.destination !== undefined && input.destination !== null && input.destination !== '') {
+        const r = resolveDestination(input.destination)
+        if ('error' in r) return r
+        dest = r.dest
+      }
+      const lead = dest ? pickupLeadMinFor(dest.id) : MIN_PICKUP_LEAD_MIN
+      const recommended = f.value ? shiftWallClock(f.value, -lead) : undefined
       const departureAt = d.value ?? recommended
       if (!a.value && !departureAt) return { error: 'give arrival_at, departure_at or departure_flight_at' }
       const t = now()
@@ -500,8 +522,8 @@ export function buildWebMcpTools(actions: WebMcpActions): WebMcpTool[] {
         legs.departure = {
           at: departureAt,
           bookable: legBookable(departureAt, t),
-          ...(recommended ? { recommendedHotelPickup: recommended, rule: PICKUP_RULE } : {}),
-          ...(recommended && d.value && d.value > recommended ? { warning: `departure_at leaves less than ${leadText} before the flight; ${recommended} is safer` } : {}),
+          ...(recommended ? { recommendedHotelPickup: recommended, rule: dest ? pickupRuleFor(dest) : PICKUP_RULE } : {}),
+          ...(recommended && d.value && d.value > recommended ? { warning: `departure_at leaves less than ${leadWords(lead)} before the flight; ${recommended} is safer` } : {}),
         }
       }
       const ok = [a.value, departureAt].filter((v): v is string => !!v).every((v) => legBookable(v, t))
@@ -527,7 +549,7 @@ export function buildWebMcpTools(actions: WebMcpActions): WebMcpTool[] {
         arrival_at: { type: 'string', description: 'Flight arrival at MBJ, "YYYY-MM-DDTHH:MM" Jamaica time' },
         arrival_flight: { type: 'string', description: 'Arrival flight number, e.g. AA1234' },
         departure_at: { type: 'string', description: `Hotel pickup for the flight home, "YYYY-MM-DDTHH:MM" Jamaica time. If you only know the flight time, pass departure_flight_at instead` },
-        departure_flight_at: { type: 'string', description: `Flight home departs MBJ, "YYYY-MM-DDTHH:MM" Jamaica time; pickup is set ${leadText} earlier` },
+        departure_flight_at: { type: 'string', description: `Flight home departs MBJ, "YYYY-MM-DDTHH:MM" Jamaica time; the pickup is set from it for this hotel, ${leadWords(MIN_PICKUP_LEAD_MIN)} earlier or more from hotels far from MBJ` },
         departure_flight: { type: 'string', description: 'Departure flight number' },
       },
       required: ['destination', 'trip_type', 'passengers'],
@@ -555,7 +577,8 @@ export function buildWebMcpTools(actions: WebMcpActions): WebMcpTool[] {
       if (f.error) return { error: f.error }
       const arrivalFlight = flightNo(input.arrival_flight)
       const departureFlight = flightNo(input.departure_flight)
-      const recommended = f.value ? shiftWallClock(f.value, -MIN_PICKUP_LEAD_MIN) : undefined
+      const lead = pickupLeadMinFor(r.dest.id)
+      const recommended = f.value ? shiftWallClock(f.value, -lead) : undefined
       const departureAt = d.value ?? recommended
 
       // Only the legs the stated direction allows. A stray leg is refused,
@@ -596,8 +619,8 @@ export function buildWebMcpTools(actions: WebMcpActions): WebMcpTool[] {
         url: `${origin}/transfers/checkout`,
         ride: describeQuote(quote, fromAirport, origin, t),
         prefilled: Object.keys(patch),
-        ...(recommended && !d.value ? { departurePickupSet: `${departureAt}, ${leadText} before the ${f.value} flight` } : {}),
-        ...(recommended && d.value && d.value > recommended ? { warning: `departure_at leaves less than ${leadText} before the flight; ${recommended} is safer` } : {}),
+        ...(recommended && !d.value ? { departurePickupSet: `${departureAt}, ${leadWords(lead)} before the ${f.value} flight` } : {}),
+        ...(recommended && d.value && d.value > recommended ? { warning: `departure_at leaves less than ${leadWords(lead)} before the flight; ${recommended} is safer` } : {}),
         nextStep: 'The traveller checks the ride, adds name, email, phone and any missing flight details, then pays on this page. Nothing is charged until they complete payment.',
       }
     },

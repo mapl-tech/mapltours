@@ -44,6 +44,14 @@ export interface TransferCartItem {
    */
   departureFlightAt?: string
   /**
+   * True once the guest set the hotel pickup themselves (Adjust on the
+   * checkout page), so it is never moved to the hotel's own lead
+   * (lib/checkout-form rederivedPickup). Typing a new flight time sets the
+   * pickup from it again and clears this. It stays in this browser and is
+   * never sent.
+   */
+  pickupChosen?: boolean
+  /**
    * The guest's own place when it is not on the rate card, priced as the
    * hotel this line names (lib/unlisted-place). The fare is that hotel's;
    * the place is where the driver goes. Its signature is checked by the

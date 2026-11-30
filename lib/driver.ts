@@ -1,4 +1,5 @@
 import { firstLeg, bookingRef, supplierPayout, round2, legInstantMs, type Bk } from '@/lib/dispatch'
+import { zonePickupLeadMin } from '@/lib/airport-transfers'
 import type { RideTimes } from '@/lib/ride-times'
 
 /**
@@ -106,6 +107,13 @@ export interface DriverTrip {
   /** Google's id for a guest's own place (not on the rate card): "Map to hotel" opens on it. */
   placeId?: string
   /**
+   * Minutes before the flight home the hotel pickup should be, by the ride's
+   * zone (lib/airport-transfers zonePickupLeadMin): 3½ hours, 4 from Negril &
+   * Runaway Bay, 4½ from Ocho Rios & South Coast. The live flight check warns
+   * below it, and Change pickup time suggests it.
+   */
+  pickupLeadMin?: number
+  /**
    * Fleet managers only (lib/driver-portal-data): the ride's times as the guest
    * gave them and as booked, and who changed them since (lib/ride-times).
    * Never built for a regular driver, so it never reaches their browser.
@@ -174,6 +182,7 @@ export function driverTrip(b: Bk, opts: { withPay?: boolean } = {}): DriverTrip 
     fullyPaid: withPay ? payoutLegs.every((p) => p.paid) : true,
     driver: assignedDriver(b),
     ...(leg.placeId ? { placeId: leg.placeId } : {}),
+    pickupLeadMin: zonePickupLeadMin(leg.zone),
   }
 }
 

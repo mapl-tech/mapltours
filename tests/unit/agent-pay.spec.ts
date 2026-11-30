@@ -22,6 +22,7 @@ const input = (over: Record<string, unknown> = {}) => ({
   passengers: 2,
   arrival_at: '2027-03-05T14:30',
   arrival_flight: 'AA 1234',
+  // Riu Negril is zone D: the pickup is 4 hours before this flight, 12:05 (Nov 29 2026, "Allow for the drive").
   departure_flight_at: '2027-03-12T16:05',
   departure_flight: 'AA1235',
   guest: { first_name: 'Alex', last_name: 'Rivera', email: 'Alex@Example.com', phone: '+1 305 555 0142' },
@@ -98,7 +99,7 @@ describe('the happy path', () => {
     expect(body).toEqual({
       amount: PRICE,
       // The flight home's time rides beside the ride, for the booking's record only (lib/ride-times).
-      items: [{ destinationId: 'riu-negril', tripType: 'round_trip', passengers: 2, fromAirport: true, arrivalAt: '2027-03-05T14:30', arrivalFlight: 'AA1234', departureAt: '2027-03-12T12:35', departureFlight: 'AA1235', departureFlightAt: '2027-03-12T16:05' }],
+      items: [{ destinationId: 'riu-negril', tripType: 'round_trip', passengers: 2, fromAirport: true, arrivalAt: '2027-03-05T14:30', arrivalFlight: 'AA1234', departureAt: '2027-03-12T12:05', departureFlight: 'AA1235', departureFlightAt: '2027-03-12T16:05' }],
       customer: { email: 'alex@example.com', firstName: 'Alex', lastName: 'Rivera', phone: '+1 305 555 0142' },
       attribution: { source: 'muse', medium: 'ai_agent', campaign: 'connector', content: 'book_and_pay_transfer', landing: '/mcp', ts: NOW.toISOString(), dnt: '1' },
     })
@@ -336,7 +337,7 @@ describe('never books or charges the same ride twice', () => {
         return { intent: intent({ id, status: 'succeeded' }) }
       },
     }
-    const markPaidByWebhook = () => paid.add(hashTransferCart([{ destinationId: 'riu-negril', tripType: 'round_trip', passengers: 2, fromAirport: true, arrivalAt: '2027-03-05T14:30', departureAt: '2027-03-12T12:35' }], CENTS, 'alex@example.com'))
+    const markPaidByWebhook = () => paid.add(hashTransferCart([{ destinationId: 'riu-negril', tripType: 'round_trip', passengers: 2, fromAirport: true, arrivalAt: '2027-03-05T14:30', departureAt: '2027-03-12T12:05' }], CENTS, 'alex@example.com'))
 
     expect((await run(d)).status).toBe('paid')
     markPaidByWebhook()
@@ -348,7 +349,7 @@ describe('never books or charges the same ride twice', () => {
 
   test('a different email is a different booking (not blocked)', async () => {
     const d = deps()
-    d.findRideState.mockImplementation(async (hash: string) => (hash === hashTransferCart([{ destinationId: 'riu-negril', tripType: 'round_trip', passengers: 2, fromAirport: true, arrivalAt: '2027-03-05T14:30', departureAt: '2027-03-12T12:35' }], CENTS, 'someone@else.com') ? { kind: 'paid', bookingId: BOOKING } : { kind: 'none' }))
+    d.findRideState.mockImplementation(async (hash: string) => (hash === hashTransferCart([{ destinationId: 'riu-negril', tripType: 'round_trip', passengers: 2, fromAirport: true, arrivalAt: '2027-03-05T14:30', departureAt: '2027-03-12T12:05' }], CENTS, 'someone@else.com') ? { kind: 'paid', bookingId: BOOKING } : { kind: 'none' }))
     expect((await run(d)).status).toBe('paid')
   })
 

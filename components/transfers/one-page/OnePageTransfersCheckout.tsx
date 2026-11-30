@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, Car, Plane, PlaneLanding, PlaneTakeoff, Users } from 'lucide-react'
 import { useTransfersCart, type TransferCartItem } from '@/lib/transfers-cart'
-import { MAX_TRANSFER_PASSENGERS, ROUND_TRIP_DISCOUNT, driverCost, getTransferPrice } from '@/lib/airport-transfers'
-import { leadTimeCutoff, MIN_PICKUP_LEAD_MIN } from '@/lib/booking-window'
+import { MAX_TRANSFER_PASSENGERS, ROUND_TRIP_DISCOUNT, driverCost, getTransferPrice, pickupLeadMinFor } from '@/lib/airport-transfers'
+import { leadTimeCutoff, leadHoursText } from '@/lib/booking-window'
 import { getStoredAttribution } from '@/lib/attribution'
 import { trackBeginCheckout, trackCheckoutStep, trackCheckoutMissing, type CheckoutStep } from '@/lib/analytics'
 import { couponDiscountCents } from '@/lib/coupons'
@@ -13,7 +13,7 @@ import { normalizeGiftCode } from '@/lib/gift-cards'
 import CodeField from '@/components/checkout/one-page/CodeField'
 import { useI18n } from '@/lib/i18n'
 import {
-  validateTransferForm, orderKey, readCheckoutAnswer, PAYMENT_SERVICE_UNREACHABLE, legsFor, pickupFromFlight, flightFromPickup, formatWallClock, PICKUP_LEAD_TEXT, LEG_TIME_RE, DATETIME_VALUE_FORMAT, incompleteDateMessage, attentionLine, messageOnLeave, reconcileShown, shiftWallClock, withDepartureFlight, type FieldErrors,
+  validateTransferForm, orderKey, readCheckoutAnswer, PAYMENT_SERVICE_UNREACHABLE, legsFor, pickupFromFlight, flightFromPickup, rederivedPickup, formatWallClock, LEG_TIME_RE, DATETIME_VALUE_FORMAT, incompleteDateMessage, attentionLine, messageOnLeave, reconcileShown, shiftWallClock, withDepartureFlight, type FieldErrors,
 } from '@/lib/checkout-form'
 import LegalModal from '@/components/checkout/LegalModal'
 import DeferredPaymentPanel, { type IntentResult } from '@/components/checkout/one-page/DeferredPaymentPanel'
@@ -61,6 +61,9 @@ export default function OnePageTransfersCheckout() {
   const { items, updateItem, reviseItem, removeItem, subtotal, fee, grandTotal } = useTransfersCart()
   const { formatUsd } = useI18n()
   const item: TransferCartItem | undefined = items[0]
+  // How long before the flight home we suggest the hotel pickup: 3½ hours,
+  // or more from hotels farther from MBJ (lib/airport-transfers).
+  const leadMin = pickupLeadMinFor(item?.destinationId)
 
   const [form, setForm] = useState<Form>(EMPTY_FORM)
   const [errors, setErrors] = useState<FieldErrors>({})
@@ -88,10 +91,16 @@ export default function OnePageTransfersCheckout() {
   useEffect(() => {
     if (seeded.current || !item) return
     seeded.current = true
-    if (item.departureAt && LEG_TIME_RE.test(item.departureAt)) {
-      setFlightAt(item.departureFlightAt && LEG_TIME_RE.test(item.departureFlightAt) ? item.departureFlightAt : flightFromPickup(item.departureAt))
+    // A pickup still at the old 3½-hour suggestion moves to this hotel's
+    // lead. Nobody chose it: it came from a cart or a booking link made under
+    // the old rule.
+    const moved = rederivedPickup(item, leadMin)
+    if (moved) updateItem(item.id, { departureAt: moved })
+    const pickup = moved ?? item.departureAt
+    if (pickup && LEG_TIME_RE.test(pickup)) {
+      setFlightAt(item.departureFlightAt && LEG_TIME_RE.test(item.departureFlightAt) ? item.departureFlightAt : flightFromPickup(pickup, leadMin))
     }
-  }, [item])
+  }, [item, leadMin, updateItem])
 
   // ── One code field: a coupon (checked first) or a gift card. Both are
   //    checked here and applied for real only server-side. ──
@@ -138,7 +147,7 @@ export default function OnePageTransfersCheckout() {
     setAdjustPickup(false)
     // The pickup follows the flight, and the flight time the guest typed is kept for the booking's record.
     const typed = !!v && LEG_TIME_RE.test(v)
-    if (item) updateItem(item.id, { departureAt: typed ? pickupFromFlight(v) : '', departureFlightAt: typed ? v : undefined })
+    if (item) updateItem(item.id, { departureAt: typed ? pickupFromFlight(v, leadMin) : '', departureFlightAt: typed ? v : undefined, pickupChosen: undefined })
     clearError('departureAt')
   }
 
@@ -367,7 +376,7 @@ export default function OnePageTransfersCheckout() {
   const derivedPickup = item?.departureAt && LEG_TIME_RE.test(item.departureAt) ? formatWallClock(item.departureAt) : ''
   // True only while the pickup is still the one we worked out from the
   // flight. The guest can move it, and the line must stop claiming otherwise.
-  const standardLead = !!flightAt && LEG_TIME_RE.test(flightAt) && !!item?.departureAt && item.departureAt === pickupFromFlight(flightAt)
+  const standardLead = !!flightAt && LEG_TIME_RE.test(flightAt) && !!item?.departureAt && item.departureAt === pickupFromFlight(flightAt, leadMin)
   // The departure rules judge the hotel PICKUP. While it is the one worked
   // out from the flight, the flight is what the guest changes, so the message
   // sits under the flight; once they have set their own pickup, it sits with
@@ -377,13 +386,13 @@ export default function OnePageTransfersCheckout() {
     ? errors.departureAt.replace(/^The flight home must be after you arrive$/, 'Your hotel pickup must be after you arrive')
     : undefined
   // The earliest flight home the rules accept, for the picker: its pickup
-  // (MIN_PICKUP_LEAD_MIN before the flight) must clear our notice and come
+  // (this hotel's lead before the flight) must clear our notice and come
   // after landing.
   const flightMin = (() => {
     if (!minDateTime) return ''
     const afterLanding = hasArrivalLeg && item?.arrivalAt && LEG_TIME_RE.test(item.arrivalAt) ? shiftWallClock(item.arrivalAt, 1) : ''
     const pickupFloor = afterLanding > minDateTime ? afterLanding : minDateTime
-    return shiftWallClock(pickupFloor, MIN_PICKUP_LEAD_MIN) || minDateTime
+    return shiftWallClock(pickupFloor, leadMin) || minDateTime
   })()
 
   return (
@@ -510,7 +519,7 @@ export default function OnePageTransfersCheckout() {
                         </div>
                         {derivedPickup ? (
                           <div data-field={pickupOwnsError ? 'departureAt' : undefined} style={{ fontFamily: FONT, fontSize: 13, lineHeight: 1.5, color: 'var(--text-secondary)' }}>
-                            <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>Hotel pickup {derivedPickup}</span>{standardLead ? `, ${PICKUP_LEAD_TEXT} before your flight.` : ', the time you chose.'}{' '}
+                            <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>Hotel pickup {derivedPickup}</span>{standardLead ? `, ${leadHoursText(leadMin)} before your flight.` : ', the time you chose.'}{' '}
                             <button type="button" onClick={() => setAdjustPickup((a) => !a)}
                               aria-label={adjustPickup ? 'Done adjusting the hotel pickup time' : 'Adjust the hotel pickup time'}
                               aria-describedby={pickupError && !adjustPickup ? 'xfer-pickup-error' : undefined}
@@ -519,7 +528,7 @@ export default function OnePageTransfersCheckout() {
                             </button>
                             {adjustPickup && (
                               <div style={{ marginTop: 10, maxWidth: 300 }}>
-                                <TextField id="xfer-departure-at" label="Pickup time at the hotel" type="datetime-local" min={hasArrivalLeg && item.arrivalAt ? item.arrivalAt : minDateTime} value={item.departureAt ?? ''} onChange={(v) => setLeg({ departureAt: v }, 'departureAt')} onBlur={() => leave('departureAt', item.departureAt)} error={pickupError} hint="Earlier is safer than later on departure day." format={DATETIME_VALUE_FORMAT} incompleteMessage={incompleteDateMessage('Pickup time at the hotel', 'datetime')} />
+                                <TextField id="xfer-departure-at" label="Pickup time at the hotel" type="datetime-local" min={hasArrivalLeg && item.arrivalAt ? item.arrivalAt : minDateTime} value={item.departureAt ?? ''} onChange={(v) => setLeg({ departureAt: v, pickupChosen: true }, 'departureAt')} onBlur={() => leave('departureAt', item.departureAt)} error={pickupError} hint="Earlier is safer than later on departure day." format={DATETIME_VALUE_FORMAT} incompleteMessage={incompleteDateMessage('Pickup time at the hotel', 'datetime')} />
                               </div>
                             )}
                             {pickupError && !adjustPickup && (
@@ -527,7 +536,7 @@ export default function OnePageTransfersCheckout() {
                             )}
                           </div>
                         ) : (
-                          <p style={{ fontFamily: FONT, fontSize: 13, color: 'var(--text-tertiary)', lineHeight: 1.5 }}>We set your hotel pickup {PICKUP_LEAD_TEXT} before the flight, and confirm it by email.</p>
+                          <p style={{ fontFamily: FONT, fontSize: 13, color: 'var(--text-tertiary)', lineHeight: 1.5 }}>We set your hotel pickup {leadHoursText(leadMin)} before the flight, and confirm it by email.</p>
                         )}
                       </div>
                     )}

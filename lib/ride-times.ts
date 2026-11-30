@@ -1,4 +1,5 @@
 import { MIN_PICKUP_LEAD_MIN } from './booking-window'
+import { pickupLeadMinFor } from './airport-transfers'
 import { planTransferLegs, type TransferLegFields } from './transfer-legs'
 
 /**
@@ -12,7 +13,10 @@ import { planTransferLegs, type TransferLegFields } from './transfer-legs'
  *   departure_flight_at             (a) the flight home's departure, as the
  *                                   guest typed it at checkout
  *   departure_pickup_calculated_at  (b) the hotel pickup checkout worked out
- *                                   from (a), MIN_PICKUP_LEAD_MIN earlier
+ *                                   from (a), the hotel's lead earlier: 3½
+ *                                   hours, or more from far zones
+ *                                   (pickupLeadMinFor; before Nov 30 2026
+ *                                   always 3½ hours)
  *   departure_pickup_booked_at      (c) the hotel pickup as booked: (b) unless
  *                                   the guest moved it
  *   departure_at                    (d) the pickup now: what a fleet manager
@@ -42,9 +46,9 @@ function wallMinutes(v: unknown): number | null {
 
 /**
  * How long after its hotel pickup a flight home may leave and still be read as
- * the same trip. Checkout sets the pickup MIN_PICKUP_LEAD_MIN (3½ hours)
- * before the flight; a guest moving it, even to the evening before an early
- * flight, stays well inside this.
+ * the same trip. Checkout sets the pickup 3½ to 4½ hours before the flight
+ * (the hotel's lead, lib/airport-transfers pickupLeadMinFor). A guest moving
+ * it, even to the evening before an early flight, stays well inside this.
  */
 export const FLIGHT_AFTER_PICKUP_MAX_MIN = 12 * 60
 
@@ -60,10 +64,14 @@ export function flightFitsPickup(pickupAt: unknown, flightAt: unknown): boolean 
   return p !== null && f !== null && f > p && f - p <= FLIGHT_AFTER_PICKUP_MAX_MIN
 }
 
-/** The hotel pickup checkout sets for a flight home: MIN_PICKUP_LEAD_MIN before it. */
-export function calculatedPickup(flightAt: string): string | null {
+/**
+ * The hotel pickup checkout sets for a flight home: `leadMin` before it, the
+ * hotel's lead (lib/airport-transfers pickupLeadMinFor), 3½ hours when none
+ * is given.
+ */
+export function calculatedPickup(flightAt: string, leadMin: number = MIN_PICKUP_LEAD_MIN): string | null {
   const f = wallMinutes(flightAt)
-  return f === null ? null : new Date((f - MIN_PICKUP_LEAD_MIN) * MINUTE).toISOString().slice(0, 16)
+  return f === null ? null : new Date((f - leadMin) * MINUTE).toISOString().slice(0, 16)
 }
 
 /** A wall-clock time as the leg columns store it: the wall clock with a Z. */
@@ -78,15 +86,16 @@ export interface DepartureFlightRecord {
  * What the transfers checkout stores beside the ride for the flight home, or
  * null: only for a ride with a ride to the airport, only for a flight time
  * that fits the pickup this same request books, and (b) worked out here from
- * (a), never taken from the client. Never throws: an informational field must
- * never refuse or fail a checkout.
+ * (a) with the hotel's lead, never taken from the client. The lead is the one
+ * checkout suggested (pickupLeadMinFor). Never throws: an informational field
+ * must never refuse or fail a checkout.
  */
-export function departureFlightRecord(item: TransferLegFields & { departureFlightAt?: unknown }): DepartureFlightRecord | null {
+export function departureFlightRecord(item: TransferLegFields & { departureFlightAt?: unknown; destinationId?: unknown }): DepartureFlightRecord | null {
   try {
     if (!planTransferLegs(item).hasDepartureLeg) return null
     const flight = item.departureFlightAt
     if (typeof flight !== 'string' || !flightFitsPickup(item.departureAt, flight)) return null
-    const pickup = calculatedPickup(flight)
+    const pickup = calculatedPickup(flight, pickupLeadMinFor(item.destinationId))
     if (!pickup) return null
     return { departure_flight_at: stored(flight), departure_pickup_calculated_at: stored(pickup) }
   } catch {

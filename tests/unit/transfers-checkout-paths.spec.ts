@@ -587,6 +587,23 @@ describe('POST /api/transfers/checkout: the flight home as the guest gave it', (
     expect(row.departure_at).toBe(new Date('2027-06-20T10:00').toISOString())
     expect(intentOf(data.bookingId).amount).toBe(Math.round(getTransferPrice(DEST, 'round_trip', 2)! * 100))
   })
+
+  it('a farther hotel: the pickup we worked out allows for the drive (Ocho Rios, zone E: 4½ hours; Nov 29 2026)', async () => {
+    const OCHO = 'riu-ocho-rios'
+    const body = {
+      amount: getTransferPrice(OCHO, 'one_way', 2)!,
+      items: [{ destinationId: OCHO, tripType: 'one_way', passengers: 2, fromAirport: false, departureAt: '2027-06-20T12:00', departureFlight: 'B6922', departureFlightAt: '2027-06-20T16:30' }],
+      customer,
+    }
+    const data = await (await post(body)).json()
+    const row = rowOf(data.bookingId)
+    expect(row.zone).toBe('E')
+    expect(row.departure_flight_at).toBe('2027-06-20T16:30:00.000Z')
+    expect(row.departure_pickup_calculated_at).toBe('2027-06-20T12:00:00.000Z')
+    expect(row.departure_at).toBe(new Date('2027-06-20T12:00').toISOString())
+    // The money is the ride's, whatever the pickup.
+    expect(intentOf(data.bookingId).amount).toBe(Math.round(getTransferPrice(OCHO, 'one_way', 2)! * 100))
+  })
 })
 
 describe('POST /api/transfers/checkout: a place not on the rate card (owner, Nov 28 2026: "Nearest hotel via Google")', () => {

@@ -6,7 +6,7 @@ import { CheckCircle2, CircleAlert, Clock, Mail, PlaneTakeoff } from 'lucide-rea
 import Sheet from './Sheet'
 import type { PlanWords, QuestionWords, Tone } from '@/lib/dispatch-change-words'
 import type { PortalDriver } from '@/lib/driver-portal-data'
-import { MIN_PICKUP_LEAD_MIN } from '@/lib/booking-window'
+import { MIN_PICKUP_LEAD_MIN, leadHoursText } from '@/lib/booking-window'
 import { flightDate, type FlightStatus } from '@/lib/flight'
 
 /**
@@ -28,7 +28,11 @@ import { flightDate, type FlightStatus } from '@/lib/flight'
 
 export type ChangeRequest =
   | { mode: 'change'; kind: 'driver'; bookingId: string; ref: string; guest: string; current: string | null; isTour: boolean }
-  | { mode: 'change'; kind: 'time'; bookingId: string; ref: string; guest: string; leg: 'arrival' | 'departure'; current: string; flight: string | null }
+  | {
+      mode: 'change'; kind: 'time'; bookingId: string; ref: string; guest: string; leg: 'arrival' | 'departure'; current: string; flight: string | null
+      /** How long before the flight home to suggest the hotel pickup, by the hotel's zone (lib/airport-transfers zonePickupLeadMin). */
+      pickupLeadMin?: number
+    }
   | { mode: 'change'; kind: 'tour_time'; bookingId: string; ref: string; guest: string; current: string | null; day: string | null }
   | { mode: 'followup'; changeId: string; ref: string; guest: string; text: string }
 
@@ -68,11 +72,10 @@ function clockOf(v: string): string {
   return t === '12:00 PM' ? '12:00 noon' : t === '12:00 AM' ? '12:00 midnight' : t
 }
 
-const LEAD_TEXT = (() => {
-  const h = Math.floor(MIN_PICKUP_LEAD_MIN / 60)
-  const m = MIN_PICKUP_LEAD_MIN % 60
-  return m === 30 ? `${h}½ hours` : m ? `${h} hours ${m} minutes` : `${h} hours`
-})()
+/** The hotel's pickup lead from a time change request; 3½ hours when it carries none. */
+function leadOf(request: ChangeRequest | null): number {
+  return request?.mode === 'change' && request.kind === 'time' && typeof request.pickupLeadMin === 'number' ? request.pickupLeadMin : MIN_PICKUP_LEAD_MIN
+}
 
 /**
  * Where the person is in a change: choose, then check, then (only when the
@@ -276,7 +279,7 @@ export default function ChangeDialog({ request, drivers, onClose, returnTo }: {
       const time = legInfo?.revisedLocal || legInfo?.scheduledLocal || null
       const mins = minutesOf(time)
       if (!time || mins === null) { setFlight({ state: 'none' }); return }
-      setFlight({ state: 'found', time, suggest: request.leg === 'departure' ? before(day, mins, MIN_PICKUP_LEAD_MIN) : before(day, mins, 0) })
+      setFlight({ state: 'found', time, suggest: request.leg === 'departure' ? before(day, mins, leadOf(request)) : before(day, mins, 0) })
     } catch {
       setFlight({ state: 'none' })
     }
@@ -352,7 +355,7 @@ export default function ChangeDialog({ request, drivers, onClose, returnTo }: {
                       {flight.suggest !== value && (
                         <button type="button" className="fm-btn fm-btn-quiet" onClick={() => { setValue(flight.suggest as string); setFieldError(null) }}>
                           {request.leg === 'departure'
-                            ? `Use ${clockOf(flight.suggest)}, ${LEAD_TEXT} before the flight`
+                            ? `Use ${clockOf(flight.suggest)}, ${leadHoursText(leadOf(request))} before the flight`
                             : `Use ${clockOf(flight.suggest)}, the landing time`}
                         </button>
                       )}

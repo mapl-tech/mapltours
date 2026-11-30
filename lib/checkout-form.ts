@@ -211,21 +211,36 @@ export function shiftWallClock(value: string, minutes: number): string {
   return new Date(ms + minutes * 60_000).toISOString().slice(0, 16)
 }
 
-/** Hotel pickup for the flight home: the flight time minus the standard lead. */
-export function pickupFromFlight(flightAt: string): string {
-  return shiftWallClock(flightAt, -MIN_PICKUP_LEAD_MIN)
+/**
+ * Hotel pickup for the flight home: the flight time minus the hotel's lead
+ * (lib/airport-transfers pickupLeadMinFor; 3½ hours when none is given).
+ */
+export function pickupFromFlight(flightAt: string, leadMin: number = MIN_PICKUP_LEAD_MIN): string {
+  return shiftWallClock(flightAt, -leadMin)
 }
 
 /** The inverse, to seed a flight time from a pickup already in the cart. */
-export function flightFromPickup(pickupAt: string): string {
-  return shiftWallClock(pickupAt, MIN_PICKUP_LEAD_MIN)
+export function flightFromPickup(pickupAt: string, leadMin: number = MIN_PICKUP_LEAD_MIN): string {
+  return shiftWallClock(pickupAt, leadMin)
 }
 
-export const PICKUP_LEAD_TEXT = (() => {
-  const h = Math.floor(MIN_PICKUP_LEAD_MIN / 60)
-  const m = MIN_PICKUP_LEAD_MIN % 60
-  return m ? `${h}½ hours` : `${h} hours`
-})()
+/**
+ * The pickup a cart should hold for its flight home, or null to leave it as it
+ * is. A pickup still at the old 3½-hour suggestion moves to this hotel's own
+ * lead. This happens to a cart filled before Nov 30 2026, or from a booking
+ * link made then. A pickup the guest chose (`pickupChosen`) is never moved.
+ */
+export function rederivedPickup(
+  item: { departureAt?: string; departureFlightAt?: string; pickupChosen?: boolean },
+  leadMin: number,
+): string | null {
+  if (item.pickupChosen || leadMin === MIN_PICKUP_LEAD_MIN) return null
+  const flight = item.departureFlightAt
+  if (!flight || !LEG_TIME_RE.test(flight) || !item.departureAt) return null
+  if (item.departureAt !== pickupFromFlight(flight, MIN_PICKUP_LEAD_MIN)) return null
+  const next = pickupFromFlight(flight, leadMin)
+  return next && next !== item.departureAt ? next : null
+}
 
 /** "Fri, Oct 17" from "2026-10-17" (zone-free). */
 export function formatDate(day: string): string {

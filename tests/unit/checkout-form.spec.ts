@@ -1,11 +1,12 @@
 import { describe, test, expect } from 'vitest'
 import {
   validateContact, validateTourForm, validateTransferForm, flightOk, pickupFromFlight, flightFromPickup,
-  formatWallClock, formatDate, orderKey, legsFor, PICKUP_LEAD_TEXT,
+  formatWallClock, formatDate, orderKey, legsFor, rederivedPickup,
   readCheckoutAnswer, PAYMENT_NOT_SET_UP,
   DATE_VALUE_FORMAT, DATETIME_VALUE_FORMAT, LEG_TIME_RE, incompleteDateMessage, attentionLine, shiftWallClock,
   messageOnLeave, reconcileShown,
 } from '../../lib/checkout-form'
+import { pickupLeadMinFor } from '../../lib/airport-transfers'
 
 const NOW = new Date('2026-09-05T15:00:00Z') // 10:00 Jamaica, Sep 5
 const contact = { firstName: 'Ann', lastName: 'Lee', email: 'ann@example.com', phone: '+1 416 555 0100' }
@@ -102,17 +103,45 @@ describe('date field formats an agent can read', () => {
 
 describe('departure pickup from the flight time', () => {
   test('is the lead time before the flight, and round-trips back', () => {
-    expect(PICKUP_LEAD_TEXT).toBe('3½ hours')
     expect(pickupFromFlight('2026-10-17T13:30')).toBe('2026-10-17T10:00')
     expect(pickupFromFlight('2026-10-17T02:00')).toBe('2026-10-16T22:30')
     expect(flightFromPickup('2026-10-17T10:00')).toBe('2026-10-17T13:30')
     expect(pickupFromFlight('nonsense')).toBe('')
+  })
+  test('takes the hotel\'s own lead: 4½ hours from Ocho Rios, 4 from Negril', () => {
+    expect(pickupFromFlight('2026-12-07T16:30', pickupLeadMinFor('riu-ocho-rios'))).toBe('2026-12-07T12:00')
+    expect(pickupFromFlight('2026-12-07T16:30', pickupLeadMinFor('sandals-negril'))).toBe('2026-12-07T12:30')
+    expect(pickupFromFlight('2026-12-07T16:30', pickupLeadMinFor('riu-montego-bay'))).toBe('2026-12-07T13:00')
+    expect(flightFromPickup('2026-12-07T12:00', pickupLeadMinFor('riu-ocho-rios'))).toBe('2026-12-07T16:30')
+    // across midnight
+    expect(pickupFromFlight('2026-12-08T02:00', 270)).toBe('2026-12-07T21:30')
   })
   test('formats wall-clock values without touching the browser zone', () => {
     expect(formatWallClock('2026-10-17T10:00')).toBe('Sat, Oct 17 · 10:00 AM')
     expect(formatWallClock('2026-10-17T00:05')).toBe('Sat, Oct 17 · 12:05 AM')
     expect(formatWallClock('2026-10-17T13:30')).toBe('Sat, Oct 17 · 1:30 PM')
     expect(formatDate('2026-09-07')).toBe('Mon, Sep 7')
+  })
+})
+
+describe('rederivedPickup: a pickup still at the old 3½-hour suggestion moves to the hotel\'s lead', () => {
+  const ocho = pickupLeadMinFor('riu-ocho-rios')
+  const old = { departureFlightAt: '2026-12-07T16:30', departureAt: '2026-12-07T13:00' }
+  test('moves a pickup nobody chose', () => {
+    expect(ocho).toBe(270)
+    expect(rederivedPickup(old, ocho)).toBe('2026-12-07T12:00')
+    expect(rederivedPickup(old, pickupLeadMinFor('sandals-negril'))).toBe('2026-12-07T12:30')
+  })
+  test('never moves a pickup the guest chose, a different time, or one already at the lead', () => {
+    expect(rederivedPickup({ ...old, pickupChosen: true }, ocho)).toBeNull()
+    expect(rederivedPickup({ ...old, departureAt: '2026-12-07T11:15' }, ocho)).toBeNull()
+    expect(rederivedPickup({ ...old, departureAt: '2026-12-07T12:00' }, ocho)).toBeNull()
+  })
+  test('leaves hotels on the 3½-hour lead, and rides with no stated flight time, alone', () => {
+    expect(rederivedPickup(old, pickupLeadMinFor('riu-montego-bay'))).toBeNull()
+    expect(rederivedPickup({ departureAt: '2026-12-07T13:00' }, ocho)).toBeNull()
+    expect(rederivedPickup({ departureFlightAt: 'soon', departureAt: '2026-12-07T13:00' }, ocho)).toBeNull()
+    expect(rederivedPickup({ departureFlightAt: '2026-12-07T16:30' }, ocho)).toBeNull()
   })
 })
 

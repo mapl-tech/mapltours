@@ -159,9 +159,11 @@ function clockMinutes(s: string | null | undefined): number | null {
   return h * 60 + Number(m[2])
 }
 
-function FlightRow({ flightRaw, dateIso, mbjRole }: {
+function FlightRow({ flightRaw, dateIso, mbjRole, pickupLeadMin = MIN_PICKUP_LEAD_MIN }: {
   flightRaw: string | null; dateIso: string | null
   mbjRole: 'arrival' | 'departure'
+  /** How long before the flight the hotel pickup should be, by the ride's zone (DriverTrip.pickupLeadMin). */
+  pickupLeadMin?: number
 }) {
   const [st, setSt] = useState<FlightStatus | null>(null)
   const [loading, setLoading] = useState(false)
@@ -184,7 +186,7 @@ function FlightRow({ flightRaw, dateIso, mbjRole }: {
   const diff = authTime ? (() => { const a = clockMinutes(booked); const b = clockMinutes(authTime); return a != null && b != null ? b - a : null })() : null
   const lead = isDeparture && diff != null ? (diff < -720 ? diff + 1440 : diff) : null
   const leadLabel = lead != null ? `${Math.floor(Math.abs(lead) / 60)}h ${String(Math.abs(lead) % 60).padStart(2, '0')}m` : ''
-  const warn = isDeparture ? (lead != null && lead < MIN_PICKUP_LEAD_MIN) : (diff != null && Math.abs(diff) > 30)
+  const warn = isDeparture ? (lead != null && lead < pickupLeadMin) : (diff != null && Math.abs(diff) > 30)
 
   return (
     <div>
@@ -209,7 +211,7 @@ function FlightRow({ flightRaw, dateIso, mbjRole }: {
                 <span style={{ display: 'block', fontSize: 13, color: warn ? red : faint, marginTop: 3 }}>
                   {lead <= 0
                     ? `The ${booked} pickup is at or after the flight time. Contact MAPL Tours Jamaica before driving.`
-                    : lead < MIN_PICKUP_LEAD_MIN
+                    : lead < pickupLeadMin
                       ? `Pickup at ${booked} leaves only ${leadLabel} before the flight. Confirm with MAPL Tours Jamaica.`
                       : `Pickup at ${booked} leaves ${leadLabel} before the flight.`}
                 </span>
@@ -231,13 +233,14 @@ function FlightRow({ flightRaw, dateIso, mbjRole }: {
 
 /* ── Leg block: icon medallion + colored rail timeline ── */
 
-function Leg({ role, from, to, dateIso, flightRaw, extra, actions }: {
+function Leg({ role, from, to, dateIso, flightRaw, extra, actions, pickupLeadMin }: {
   role: 'arrival' | 'departure'
   from: string; to: string
   dateIso: string | null
   flightRaw: string | null
   extra?: React.ReactNode
   actions: React.ReactNode
+  pickupLeadMin?: number
 }) {
   const isArr = role === 'arrival'
   const tint = isArr ? green : amber
@@ -269,7 +272,7 @@ function Leg({ role, from, to, dateIso, flightRaw, extra, actions }: {
           <span style={{ fontWeight: 700 }}>Flight</span>{' '}
           <span style={{ color: soft, ...tnum }}>{flightLinks(flightRaw, dateIso)?.ident ?? flightRaw ?? 'TBD'}</span>
         </p>
-        <FlightRow flightRaw={flightRaw} dateIso={dateIso} mbjRole={role} />
+        <FlightRow flightRaw={flightRaw} dateIso={dateIso} mbjRole={role} pickupLeadMin={pickupLeadMin} />
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
           {actions}
         </div>
@@ -536,7 +539,7 @@ export function TripCard({ t, open, onToggle, showPay = true, fleet }: {
           )}
           {t.departureAt && hasDepartureLeg && (
             <Leg
-              role="departure" from={t.hotel} to={t.airport} dateIso={t.departureAt} flightRaw={t.departureFlight}
+              role="departure" from={t.hotel} to={t.airport} dateIso={t.departureAt} flightRaw={t.departureFlight} pickupLeadMin={t.pickupLeadMin}
               extra={
                 // A fleet manager reads the record (the flight as the guest gave it, the pickup we
                 // set, any change since and who made it); everyone else the line as it always was.
@@ -551,7 +554,7 @@ export function TripCard({ t, open, onToggle, showPay = true, fleet }: {
                 {departureOnly && <Act grow href={mapsHotel}><MapPin size={16} aria-hidden="true" />Map to hotel</Act>}
                 {depCal && <Act grow href={depCal}><CalendarPlus size={16} aria-hidden="true" />Calendar</Act>}
                 {fleet && legAhead(t.departureAt, 'departure') && (
-                  <Act wide tone="edit" onClick={(e) => fleet.onChange({ mode: 'change', kind: 'time', bookingId: t.id, ref: t.ref, guest: t.guestName.split(' ')[0] || 'the guest', leg: 'departure', current: t.departureAt as string, flight: t.departureFlight }, e.currentTarget)}>
+                  <Act wide tone="edit" onClick={(e) => fleet.onChange({ mode: 'change', kind: 'time', bookingId: t.id, ref: t.ref, guest: t.guestName.split(' ')[0] || 'the guest', leg: 'departure', current: t.departureAt as string, flight: t.departureFlight, pickupLeadMin: t.pickupLeadMin }, e.currentTarget)}>
                     <Clock size={16} aria-hidden="true" />Change pickup time
                   </Act>
                 )}

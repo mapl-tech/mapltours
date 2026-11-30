@@ -98,7 +98,8 @@ describe.each(['legacy', 'modern'] as const)('%s-era client', (era) => {
         fromAirport: true,
         arrivalAt: '2027-03-05T14:30',
         arrivalFlight: 'AA1234',
-        departureAt: '2027-03-12T12:35',
+        // Riu Negril is zone D: 4 hours before the 16:05 flight (Nov 29 2026).
+        departureAt: '2027-03-12T12:05',
         departureFlight: 'AA1235',
         // The flight time the assistant gave, kept for the booking's record (lib/ride-times).
         departureFlightAt: '2027-03-12T16:05',

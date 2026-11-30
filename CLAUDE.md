@@ -522,6 +522,38 @@ Agents are unchanged: the WebMCP and `/mcp` tools, `/book` links and agent payme
 
 Tests: `unlisted-place.spec.ts` (the points file, the zone bands, the 3 km line, Green Island, the south coast, the signature, the words), `places-routes.spec.ts` (both routes over a fake Google), the place block in `transfers-checkout-paths.spec.ts` (the real route: priced and paid out as the hotel, stored names, the hash, ten refusals that book nothing), `transfers-cart-place.spec.ts`, `transfers-activity.spec.ts`, and cases in `transfer-cart-hash`, `ga4-server`, `booking-items-fallback` and `driver-dashboard-legs`. Migration 047 was checked in PGlite 0.2.17 (31 checks: twice-safe; every column 046 writes identical; bad values null, never a failed write; service role only). Walked at 390 and 1440 with Google's answers faked in the browser.
 
+### The suggested pickup for the flight home allows for the drive (Nov 30 2026)
+
+Checkout used to suggest a hotel pickup 3½ hours before the flight home, whatever the hotel. Ocho Rios is about 1 hr 50 min from MBJ, so those guests reached the airport with under 2 hours to spare. On Nov 29 2026 the owner was asked, in the question dialog, whether the suggestion should allow for the real drive. The answer: "Allow for the drive".
+
+The suggestion is now the longer of 3½ hours and the zone's drive plus 2½ hours at the airport:
+
+| Zones | Suggested pickup |
+|---|---|
+| A, B, C | 3½ hours before the flight |
+| D, Negril & Runaway Bay | 4 hours |
+| E, Ocho Rios & South Coast | 4½ hours |
+
+The zone's drive is the top of the range the rate card shows guests (`ZoneInfo.driveMaxMin`, which the test holds to `duration`).
+
+Rules, enforced in code:
+- **One function decides it.** `zonePickupLeadMin` and `pickupLeadMinFor` (lib/airport-transfers) are built on `pickupLeadForDrive` (lib/booking-window). Everything else reads them:
+  - checkout's suggestion and its words;
+  - the server's record of it (`departure_pickup_calculated_at`, lib/ride-times);
+  - the agent tools: `check_transfer_timing` takes an optional `destination`, and `start_transfer_booking` and the quotes use the hotel;
+  - the transfers FAQ;
+  - the dispatch and driver-portal flight checks, which turn red below the ride's lead (read from `booking_items.zone`);
+  - the fleet manager's "Change pickup time" suggestion.
+- **An old suggestion moves; a chosen time never does.** When checkout opens, a pickup still at the old 3½-hour suggestion (from a cart or booking link made before) moves to the hotel's lead (`rederivedPickup`). A pickup the guest set with Adjust never moves (`pickupChosen`, kept in the browser only).
+- **Paid bookings keep their booked pickup**, and a guest can still choose any time.
+
+Tests: `pickup-lead.spec.ts`, plus cases in:
+- `checkout-form`, `ride-times`, `webmcp-tools`;
+- `transfers-checkout-paths` (the real route);
+- `agent-pay` and `mcp-endpoint`.
+
+Walked at 390 and 1440 on the dev server.
+
 ### ProfileView
 - Hero banner: Jamaica-green gradient, avatar (80px, gold gradient circle), name "Alex Wanderlust", "Toronto - Member since 2024"
 - Stats row: Trips (3), Parishes (4), Experiences Saved — Syne gold numbers

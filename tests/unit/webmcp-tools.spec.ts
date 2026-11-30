@@ -66,7 +66,8 @@ describe('WebMCP tool set', () => {
     expect(r.priceUsd).toBe(q.priceUsd)
     expect(r.direction).toBe('airport_to_hotel_and_back')
     expect(r.bookUrl).toBe('https://mapltours.com/transfers?to=sandals-negril')
-    expect(r.departurePickupGuide).toMatch(/3 hours 30 minutes before/)
+    // Sandals Negril is zone D: the pickup allows for the drive (Nov 29 2026).
+    expect(r.departurePickupGuide).toMatch(/^hotel pickup for the flight home from Sandals Negril Beach Resort is 4 hours before the flight departs/)
     expect(a.calls).toEqual([])
     // a one-way defaults to airport_to_hotel and takes the other direction explicitly
     expect(((await t.execute({ destination: 'sandals-negril', trip_type: 'one_way' })) as R).direction).toBe('airport_to_hotel')
@@ -145,6 +146,23 @@ describe('WebMCP tool set', () => {
     expect(late.departure.warning).toMatch(/less than 3 hours 30 minutes/)
   })
 
+  test('check_transfer_timing works the pickup out for the hotel when it is given', async () => {
+    const { t } = tool('check_transfer_timing')
+    const ocho = (await t.execute({ departure_flight_at: '2026-12-07T16:30', destination: 'Riu Ocho Rios' })) as R
+    expect(ocho.departure.recommendedHotelPickup).toBe('2026-12-07T12:00')
+    expect(ocho.departure.rule).toBe('hotel pickup for the flight home from Riu Ocho Rios is 4 hours 30 minutes before the flight departs')
+    const late = (await t.execute({ departure_at: '2026-12-07T13:00', departure_flight_at: '2026-12-07T16:30', destination: 'riu-ocho-rios' })) as R
+    expect(late.departure.warning).toMatch(/^departure_at leaves less than 4 hours 30 minutes before the flight; 2026-12-07T12:00 is safer/)
+    // No hotel: 3½ hours, with the rule naming the farther areas.
+    const none = (await t.execute({ departure_flight_at: '2026-12-07T16:30' })) as R
+    expect(none.departure.recommendedHotelPickup).toBe('2026-12-07T13:00')
+    expect(none.departure.rule).toMatch(/4 hours 30 minutes from Ocho Rios & South Coast/)
+    // A hotel that cannot be found is an error, never a guess.
+    expect(await t.execute({ departure_flight_at: '2026-12-07T16:30', destination: 'zzqx nowhere' })).toMatchObject({ error: expect.stringMatching(/No hotel matches/) })
+    // Without a flight time the hotel is not needed and not checked.
+    expect(((await t.execute({ arrival_at: '2026-12-03T16:06', destination: 'zzqx nowhere' })) as R).arrival.at).toBe('2026-12-03T16:06')
+  })
+
   test('start_transfer_booking fills the cart, patches the legs, navigates, and never pays', async () => {
     const { t, a } = tool('start_transfer_booking')
     const r = (await t.execute({ destination: 'sandals-negril', trip_type: 'round_trip', passengers: 3, arrival_at: '2026-10-10T14:30', arrival_flight: 'aa 1234', departure_at: '2026-10-17T10:00', departure_flight: 'AA4321' })) as R
@@ -198,13 +216,19 @@ describe('WebMCP tool set', () => {
     expect(a.calls).toEqual([])
   })
 
-  test('start_transfer_booking sets the departure pickup from the flight home when only that is known', async () => {
+  test('start_transfer_booking sets the departure pickup from the flight home when only that is known, by the hotel\'s zone', async () => {
     const { t, a } = tool('start_transfer_booking')
+    // Sandals Negril is zone D: 4 hours before the flight (Nov 29 2026, "Allow for the drive").
     const r = (await t.execute({ destination: 'sandals-negril', trip_type: 'round_trip', passengers: 2, arrival_at: '2026-10-10T14:30', departure_flight_at: '2026-10-17T13:30', departure_flight: 'AA4321' })) as R
     expect(r.status).toBe('checkout_opened')
     // The flight time itself is kept with the ride, for the booking's record (lib/ride-times).
-    expect(a.calls[1]).toBe('updateTransferItem:item-1:{"arrivalAt":"2026-10-10T14:30","departureAt":"2026-10-17T10:00","departureFlight":"AA4321","departureFlightAt":"2026-10-17T13:30"}')
-    expect(r.departurePickupSet).toMatch(/2026-10-17T10:00, 3 hours 30 minutes before the 2026-10-17T13:30 flight/)
+    expect(a.calls[1]).toBe('updateTransferItem:item-1:{"arrivalAt":"2026-10-10T14:30","departureAt":"2026-10-17T09:30","departureFlight":"AA4321","departureFlightAt":"2026-10-17T13:30"}')
+    expect(r.departurePickupSet).toMatch(/2026-10-17T09:30, 4 hours before the 2026-10-17T13:30 flight/)
+    // Ocho Rios, zone E: 4½ hours. Montego Bay, zone A: 3½.
+    const ocho = (await tool('start_transfer_booking').t.execute({ destination: 'riu-ocho-rios', trip_type: 'one_way', direction: 'hotel_to_airport', passengers: 2, departure_flight_at: '2026-12-07T16:30', departure_flight: 'B6922' })) as R
+    expect(ocho.departurePickupSet).toMatch(/^2026-12-07T12:00, 4 hours 30 minutes before the 2026-12-07T16:30 flight/)
+    const mobay = (await tool('start_transfer_booking').t.execute({ destination: 'riu-montego-bay', trip_type: 'one_way', direction: 'hotel_to_airport', passengers: 2, departure_flight_at: '2026-12-07T16:30', departure_flight: 'B6922' })) as R
+    expect(mobay.departurePickupSet).toMatch(/^2026-12-07T13:00, 3 hours 30 minutes before the 2026-12-07T16:30 flight/)
   })
 
   test('start_transfer_booking keeps a flight time only when it fits the pickup, and never refuses over one', async () => {

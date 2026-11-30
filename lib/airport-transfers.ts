@@ -8,6 +8,8 @@
  * custom quote at MVP, the contact form routes those.
  */
 
+import { pickupLeadForDrive } from './booking-window'
+
 export type TransferAirport = 'MBJ'
 export type TransferZone = 'A' | 'B' | 'C' | 'D' | 'E'
 export type TransferTripType = 'one_way' | 'round_trip'
@@ -17,6 +19,12 @@ export interface ZoneInfo {
   label: string
   /** Travel time window from MBJ */
   duration: string
+  /**
+   * The longest drive from MBJ that `duration` shows guests, in minutes: the
+   * drive the suggested hotel pickup allows for (zonePickupLeadMin).
+   * tests/unit/pickup-lead.spec.ts holds it to `duration`.
+   */
+  driveMaxMin: number
 }
 
 // Private airport transfer prices, USD, 1–4 passengers (per vehicle).
@@ -30,27 +38,56 @@ export const ZONES: Record<TransferZone, ZoneInfo> = {
     code: 'A',
     label: 'Montego Bay & Rose Hall',
     duration: 'Under 20 min from MBJ',
+    driveMaxMin: 20,
   },
   B: {
     code: 'B',
     label: 'Falmouth',
     duration: '35–45 min from MBJ',
+    driveMaxMin: 45,
   },
   C: {
     code: 'C',
     label: 'Trelawny, Hanover & Lucea',
     duration: '40–60 min from MBJ',
+    driveMaxMin: 60,
   },
   D: {
     code: 'D',
     label: 'Negril & Runaway Bay',
     duration: '75–90 min from MBJ',
+    driveMaxMin: 90,
   },
   E: {
     code: 'E',
     label: 'Ocho Rios & South Coast',
     duration: '90–120 min from MBJ',
+    driveMaxMin: 120,
   },
+}
+
+/**
+ * Minutes before the flight home to suggest the hotel pickup for a ride to a
+ * hotel in `zone`. The zone's longest drive (driveMaxMin, the range the rate
+ * card shows guests) plus 2½ hours at the airport, and never less than 3½
+ * hours (lib/booking-window pickupLeadForDrive). That gives:
+ *   - A, B and C: 3½ hours;
+ *   - D (Negril & Runaway Bay): 4 hours;
+ *   - E (Ocho Rios & South Coast): 4½ hours.
+ * An unknown zone gets 3½ hours.
+ *
+ * Checkout's suggested pickup and the server's record of it read this
+ * function, and so do the agent tools, the dispatch and driver-portal
+ * warnings, and the fleet manager's change dialog. They always agree.
+ */
+export function zonePickupLeadMin(zone: unknown): number {
+  const info = typeof zone === 'string' && Object.prototype.hasOwnProperty.call(ZONES, zone) ? ZONES[zone as TransferZone] : null
+  return pickupLeadForDrive(info ? info.driveMaxMin : null)
+}
+
+/** The same lead for a rate-card hotel by id. A place off the card is priced as one, and so takes that hotel's lead. */
+export function pickupLeadMinFor(destinationId: unknown): number {
+  return zonePickupLeadMin(typeof destinationId === 'string' ? getDestination(destinationId)?.zone : null)
 }
 
 export interface TransferDestination {
