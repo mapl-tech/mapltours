@@ -554,6 +554,55 @@ Tests: `pickup-lead.spec.ts`, plus cases in:
 
 Walked at 390 and 1440 on the dev server.
 
+### Tours priced from where the guest is staying (Nov 30 2026)
+
+No tour had ever been paid for. Since Sept 1, 2026, about 194 people viewed a tour and 39 added one (team included). Only 2 real guests ever completed their details (Aug 17, Oct 2), and neither paid. Every tour page printed the tour's cheapest area as its price: "From $228" for Dunn's River is the Ocho Rios price. Yet 16 of the 18 paid ride guests stayed elsewhere, where the same tour costs a couple $264 to $478. They learned that only at checkout, after picking from a list that left out their hotel.
+
+The owner's words, Nov 30 2026: "No, I do not want to use AI, just use something more easy", then "Set it based on location". Asked how the site should learn the area, they answered "What is best? I do not want it to be annoying".
+
+Pieces:
+- `lib/stay-area.ts`: the shown price, nearest-first order, the words, and the sheet's store.
+- `lib/use-stay-zone.ts`.
+- `lib/area-pickups.ts`.
+- `components/AreaSheet.tsx`, mounted once in `LayoutShell`, loaded lazily.
+- `components/StayLine.tsx`.
+- The cart's `stayArea`.
+- Styles: the `.area-sheet` and `.stay-line` blocks.
+
+Rules, enforced in code:
+- **Asked once, at the moment it matters.** `addTourToTrip` and `addPackageToTrip` return `'asking'` for a tour priced by area when no area is known. They open "Where are you staying?": six areas, each with this tour's price from there. One tap remembers the area and finishes the add (`onLater` reports the result).
+  - Never asked when a page opens.
+  - Never the phone's location.
+  - Never for a tour with one price everywhere.
+- **Where the area comes from:** a ride in the ride cart (its hotel's area, loaded after the page) or a chosen checkout pickup (checkout writes its zone back). Choosing an area clears a checkout pickup in another area. `clearCart` keeps the area.
+- **Every page shows that area's own price, with no "From"** (`shownPrice`, `useStayZone`): the reel and its desktop panel, the explore cards, the details and clips sheets, home, and the cart drawer.
+  - Under the reel's price, `StayLine` reads "Staying in Montego Bay · Change", or before an answer the honest range, "$228 to $478 by where you stay · See your price". Its 44px target sits 20px under the price row so it never overlaps Add to Trip.
+  - A tour not booked online from the area says so and offers "Get a price" (an email); its add is refused with a notice.
+- **/explore's menu asks where the guest is staying** in place of the old tour-parish filter, and lists tours nearest first by the day planner's road times (`orderForArea`). Tours not booked online from there come last.
+- **Checkout shows; the server prices.**
+  - Before a pickup is chosen, the page shows the area's price (`shownCheckoutZone`).
+  - With a pickup chosen, the shown zone IS the pickup's zone. Nothing is sent without a pickup, so every request body and the server's price are unchanged.
+  - The pickup list opens with every hotel we know in that area (`areaPickups`: the tour list's places plus the ride rate card's hotels, one spelling each). Each one resolves to that area through `zoneOfPickup`, as the server resolves it.
+  - "Other hotel or villa" starts on the guest's area.
+- **The sheet** says what the tap does ("Tap your area to add it at that price.") and "Nothing is charged until you pay at checkout." All its text is 16px. The rows are 48px, 8px apart, with a #857F75 edge (3.97:1, WCAG 1.4.11). The guest's area is `aria-current` with hidden "(where you are staying)", never `aria-pressed` (the rows act, they do not toggle). It fits a 360x640 phone without scrolling.
+- **Events:** `tour_area_add`, `tour_area_change` and `tour_area_explore` (GA4, through the consent gate).
+
+Tests:
+- `stay-area.spec.ts`: the prices, the question, the cart, checkout's shown zone, every area's pickup list against the server's resolver, the order.
+- The stored-area cases in `cart-stored-shapes.spec.ts`.
+
+- The rate-card-only hotels of every area through the real route (`checkout-paths.spec.ts`): priced from that area, charged exactly, stored as chosen.
+
+Walked on the dev server at 320 to 1440: the reel, the sheet, the home day, /explore, checkout, and Rick's Cafe from Ocho Rios. Measured there:
+- the stay line's contrast over live video frames: 12.1:1 worst;
+- keyboard: title on open, then Close and the six areas, Escape back to Add to Trip;
+- the layout viewport equals the device width at 320, 360, 390 and 768;
+- no overflow.
+
+Sentinel, target "https://mapltours.com/experience/dunns-river-falls-climb (Where are you staying? sheet and area price)": 84, 88, then 88. The mobile and accessibility gates are clear. What holds it under 90: no reviews to show beside the price, the reel overlay's inherited density, and no exit motion.
+
+Not changed: the reel order, the auto-picked date (two weeks out), the default party of 1, and translations of the new words (they fall back to English).
+
 ### ProfileView
 - Hero banner: Jamaica-green gradient, avatar (80px, gold gradient circle), name "Alex Wanderlust", "Toronto - Member since 2024"
 - Stats row: Trips (3), Parishes (4), Experiences Saved — Syne gold numbers

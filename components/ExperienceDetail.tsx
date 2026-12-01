@@ -9,7 +9,10 @@ import { CLIPS_POST_QUERY } from '@/lib/safe-redirect'
 import { useI18n } from '@/lib/i18n'
 import { useCartStore, DAILY_HOUR_LIMIT } from '@/lib/cart'
 import { orderFeed, closeTarget, swapReason } from '@/lib/reel-feed'
-import { addTourToTrip } from '@/lib/add-to-trip'
+import { addTourToTrip, type AddResult } from '@/lib/add-to-trip'
+import { shownPrice, AREA_TOWN, askPriceHref } from '@/lib/stay-area'
+import { useStayZone } from '@/lib/use-stay-zone'
+import StayLine from './StayLine'
 import { useSeenReels } from '@/lib/seen-reels'
 import { useHydrated } from '@/lib/use-hydrated'
 import { useTourFit } from '@/lib/use-tour-fit'
@@ -194,6 +197,12 @@ function Reel({ exp, clip, isActive, near, ahead, advancesAtEnd, clipCount, mute
   const blocked = !inCart && !offSale && !tourFit.allowed
   const slug = slugify(exp.title)
   const cta = useCtaSwap(inCart)
+  // Where the guest is staying (lib/stay-area): that area's own price, with
+  // no "From", once they have said; a tour not booked online from there
+  // offers to send a price instead of an add that checkout would refuse.
+  const zone = useStayZone()
+  const shown = shownPrice(exp, zone)
+  const notSold = !inCart && !offSale && shown.notSold
   // A guest's footage may be landscape: shown whole rather than cropped to a
   // third of its width. Portrait phone footage fills the reel like the tour's.
   const [clipFit, setClipFit] = useState<'cover' | 'contain'>('cover')
@@ -221,6 +230,19 @@ function Reel({ exp, clip, isActive, near, ahead, advancesAtEnd, clipCount, mute
   // Undo. The notice sits at the top here (the phone bar already offers
   // Checkout). A second tap on an added tour no longer removes it: the pill
   // becomes the way to checkout, and Undo is the way back.
+  // Also answers an add finished after the guest chose their area ('asking').
+  const afterAdd = (result: AddResult, replayed: boolean) => {
+    if (result === 'added') {
+      trackReelCtaTap(slug, replayed ? 'replayed' : 'added')
+      celebrate()
+    } else if (result === 'swapped') {
+      trackReelCtaTap(slug, 'swapped', tourFit.reason ?? 'day-fit')
+      celebrate()
+    } else if (result === 'blocked') {
+      const s = useCartStore.getState()
+      trackReelCtaTap(slug, 'blocked', shownPrice(exp, s.pickupZone ?? s.stayArea).notSold ? 'area' : tourFit.reason ?? 'day-fit')
+    }
+  }
   const addToTrip = (replayed = false) => {
     const result = addTourToTrip(exp, tourFit, {
       placement: 'reel',
@@ -230,16 +252,9 @@ function Reel({ exp, clip, isActive, near, ahead, advancesAtEnd, clipCount, mute
         trackReelCtaTap(slug, 'undone')
         cta.afterUndo()
       },
+      onLater: (later) => afterAdd(later, replayed),
     })
-    if (result === 'added') {
-      trackReelCtaTap(slug, replayed ? 'replayed' : 'added')
-      celebrate()
-    } else if (result === 'swapped') {
-      trackReelCtaTap(slug, 'swapped', tourFit.reason ?? 'day-fit')
-      celebrate()
-    } else if (result === 'blocked') {
-      trackReelCtaTap(slug, 'blocked', tourFit.reason ?? 'day-fit')
-    }
+    afterAdd(result, replayed)
   }
   const openDetails = () => {
     setDetailsFor(exp)
@@ -1205,10 +1220,15 @@ function Reel({ exp, clip, isActive, near, ahead, advancesAtEnd, clipCount, mute
             <p className="reel-price" style={{ margin: 0, minWidth: 0, paddingRight: 8, fontSize: 15, fontWeight: 600, lineHeight: 1.35, color: '#fff', fontFamily: 'var(--font-dm-sans)' }}>
               {t('Not taking bookings right now.')}
             </p>
+          ) : notSold && zone ? (
+            <p className="reel-price" style={{ margin: 0, minWidth: 0, paddingRight: 8, fontSize: 15, fontWeight: 600, lineHeight: 1.35, color: '#fff', fontFamily: 'var(--font-dm-sans)' }}>
+              {`${t('Not booked online from')} ${AREA_TOWN[zone]}.`}
+            </p>
           ) : (
           <div className="reel-price" style={{ display: 'flex', alignItems: 'baseline', gap: 4, flexWrap: 'wrap', minWidth: 0, paddingRight: 8 }}>
-            <span style={{ fontSize: 13, fontWeight: 500, color: '#fff', fontFamily: 'var(--font-dm-sans)' }}>{t('From')}</span>
-            <span style={{ fontFamily: 'var(--font-dm-sans)', fontWeight: 800, fontSize: 22, color: 'white', letterSpacing: '-0.02em' }}>{formatPrice(exp.price)}</span>
+            {/* "From" only while the price is not the guest's own (lib/stay-area). */}
+            {!shown.exact && <span style={{ fontSize: 13, fontWeight: 500, color: '#fff', fontFamily: 'var(--font-dm-sans)' }}>{t('From')}</span>}
+            <span style={{ fontFamily: 'var(--font-dm-sans)', fontWeight: 800, fontSize: 22, color: 'white', letterSpacing: '-0.02em' }}>{formatPrice(shown.amount)}</span>
             <span style={{ fontSize: 14, fontWeight: 600, color: '#fff', fontFamily: 'var(--font-dm-sans)', whiteSpace: 'nowrap' }}>{priceUnitLabel(exp.pricing)}</span>
           </div>
           )}
@@ -1236,6 +1256,21 @@ function Reel({ exp, clip, isActive, near, ahead, advancesAtEnd, clipCount, mute
             >
               {t('See other tours')}
             </Link>
+          ) : notSold && zone ? (
+            // Not booked online from the guest's area: the next step is a price by email.
+            <a
+              href={askPriceHref(exp.title, zone)}
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                minHeight: 48, minWidth: 140, padding: '0 22px', borderRadius: 9999,
+                background: 'white', color: '#000',
+                fontSize: 15, fontWeight: 700, fontFamily: 'var(--font-dm-sans)',
+                textDecoration: 'none', whiteSpace: 'nowrap', flexShrink: 0,
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              }}
+            >
+              {t('Get a price')}
+            </a>
           ) : inCart ? (
             <Link
               ref={cta.ref}
@@ -1278,6 +1313,7 @@ function Reel({ exp, clip, isActive, near, ahead, advancesAtEnd, clipCount, mute
             </button>
           )}
         </div>
+        {!offSale && <StayLine exp={exp} tone="dark" />}
       </div>
       {detailsFor && (
         <TourDetailsSheet
@@ -1310,6 +1346,14 @@ function DesktopTourPanel({ exp }: { exp: Experience }) {
   const swapLine = blocked ? swapReason(tourFit) : null
   const [details, setDetails] = useState(false)
   const cta = useCtaSwap(inCart)
+  // The guest's area (lib/stay-area), as on the phone reel.
+  const zone = useStayZone()
+  const shown = shownPrice(exp, zone)
+  const notSold = !inCart && !offSale && shown.notSold
+  const afterAdd = (result: AddResult) => {
+    if (result === 'added') trackReelCtaTap(slug, 'added')
+    else if (result === 'swapped') trackReelCtaTap(slug, 'swapped', tourFit.reason ?? 'day-fit')
+  }
   const add = () => {
     const result = addTourToTrip(exp, tourFit, {
       placement: 'reel',
@@ -1318,9 +1362,9 @@ function DesktopTourPanel({ exp }: { exp: Experience }) {
         trackReelCtaTap(slug, 'undone')
         cta.afterUndo()
       },
+      onLater: afterAdd,
     })
-    if (result === 'added') trackReelCtaTap(slug, 'added')
-    else if (result === 'swapped') trackReelCtaTap(slug, 'swapped', tourFit.reason ?? 'day-fit')
+    afterAdd(result)
   }
   return (
     <div style={{ padding: '4px 0 24px', fontFamily: 'var(--font-dm-sans)', color: 'white' }}>
@@ -1339,14 +1383,28 @@ function DesktopTourPanel({ exp }: { exp: Experience }) {
       <div className="reel-panel-price-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, margin: '20px 0 0' }}>
         {offSale ? (
           <p style={{ margin: 0, fontSize: 16, fontWeight: 600, lineHeight: 1.35 }}>{t('Not taking bookings right now.')}</p>
+        ) : notSold && zone ? (
+          <p style={{ margin: 0, fontSize: 16, fontWeight: 600, lineHeight: 1.35 }}>{`${t('Not booked online from')} ${AREA_TOWN[zone]}.`}</p>
         ) : (
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 14, color: '#cccccc' }}>{t('From')}</span>
-          <span style={{ fontSize: 26, fontWeight: 800, letterSpacing: '-0.02em' }}>{formatPrice(exp.price)}</span>
+          {!shown.exact && <span style={{ fontSize: 14, color: '#cccccc' }}>{t('From')}</span>}
+          <span style={{ fontSize: 26, fontWeight: 800, letterSpacing: '-0.02em' }}>{formatPrice(shown.amount)}</span>
           <span style={{ fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap' }}>{priceUnitLabel(exp.pricing)}</span>
         </div>
         )}
-        {offSale ? (
+        {notSold && zone ? (
+          <a
+            href={askPriceHref(exp.title, zone)}
+            style={{
+              minHeight: 48, minWidth: 140, padding: '0 22px', borderRadius: 9999, flexShrink: 0,
+              background: 'white', color: '#000', textDecoration: 'none',
+              fontSize: 15, fontWeight: 700, fontFamily: 'var(--font-dm-sans)',
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+            }}
+          >
+            {t('Get a price')}
+          </a>
+        ) : offSale ? (
           <Link
             href="/explore"
             style={{
@@ -1393,6 +1451,7 @@ function DesktopTourPanel({ exp }: { exp: Experience }) {
       {swapLine && (
         <p id={`panel-swap-${slug}`} style={{ marginTop: 8, fontSize: 13, color: '#cccccc' }}>{swapLine}</p>
       )}
+      {!offSale && <StayLine exp={exp} tone="dark" />}
       <p style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5, color: '#cccccc' }}>
         {CANCELLATION_SUMMARY.short}.{' '}
         <a href="/terms" target="_blank" rel="noopener noreferrer" aria-label={`${t('Full policy')} (opens in a new tab)`} style={{ color: 'white', textDecoration: 'underline' }}>
@@ -1402,7 +1461,7 @@ function DesktopTourPanel({ exp }: { exp: Experience }) {
       {isZonePriced(exp.pricing) ? (
         <div style={{ marginTop: 22, paddingTop: 18, borderTop: '1px solid rgba(255,255,255,0.08)' }}>
           <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>{t('Price by where you stay')}</h3>
-          <ZonePriceList exp={exp} formatPrice={formatPrice} tone="dark" />
+          <ZonePriceList exp={exp} formatPrice={formatPrice} tone="dark" current={zone} />
         </div>
       ) : null}
       {exp.included?.length ? (
@@ -1832,6 +1891,8 @@ export default function ExperienceDetail({ slug }: { slug: string }) {
   // its tour on screen.
   const activeEntry = entries[Math.min(activeIndex, entries.length - 1)]
   const activeExp = activeEntry?.exp
+  // The guest's area (lib/stay-area), for the price chip in the comments header.
+  const stayZone = useStayZone()
   // The counter and the arrows beside it count tours; a tour's guest clips
   // sit under its number.
   const tourNumber = activeExp ? feedExperiences.indexOf(activeExp) + 1 : 0
@@ -2575,7 +2636,11 @@ export default function ExperienceDetail({ slug }: { slug: string }) {
             background: 'rgba(255,255,255,0.08)',
             fontSize: 13, fontFamily: 'var(--font-dm-sans)', fontWeight: 700, color: 'white',
           }}>
-            {isZonePriced(activeExp.pricing) ? `${t('From')} ` : ''}${activeExp.price}
+            {(() => {
+              const p = shownPrice(activeExp, stayZone)
+              if (p.notSold && stayZone) return `${t('Not booked online from')} ${AREA_TOWN[stayZone]}`
+              return `${isZonePriced(activeExp.pricing) && !p.exact ? `${t('From')} ` : ''}$${p.amount}`
+            })()}
           </div>
           )}
         </div>

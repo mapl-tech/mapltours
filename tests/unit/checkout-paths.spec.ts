@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { priceTourCart } from '@/lib/checkout-pricing'
+import { areaPickups } from '@/lib/area-pickups'
+import { PICKUP_PLACES } from '@/components/checkout/one-page/pickup-places'
+import { TOUR_ZONES } from '@/lib/tour-zones'
 // vi.mock calls are hoisted above this import by vitest, so the handler loads over the fakes.
 import { POST } from '@/app/api/checkout/route'
 
@@ -766,6 +769,30 @@ describe('POST /api/checkout: tours priced by where the guest is staying (Nov 12
     const west = await post({ amount, items, customer: at('Sandals Negril Beach Resort'), waiverAccepted: true })
     expect(west.status).toBe(200)
     expect(intentOf((await west.json()).bookingId).amount).toBe(cents(240))
+  })
+
+  // Nov 30 2026 (lib/stay-area, lib/area-pickups): checkout's pickup list now
+  // opens with every hotel we know in the guest's area, the ride rate card's
+  // included. A hotel only the rate card names (Riu Palace Aquarelle, where
+  // Falmouth guests stay) must be priced by the real route from that area,
+  // charged exactly that, and stored as the guest chose it.
+  it("prices every area's rate-card-only hotels from that area and stores the name as chosen", async () => {
+    const listed = new Set(PICKUP_PLACES.map((p) => p.name))
+    for (const zone of TOUR_ZONES) {
+      const only = areaPickups(zone).filter((name) => !listed.has(name))
+      expect(only.length, `${zone} has rate-card hotels beyond the tour list`).toBeGreaterThan(0)
+      const picks = [only[0], only[only.length - 1]]
+      for (let i = 0; i < picks.length; i++) {
+        const hotel = picks[i]
+        const amount = priceTourCart([{ id: 1, travelers: 2, date: DATE }], {}, { zone }).total
+        const res = await post({ amount, items: cart(2), customer: at(hotel, { email: `area-${zone}-${i}@example.com` }), waiverAccepted: true })
+        const data = await res.json()
+        expect(res.status, `${hotel} (${zone})`).toBe(200)
+        expect(intentOf(data.bookingId).amount).toBe(cents(amount))
+        expect(bookingRow(data.bookingId).pickup).toBe(hotel)
+      }
+    }
+    expect(areaPickups('trelawny')).toContain('Riu Palace Aquarelle (Falmouth)')
   })
 })
 

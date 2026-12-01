@@ -12,6 +12,8 @@ import { priceTourCart } from '@/lib/checkout-pricing'
 import CodeField from './CodeField'
 import { tourPrice, perTravelerPrice, placeLabel, isZonePriced, zoneSells, notSoldOnlineLine, type Experience } from '@/lib/experiences'
 import { zoneOfPickup, pickupNeedsArea } from '@/lib/tour-zone-of'
+import { areaPickups, isAreaPickup } from '@/lib/area-pickups'
+import { AREA_TOWN, shownCheckoutZone } from '@/lib/stay-area'
 import { TOUR_ZONES, TOUR_ZONE_LABEL, isTourZone, type TourZone } from '@/lib/tour-zones'
 import { earliestBookableExperienceDate } from '@/lib/booking-window'
 import { getStoredAttribution } from '@/lib/attribution'
@@ -97,7 +99,7 @@ const EMPTY_FORM: Form = { firstName: '', lastName: '', email: '', phone: '', sp
 
 export default function OnePageCheckout() {
   const hydrated = useHydrated(useCartStore)
-  const { items, stops, pickup, pickupArea, pickupZone, setPickup, setPickupArea, setPickupZone, setDropoff, updateDate, updateTravelers, removeItem, fee, isDayOverLimit, dayTimesByDate, pickupTime } = useCartStore()
+  const { items, stops, pickup, pickupArea, pickupZone, stayArea, setPickup, setPickupArea, setPickupZone, setDropoff, updateDate, updateTravelers, removeItem, fee, isDayOverLimit, dayTimesByDate, pickupTime } = useCartStore()
   const { t, formatUsd } = useI18n()
 
   const [form, setForm] = useState<Form>(EMPTY_FORM)
@@ -153,8 +155,16 @@ export default function OnePageCheckout() {
   // refuses the whole cart while it is there, so the page says so on its
   // line, never saves the booking quietly, and Pay goes to its Remove.
   const pausedItem = items.find((i) => isTourPaused(i.id)) ?? null
+  // What the page SHOWS before a pickup is chosen: the area the guest said
+  // they are staying in (lib/stay-area), so the total they saw on the tour is
+  // the total here. Display only: with a pickup chosen it IS `zone` (the
+  // expression below), and nothing is sent to the server without one (the
+  // quiet save and Pay both need the pickup), so every request body and the
+  // server's price are exactly what they were (lib/stay-area shownCheckoutZone).
+  const shownZone: TourZone | null = shownCheckoutZone(zone, pickup, stayArea)
+  const shownUnsold = zonedItems.find((i) => !zoneSells(i.pricing, shownZone)) ?? null
   // Until the zone is known a tour priced by area shows its "from" price.
-  const priceIsFrom = !!unsold
+  const priceIsFrom = !!shownUnsold
   // The guest HAS said where they are staying, and the tour is not sold from
   // there. Different from "not chosen yet": the payment card used to tell
   // both "Your total is set once you choose where we pick you up", to a
@@ -162,9 +172,12 @@ export default function OnePageCheckout() {
   const notSoldHere = !!unsold && !!pickup && pickup !== OTHER_PLACE && (!needsArea || !!pickupArea)
   // The cart drawer prices from the zone the store holds; keep it in step.
   useEffect(() => { if (hydrated && pickupZone !== zone) setPickupZone(zone) }, [hydrated, zone, pickupZone, setPickupZone])
+  // A chosen pickup says where the guest is staying, so the tour pages price
+  // from its area too (lib/stay-area). Never the other way round here.
+  useEffect(() => { if (hydrated && zone && stayArea !== zone) useCartStore.setState({ stayArea: zone }) }, [hydrated, zone, stayArea])
 
   // ── Money, computed exactly as the server will ──
-  const baseTotal = items.reduce((sum, i) => sum + tourPrice(i.pricing, i.travelers, zone), 0)
+  const baseTotal = items.reduce((sum, i) => sum + tourPrice(i.pricing, i.travelers, shownZone), 0)
   const rewardDiscount = activeReward ? Math.round(baseTotal * (activeReward.percent / 100)) : 0
   const afterReward = Math.max(0, baseTotal - rewardDiscount)
   // The coupon comes off after the reward, in the same integer cents the
@@ -178,10 +191,10 @@ export default function OnePageCheckout() {
   const marginCents = useMemo<number | undefined>(() => {
     if (!items.length) return undefined
     try {
-      const p = priceTourCart(items.map((i) => ({ id: i.id, travelers: i.travelers, date: i.date })), {}, { zone })
+      const p = priceTourCart(items.map((i) => ({ id: i.id, travelers: i.travelers, date: i.date })), {}, { zone: shownZone })
       return Math.max(0, Math.round((p.fee - rewardDiscount) * 100))
     } catch { return undefined }
-  }, [items, rewardDiscount, zone])
+  }, [items, rewardDiscount, shownZone])
   const couponPreviewLocal = coupon
     ? Math.min(couponDiscountCents(coupon.kind, coupon.value, Math.round(afterReward * 100)), marginCents ?? Number.MAX_SAFE_INTEGER) / 100
     : 0
@@ -253,7 +266,7 @@ export default function OnePageCheckout() {
   useEffect(() => {
     if (!hydrated || otherSeeded.current) return
     otherSeeded.current = true
-    if (pickup && !isListedPlace(pickup)) {
+    if (pickup && !isListedPlace(pickup) && !isAreaPickup(pickup)) {
       setOtherMode(true)
       setOtherName(pickup === OTHER_PLACE ? '' : pickup)
     }
@@ -262,11 +275,18 @@ export default function OnePageCheckout() {
     if (v === OTHER_PLACE) {
       setOtherMode(true)
       setPlace(otherName.trim() || OTHER_PLACE)
+      // They have said where they are staying: the area question starts there.
+      if (!pickupArea && stayArea) setPickupArea(stayArea)
       return
     }
     setOtherMode(false)
     setPlace(v)
   }
+  // The pickup list opens on this area's hotels (lib/area-pickups): the
+  // chosen pickup's area, else where the guest said they are staying.
+  const listArea: TourZone | null = zone ?? stayArea ?? null
+  const areaList = useMemo(() => (listArea ? areaPickups(listArea) : []), [listArea])
+  const inAreaList = (name: string) => areaList.includes(name)
   const typeOtherName = (v: string) => {
     setOtherName(v)
     setPlace(v.trim() || OTHER_PLACE)
@@ -589,14 +609,14 @@ export default function OnePageCheckout() {
                         </p>
                       ) : isZonePriced(item.pricing) ? (
                         <p style={{ fontFamily: FONT, fontSize: 13, color: 'var(--text-secondary)', marginTop: 3 }}>
-                          {zone && zoneSells(item.pricing, zone) ? `Priced for pickup in ${TOUR_ZONE_LABEL[zone]}` : 'Priced by where we pick you up'}
+                          {shownZone && zoneSells(item.pricing, shownZone) ? `Priced for pickup in ${TOUR_ZONE_LABEL[shownZone]}` : 'Priced by where we pick you up'}
                         </p>
                       ) : null}
                     </div>
                     <div style={{ textAlign: 'right', flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
                       <p className="opc-num" style={{ fontFamily: FONT, fontWeight: 700, fontSize: 15, whiteSpace: 'nowrap' }}>
-                        {zoneSells(item.pricing, zone) ? null : <span style={{ fontWeight: 500, fontSize: 13, color: 'var(--text-tertiary)' }}>{t('From')} </span>}
-                        {formatUsd(tourPrice(item.pricing, item.travelers, zone))}
+                        {zoneSells(item.pricing, shownZone) ? null : <span style={{ fontWeight: 500, fontSize: 13, color: 'var(--text-tertiary)' }}>{t('From')} </span>}
+                        {formatUsd(tourPrice(item.pricing, item.travelers, shownZone))}
                       </p>
                       <button type="button" id={`opc-remove-${item.id}`} onClick={() => removeItem(item.id)} aria-label={`Remove ${item.title}`} aria-describedby={isTourPaused(item.id) ? `opc-paused-${item.id}` : notSoldHere && isZonePriced(item.pricing) && !zoneSells(item.pricing, zone) ? `opc-unsold-${item.id}` : undefined} style={{ background: 'none', border: 'none', padding: '12px 0 4px', fontFamily: FONT, fontSize: 13, color: 'var(--text-tertiary)', textDecoration: 'underline', cursor: 'pointer', minHeight: 44, minWidth: 44 }}>Remove</button>
                     </div>
@@ -642,16 +662,30 @@ export default function OnePageCheckout() {
                   <SelectField id="opc-pickup" fieldKey="pickup" label="Where we pick you up" value={otherMode ? OTHER_PLACE : pickup || ''} onChange={choosePlace} error={errors.pickup ?? (hasZoned && !needsArea && unsold && pickup ? liveErrors.pickup : undefined)}
                     hint={pickup && pickup !== OTHER_PLACE ? PICKUP_PLACES.find((p) => p.name === pickup)?.address ?? 'We bring you back to the same place.' : 'Your hotel, resort, the airport or a cruise port. We bring you back to the same place.'}>
                     <option value="">Choose your hotel, resort or airport</option>
-                    <optgroup label="Airport">
-                      {PICKUP_PLACES.filter((p) => p.kind === 'airport').map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
+                    {/* Where the guest said they are staying (lib/stay-area), or the
+                        area of the place chosen: every hotel we know there first,
+                        A to Z, so theirs is a tap and not a typed "Other". */}
+                    {listArea ? (
+                      <optgroup label={`In ${TOUR_ZONE_LABEL[listArea]}`}>
+                        {areaList.map((name) => <option key={name} value={name}>{name}</option>)}
+                        <option value={OTHER_PLACE}>{`${OTHER_PLACE_LABEL} in ${AREA_TOWN[listArea]}`}</option>
+                      </optgroup>
+                    ) : null}
+                    <optgroup label={listArea ? 'Everywhere else' : 'Airport'}>
+                      {PICKUP_PLACES.filter((p) => p.kind === 'airport' && !inAreaList(p.name)).map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
+                      {listArea ? PICKUP_PLACES.filter((p) => p.kind !== 'airport' && !inAreaList(p.name)).map((p) => <option key={p.name} value={p.name}>{p.name}</option>) : null}
                     </optgroup>
-                    <optgroup label="Hotels and resorts">
-                      {PICKUP_PLACES.filter((p) => !p.kind).map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
-                      <option value={OTHER_PLACE}>{OTHER_PLACE_LABEL}</option>
-                    </optgroup>
-                    <optgroup label="Cruise ports">
-                      {PICKUP_PLACES.filter((p) => p.kind === 'cruise').map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
-                    </optgroup>
+                    {listArea ? null : (
+                      <>
+                        <optgroup label="Hotels and resorts">
+                          {PICKUP_PLACES.filter((p) => !p.kind).map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
+                          <option value={OTHER_PLACE}>{OTHER_PLACE_LABEL}</option>
+                        </optgroup>
+                        <optgroup label="Cruise ports">
+                          {PICKUP_PLACES.filter((p) => p.kind === 'cruise').map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
+                        </optgroup>
+                      </>
+                    )}
                   </SelectField>
                   {/* Asked for right here. The name used to go in the note box,
                       a whole section further down, so "Other" read as "we do
@@ -729,7 +763,7 @@ export default function OnePageCheckout() {
             {/* Mobile: the summary sits between the details and payment so the
                 gift card and total are reachable without leaving the flow. */}
             <div className="opc-mobile-only">
-              <OrderSummary items={items} zone={zone} priceIsFrom={priceIsFrom} formatUsd={formatUsd} t={t} availableReward={availableReward} rewardApplied={rewardApplied} setRewardApplied={chooseReward} rewardDiscount={rewardDiscount}
+              <OrderSummary items={items} zone={shownZone} priceIsFrom={priceIsFrom} formatUsd={formatUsd} t={t} availableReward={availableReward} rewardApplied={rewardApplied} setRewardApplied={chooseReward} rewardDiscount={rewardDiscount}
                 giftCard={giftCard} giftPreview={giftPreview} coupon={coupon} couponPreview={couponPreview} codeInput={codeInput} setCodeInput={setCodeInput} codeChecking={codeChecking} codeError={codeError} applyCode={applyCode}
                 removeGift={() => { setGiftCard(null); setCodeError(null) }} removeCoupon={() => { setCoupon(null); setCodeError(null) }} finalTotal={finalTotal} openPolicy={() => setLegal('cancellation')} facts={summaryFacts} />
             </div>
@@ -778,7 +812,7 @@ export default function OnePageCheckout() {
           </div>
 
           <aside className="opc-rail" aria-label="Order summary">
-            <OrderSummary items={items} zone={zone} priceIsFrom={priceIsFrom} formatUsd={formatUsd} t={t} availableReward={availableReward} rewardApplied={rewardApplied} setRewardApplied={chooseReward} rewardDiscount={rewardDiscount}
+            <OrderSummary items={items} zone={shownZone} priceIsFrom={priceIsFrom} formatUsd={formatUsd} t={t} availableReward={availableReward} rewardApplied={rewardApplied} setRewardApplied={chooseReward} rewardDiscount={rewardDiscount}
               giftCard={giftCard} giftPreview={giftPreview} coupon={coupon} couponPreview={couponPreview} codeInput={codeInput} setCodeInput={setCodeInput} codeChecking={codeChecking} codeError={codeError} applyCode={applyCode}
               removeGift={() => { setGiftCard(null); setCodeError(null) }} removeCoupon={() => { setCoupon(null); setCodeError(null) }} finalTotal={finalTotal} openPolicy={() => setLegal('cancellation')} facts={summaryFacts} />
           </aside>

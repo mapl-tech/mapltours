@@ -15,6 +15,8 @@ import { useTourFit } from '@/lib/use-tour-fit'
 import { useCtaSwap } from '@/lib/use-cta-swap'
 import { addTourToTrip } from '@/lib/add-to-trip'
 import { swapReason } from '@/lib/reel-feed'
+import { shownPrice, AREA_TOWN, askPriceHref } from '@/lib/stay-area'
+import { useStayZone } from '@/lib/use-stay-zone'
 import { Check, Star, MapPin, Clock, Play, TrendingUp } from 'lucide-react'
 
 // The rail sets the clip as the element's src (a <source> child with
@@ -75,6 +77,10 @@ export default memo(function MobileShort({
   // Undo (lib/use-cta-swap); it used to fall to the page.
   const cta = useCtaSwap(inCart)
   const add = () => { addTourToTrip(exp, tourFit, { placement: 'page', checkout: true, onUndo: cta.afterUndo }) }
+  // Where the guest is staying (lib/stay-area): that area's own price, no "From".
+  const zone = useStayZone()
+  const shown = shownPrice(exp, zone)
+  const notSold = !inCart && shown.notSold
 
   const containerRef = useRef<HTMLDivElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -383,17 +389,25 @@ export default memo(function MobileShort({
               display: 'flex', alignItems: 'center',
               gap: 12, marginTop: 4,
             }}>
-              <span style={{
-                fontFamily: 'var(--font-dm-sans)', fontWeight: 500,
-                fontSize: 13, color: '#fff',
-              }}>{t('From')}</span>
-              <span style={{
-                fontFamily: 'var(--font-dm-sans)', fontWeight: 800,
-                fontSize: 22, color: 'white', letterSpacing: '-0.02em',
-              }}>
-                {formatPrice(exp.price)}
-              </span>
-              <span style={{ fontSize: 14, fontWeight: 600, color: '#fff', fontFamily: 'var(--font-dm-sans)' }}>{priceUnitLabel(exp.pricing)}</span>
+              {notSold && zone ? (
+                <span style={{ fontFamily: 'var(--font-dm-sans)', fontWeight: 600, fontSize: 15, color: '#fff' }}>
+                  {`${t('Not booked online from')} ${AREA_TOWN[zone]}`}
+                </span>
+              ) : (
+                <>
+                  {!shown.exact && <span style={{
+                    fontFamily: 'var(--font-dm-sans)', fontWeight: 500,
+                    fontSize: 13, color: '#fff',
+                  }}>{t('From')}</span>}
+                  <span style={{
+                    fontFamily: 'var(--font-dm-sans)', fontWeight: 800,
+                    fontSize: 22, color: 'white', letterSpacing: '-0.02em',
+                  }}>
+                    {formatPrice(shown.amount)}
+                  </span>
+                  <span style={{ fontSize: 14, fontWeight: 600, color: '#fff', fontFamily: 'var(--font-dm-sans)' }}>{priceUnitLabel(exp.pricing)}</span>
+                </>
+              )}
             </div>
             {/* Every state leads somewhere: added, it is the way to checkout
                 (it used to turn green and leave no visible way on); a tour
@@ -414,6 +428,22 @@ export default memo(function MobileShort({
               >
                 <Check size={16} strokeWidth={3} aria-hidden /> {t('Added')} · {t('Checkout')}
               </Link>
+            ) : notSold && zone ? (
+              // Not booked online from the guest's area: a price by email instead.
+              <a
+                href={askPriceHref(exp.title, zone)}
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  pointerEvents: 'auto',
+                  width: '100%', marginTop: 10, minHeight: 48,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  borderRadius: 14, background: 'white', color: '#000',
+                  fontSize: 15, fontWeight: 700, fontFamily: 'var(--font-dm-sans)',
+                  textDecoration: 'none',
+                }}
+              >
+                {t('Get a price')}
+              </a>
             ) : (
               <button
                 ref={cta.ref}

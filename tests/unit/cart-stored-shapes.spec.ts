@@ -39,4 +39,17 @@ describe('the cart reads any stored shape without throwing', () => {
     expect(out.items.map((i) => [i.id, i.travelers, i.date])).toEqual([[14, 3, '2026-12-01']])
     expect(out.items[0].price).toBeGreaterThan(100)
   })
+
+  // Where the guest said they are staying (lib/stay-area): only an area the
+  // site knows is read back; anything else means "not said", and they are
+  // asked again rather than priced from a stray value.
+  test.each([
+    ['a known area', 'negril', 'negril'],
+    ['an unknown one', 'kingston', null],
+    ['a number', 7, null],
+    ['nothing', undefined, null],
+  ])('a stored area, %s', (_name, stored, expected) => {
+    const out = merge({ items: [], stayArea: stored }, current) as unknown as { stayArea: string | null }
+    expect(out.stayArea).toBe(expected)
+  })
 })

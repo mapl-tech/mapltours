@@ -91,7 +91,7 @@ export function zonesNotSold(p: TourPricing): TourZone[] {
 }
 
 /** The town a guest knows each zone by, for sentences (the full labels carry "&"). */
-const ZONE_TOWN: Record<TourZone, string> = {
+export const ZONE_TOWN: Record<TourZone, string> = {
   negril: 'Negril',
   lucea: 'Lucea',
   montego_bay: 'Montego Bay',

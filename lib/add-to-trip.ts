@@ -1,11 +1,56 @@
 import { useCartStore, type DaySnapshot } from './cart'
 import { useTripNotice } from './trip-notice'
 import { tripDayLabel } from './reel-feed'
-import type { Experience } from './experiences'
+import { isZonePriced, zoneSells, type Experience } from './experiences'
 import type { TourFit } from './day-route'
 import { isTourPaused } from './tour-pause'
+import { needsAreaFirst, notSoldFromLine, useAreaAsk } from './stay-area'
+import type { TourZone } from './tour-zones'
 
-export type AddResult = 'added' | 'swapped' | 'blocked' | 'already'
+/**
+ * 'asking': the price depends on where the guest is staying and the site does
+ * not know it yet, so the "Where are you staying?" sheet is open and the add
+ * finishes when an area is chosen (its result goes to `onLater`).
+ */
+export type AddResult = 'added' | 'swapped' | 'blocked' | 'already' | 'asking'
+
+type AddOpts = {
+  placement: 'reel' | 'page'
+  checkout: boolean
+  replayed?: boolean
+  onUndo?: () => void
+  /** The result of an add finished after the guest chose their area. */
+  onLater?: (result: AddResult) => void
+}
+
+/** The area tours are priced from before checkout: the pickup's, else where the guest said they are staying. */
+function knownZone(): TourZone | null {
+  const s = useCartStore.getState()
+  return s.pickupZone ?? s.stayArea
+}
+
+/**
+ * Before any add of a tour whose price depends on where the guest is staying
+ * (lib/stay-area): unknown, the sheet asks once and the add resumes after;
+ * known and not booked online from there, the notice says so and nothing is
+ * added (checkout would only refuse it). Null: go ahead.
+ */
+function areaGate(exp: Experience, resume: () => AddResult, opts: AddOpts): AddResult | null {
+  const zone = knownZone()
+  if (needsAreaFirst(exp, zone)) {
+    useAreaAsk.getState().open({
+      exp,
+      from: 'add',
+      then: () => { opts.onLater?.(resume()) },
+    })
+    return 'asking'
+  }
+  if (zone && isZonePriced(exp.pricing) && !zoneSells(exp.pricing, zone)) {
+    useTripNotice.getState().show({ text: notSoldFromLine(exp.title, zone), checkout: false, placement: opts.placement })
+    return 'blocked'
+  }
+  return null
+}
 
 /**
  * Add a tour the same way from every surface (the reel, the home rail, a tour
@@ -25,12 +70,14 @@ export type AddResult = 'added' | 'swapped' | 'blocked' | 'already'
 export function addTourToTrip(
   exp: Experience,
   fit: Pick<TourFit, 'allowed'>,
-  opts: { placement: 'reel' | 'page'; checkout: boolean; replayed?: boolean; onUndo?: () => void },
+  opts: AddOpts,
 ): AddResult {
   const store = useCartStore.getState()
   if (store.isInCart(exp.id)) return 'already'
   // Not taking bookings (lib/tour-pause): never added, never swapped in.
   if (isTourPaused(exp.id)) return 'blocked'
+  const gate = areaGate(exp, () => addTourToTrip(exp, fit, opts), opts)
+  if (gate) return gate
   const notify = useTripNotice.getState().show
 
   if (fit.allowed) {
@@ -75,11 +122,13 @@ export function addTourToTrip(
  */
 export function addPackageToTrip(
   pkg: Experience,
-  opts: { placement: 'reel' | 'page'; checkout: boolean; onUndo?: () => void },
+  opts: Omit<AddOpts, 'replayed'>,
 ): AddResult {
   const store = useCartStore.getState()
   if (store.isInCart(pkg.id)) return 'already'
   if (isTourPaused(pkg.id)) return 'blocked'
+  const gate = areaGate(pkg, () => addPackageToTrip(pkg, opts), opts)
+  if (gate) return gate
   const snapshot: DaySnapshot = { items: store.items, stops: store.stops }
   store.addItem(pkg)
   const after = useCartStore.getState().items

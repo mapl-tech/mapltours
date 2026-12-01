@@ -1,5 +1,5 @@
 import { tourPrice, experiences } from './experiences'
-import type { TourZone } from './tour-zones'
+import { isTourZone, type TourZone } from './tour-zones'
 import { trackAddToCart } from './analytics'
 import { bestInsertIndex, bestSlotForStop, canMoveItem, dayTime, dayWithStop, daysOf, fitStopAfter, fitTourToDay, movedOrder, type DayTime } from './day-route'
 import { DAILY_HOUR_LIMIT, DAY_LIMIT_MIN } from './day-hours'
@@ -64,6 +64,16 @@ interface CartStore {
    * pickup, so a stale value here can only change a drawer figure.
    */
   pickupZone: TourZone | null
+  /**
+   * Where the guest said they are staying (lib/stay-area): asked once, at the
+   * first add of a tour priced by area, or set from /explore, or from the
+   * hotel of a ride in the ride cart. Display and order only: pages show this
+   * area's price before checkout, and checkout lists its hotels first. What
+   * is charged still comes from the pickup chosen at checkout, which moves
+   * this to its own area. Kept when the cart is cleared: a booking does not
+   * move the guest's hotel.
+   */
+  stayArea: TourZone | null
   dropoff: string
   /**
    * When the day starts, as 'HH:MM'. Dispatch information only — the refund
@@ -100,6 +110,12 @@ interface CartStore {
   setPickup: (location: string) => void
   setPickupArea: (area: string) => void
   setPickupZone: (zone: TourZone | null) => void
+  /**
+   * The guest says they are staying in this area. A pickup already chosen at
+   * checkout in another area no longer stands, so it is cleared; one in the
+   * same area is kept.
+   */
+  setStayArea: (zone: TourZone) => void
   setPickupTime: (time: string) => void
   setDropoff: (location: string) => void
   clearCart: () => void
@@ -181,6 +197,7 @@ export const useCartStore = create<CartStore>()(
       pickup: '',
       pickupArea: '',
       pickupZone: null,
+      stayArea: null,
       pickupTime: '',
       dropoff: '',
       /**
@@ -287,7 +304,7 @@ export const useCartStore = create<CartStore>()(
         const next = [...kept]
         next.splice(at, 0, line)
         set({ items: next, droppedStops: [] })
-        reportAdd(line, get().pickupZone)
+        reportAdd(line, get().pickupZone ?? get().stayArea)
       },
 
       swapDayFor: (exp: Experience) => {
@@ -304,7 +321,7 @@ export const useCartStore = create<CartStore>()(
           date: items[0]?.date || defaultDate(),
         }
         set({ items: [line], stops: [], droppedStops: stops.map((s) => s.name) })
-        reportAdd(line, get().pickupZone)
+        reportAdd(line, get().pickupZone ?? get().stayArea)
         return snapshot
       },
 
@@ -376,9 +393,21 @@ export const useCartStore = create<CartStore>()(
       setPickup: (location: string) => set({ pickup: location }),
       setPickupArea: (area: string) => set({ pickupArea: area }),
       setPickupZone: (zone: TourZone | null) => set({ pickupZone: zone }),
+      setStayArea: (zone: TourZone) => {
+        const { pickup, pickupZone } = get()
+        // A pickup chosen at checkout that is not in this area: the guest has
+        // just said they are staying somewhere else, so it goes, and checkout
+        // asks again with this area's hotels first.
+        if (pickup && pickupZone !== zone) {
+          set({ stayArea: zone, pickup: '', pickupArea: '', pickupZone: null, dropoff: '' })
+          return
+        }
+        set({ stayArea: zone })
+      },
       setPickupTime: (time: string) => set({ pickupTime: time }),
       setDropoff: (location: string) => set({ dropoff: location }),
 
+      // `stayArea` stays: booking a trip does not move the guest's hotel.
       clearCart: () => set({ items: [], stops: [], pickup: '', pickupArea: '', pickupZone: null, dropoff: '', pickupTime: '', droppedStops: [] }),
 
       isInCart: (id: number) => get().items.some((i) => i.id === id),
@@ -386,11 +415,13 @@ export const useCartStore = create<CartStore>()(
       // Tours are quoted ALL-IN from the operator's group-tier rate card:
       // the price already covers MAPL's margin and card processing, and a
       // group tour charges one price for the whole party (1..tierMax).
-      // A tour priced by pickup area is quoted from the guest's zone once it
-      // is known, and from its cheapest zone ("from") until then.
+      // A tour priced by pickup area is quoted from the pickup's zone, else
+      // the area the guest said they are staying in, and from its cheapest
+      // zone ("from") until either is known. Display only: checkout and the
+      // server price from the pickup.
       subtotal: () =>
         get().items.reduce(
-          (sum, i) => sum + tourPrice(i.pricing, i.travelers, get().pickupZone),
+          (sum, i) => sum + tourPrice(i.pricing, i.travelers, get().pickupZone ?? get().stayArea),
           0,
         ),
 
@@ -477,7 +508,10 @@ export const useCartStore = create<CartStore>()(
           return [{ ...live, travelers: i.travelers ?? 1, date: i.date ?? '' }]
         })
         const stops = rehomeStops(items, state.stops)
-        return { ...current, ...state, items, stops, droppedStops: [] }
+        // Only an area the site knows: anything else is no answer, and the
+        // guest is asked again rather than priced from a stray value.
+        const stayArea = isTourZone(state.stayArea) ? state.stayArea : null
+        return { ...current, ...state, items, stops, stayArea, droppedStops: [] }
       },
     }
   )

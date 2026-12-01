@@ -13,6 +13,8 @@ import SaveButton from './SaveButton'
 import { useTourFit } from '@/lib/use-tour-fit'
 import { addTourToTrip } from '@/lib/add-to-trip'
 import { useCtaSwap } from '@/lib/use-cta-swap'
+import { shownPrice, AREA_TOWN } from '@/lib/stay-area'
+import { useStayZone } from '@/lib/use-stay-zone'
 
 export default memo(function ExpCard({ exp }: { exp: Experience }) {
   const isInCart = useCartStore((s) => s.isInCart)
@@ -30,6 +32,9 @@ export default memo(function ExpCard({ exp }: { exp: Experience }) {
   const blocked = !inCart && !tourFit.allowed
   const cta = useCtaSwap(inCart)
   const add = () => { addTourToTrip(exp, tourFit, { placement: 'page', checkout: true, onUndo: cta.afterUndo }) }
+  // Where the guest is staying (lib/stay-area): that area's own price, no "From".
+  const zone = useStayZone()
+  const shown = shownPrice(exp, zone)
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const [hovering, setHovering] = useState(false)
   // The clip element exists only once a pointer has been over the card. The
@@ -269,10 +274,12 @@ export default memo(function ExpCard({ exp }: { exp: Experience }) {
           {exp.duration} · @{displayHandle(exp.creator)}
         </p>
         <p style={{ fontSize: 13, fontFamily: 'var(--font-dm-sans)', fontWeight: 600, marginTop: 4 }}>
-          {`${t('From')} ${formatPrice(exp.price)}`}
+          {shown.notSold && zone
+            ? `${t('Not booked online from')} ${AREA_TOWN[zone]}`
+            : `${shown.exact ? '' : `${t('From')} `}${formatPrice(shown.amount)}`}
           {/* Whole strings, not "From", " ", "$351": Chrome drops a space that
               stands alone as a text node from the link's name. */}
-          <span style={{ fontWeight: 400, color: 'var(--text-tertiary)', fontSize: 12 }}>{` ${priceUnitLabel(exp.pricing)}`}</span>
+          {!(shown.notSold && zone) && <span style={{ fontWeight: 400, color: 'var(--text-tertiary)', fontSize: 12 }}>{` ${priceUnitLabel(exp.pricing)}`}</span>}
         </p>
       </Link>
     </article>

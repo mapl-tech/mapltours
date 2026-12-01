@@ -6134,6 +6134,64 @@ h2.ref-progress-label:focus { outline: none; }
   .ref-input, .ref-select, .ref-text-btn, .ref-pill, .ref-add, .ref-tab, .ref-out, .ref-hero-btn, .ref-terms-btn { transition: none; }
 }
 
+/* ── "Where are you staying?" (components/AreaSheet, lib/stay-area) ─────────
+   Asked once, on the first add of a tour priced by where we pick the guest
+   up. A sheet from the bottom of a phone, a card from 640px; the referral
+   terms' dialog in shape and motion. */
+.area-sheet {
+  margin: auto auto 0; width: 100%; max-width: 100%; max-height: min(94dvh, 100%); overflow-y: auto;
+  padding: 0; border: 0; border-radius: 20px 20px 0 0; background: #fff; color: var(--text-primary);
+  box-shadow: 0 -12px 40px rgba(23, 22, 20, 0.22); font-family: var(--font-dm-sans); overscroll-behavior: contain;
+}
+.area-sheet[open] { animation: refUp 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.area-sheet::backdrop { background: rgba(23, 22, 20, 0.55); }
+.area-sheet[open]::backdrop { animation: refFade 0.18s ease; }
+@media (min-width: 640px) {
+  .area-sheet { margin: auto; width: calc(100% - 48px); max-width: 460px; max-height: min(86dvh, 720px); border-radius: 20px; box-shadow: 0 24px 64px rgba(23, 22, 20, 0.28); }
+}
+/* One left edge for everything (20px): the title, the rows' borders and the foot. */
+.area-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px 0 20px; }
+.area-sheet-title { margin: 0; min-width: 0; font-size: 1.25rem; font-weight: 800; line-height: 1.25; letter-spacing: -0.015em; }
+.area-sheet-title:focus { outline: none; }
+/* 16px: the sentence that says what a tap does is body text, and body text on a phone is never under 16px. */
+.area-sheet-sub { margin: 2px 20px 0; font-size: 16px; line-height: 1.45; color: var(--text-secondary); }
+.area-sheet-x { flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 1px solid var(--border-strong); border-radius: 50%; background: #fff; color: var(--text-secondary); cursor: pointer; }
+.area-sheet-x:focus-visible, .area-sheet-area:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+.area-sheet-list { list-style: none; margin: 0; padding: 12px 20px 4px; display: grid; gap: 8px; }
+.area-sheet-area {
+  width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  /* #857F75, the site's field edge: 3.97:1 on white, so each row reads as a button (WCAG 1.4.11). The hairline was 1.40:1. */
+  padding: 10px 16px; border: 1px solid #857F75; border-radius: var(--r-lg); background: #fff;
+  font-family: var(--font-dm-sans); font-size: 16px; line-height: 1.3; color: var(--text-primary); text-align: left; cursor: pointer;
+}
+/* Hover only where there is a pointer: on a phone the row under the finger kept the shade and read as already chosen. */
+@media (hover: hover) {
+  .area-sheet-x:hover { background: var(--surface); color: var(--text-primary); }
+  .area-sheet-area:hover { background: var(--bg-warm); border-color: var(--text-secondary); }
+}
+/* The guest's area: a heavier edge and a tick, never colour alone. Padding gives back the extra border so nothing moves. */
+.area-sheet-area[aria-current="true"] { border: 2px solid var(--text-primary); padding: 9px 15px; }
+.area-sheet-name { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-weight: 600; }
+.area-sheet-price { flex: none; font-weight: 800; font-variant-numeric: tabular-nums; }
+.area-sheet-price--off { font-size: 14px; font-weight: 500; color: var(--text-tertiary); }
+.area-sheet-foot { margin: 0; padding: 10px 20px calc(16px + env(safe-area-inset-bottom)); font-size: 16px; line-height: 1.5; color: var(--text-secondary); display: grid; gap: 6px; }
+.area-sheet-foot p { margin: 0; }
+.area-sheet-sure { font-weight: 600; color: var(--text-primary); }
+.area-sheet-foot a { color: var(--text-primary); text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) {
+  .area-sheet[open], .area-sheet[open]::backdrop { animation: none; }
+}
+
+/* The line under a tour's price that names the area it is for, with Change
+   (lib/stay-area): on the reel's dark overlay and on light cards alike. */
+/* 20px above: the Change/See your price target is 44px tall (-12px margins), so it clears the 48px button above it by 8px instead of overlapping it. */
+.stay-line { margin: 20px 0 0; display: flex; align-items: center; flex-wrap: wrap; column-gap: 6px; font-family: var(--font-dm-sans); font-size: 13px; line-height: 1.4; }
+.stay-line-btn {
+  min-height: 44px; margin: -12px 0; padding: 0 2px; border: 0; background: none; cursor: pointer;
+  font: inherit; font-weight: 700; color: inherit; text-decoration: underline; text-underline-offset: 3px;
+}
+.stay-line-btn:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
+
 /* ── The cookie question (components/ConsentPrompt) ─────────────────────────
    Asked first of visitors in the UK, the EU and the EEA; opened by anyone
    from "Cookie Preferences". A card at the TOP of the page, under the

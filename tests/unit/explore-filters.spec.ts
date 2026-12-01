@@ -12,6 +12,10 @@ import { filterExperiences, searchTerms, experienceMatchesSearch, normalizeSearc
  * parishes flattened together, so it offered town names under a parish label
  * and two different options filtered to overlapping sets.
  *
+ * Since Nov 30 2026 the explore page's menu asks where the GUEST is staying
+ * (lib/stay-area, tests/unit/stay-area.spec.ts) and orders by it; the parish
+ * filter below lives on in filterExperiences for any caller that passes one.
+ *
  * The property that matters most is reachability. Every experience in the
  * catalog must be findable through every filter axis, or a tour exists that
  * nobody browsing can reach.

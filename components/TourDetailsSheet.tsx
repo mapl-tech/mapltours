@@ -6,6 +6,8 @@ import { useFocusTrap } from '@/lib/use-focus-trap'
 import { X, Check, Backpack, Users, Activity, Info, MapPin, Clock } from 'lucide-react'
 import type { Experience } from '@/lib/experiences'
 import { priceUnitLabel, placeLabel, isZonePriced } from '@/lib/experiences'
+import { shownPrice, AREA_TOWN } from '@/lib/stay-area'
+import { useStayZone } from '@/lib/use-stay-zone'
 import ZonePriceList from './ZonePriceList'
 import { useI18n } from '@/lib/i18n'
 import { CANCELLATION_SUMMARY } from '@/lib/refund-pricing'
@@ -127,7 +129,11 @@ export default function TourDetailsSheet({ exp, onClose, cta }: { exp: Experienc
   // "One price for up to N" is only true of a flat group rate: not where
   // every guest adds to it (the both-falls day).
   const groupMax = exp.pricing.mode === 'group' && !exp.pricing.perPersonAddon ? exp.pricing.tierMax : null
-  const fromWord = isZonePriced(exp.pricing) ? `${t('From')} ` : ''
+  // Where the guest is staying (lib/stay-area): that area's own price, no "From".
+  const zone = useStayZone()
+  const shown = shownPrice(exp, zone)
+  const fromWord = isZonePriced(exp.pricing) && !shown.exact ? `${t('From')} ` : ''
+  const priceText = shown.notSold && zone ? `${t('Not booked online from')} ${AREA_TOWN[zone]}` : `${fromWord}${formatPrice(shown.amount)}`
   const hasGoodToKnow = Boolean(exp.meetingPoint || exp.fromHotel || exp.ages || exp.fitness || exp.additionalInfo?.length)
 
   // PORTALED to <body>: rendered in place, the dialog lives inside the
@@ -193,7 +199,7 @@ export default function TourDetailsSheet({ exp, onClose, cta }: { exp: Experienc
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><MapPin size={12} /> {placeLabel(exp)}</span>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Clock size={12} /> {exp.duration}</span>
               <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
-                {fromWord}{formatPrice(exp.price)} <span style={{ fontWeight: 400, color: 'var(--text-tertiary)' }}>{priceUnitLabel(exp.pricing)}</span>
+                {priceText}{shown.notSold ? null : <> <span style={{ fontWeight: 400, color: 'var(--text-tertiary)' }}>{priceUnitLabel(exp.pricing)}</span></>}
               </span>
             </p>
           </div>
@@ -247,7 +253,7 @@ export default function TourDetailsSheet({ exp, onClose, cta }: { exp: Experienc
 
           {isZonePriced(exp.pricing) && (
             <Section icon={<MapPin size={15} />} title={t('Price by where you stay')}>
-              <ZonePriceList exp={exp} formatPrice={formatPrice} />
+              <ZonePriceList exp={exp} formatPrice={formatPrice} current={zone} />
             </Section>
           )}
 
@@ -311,10 +317,10 @@ export default function TourDetailsSheet({ exp, onClose, cta }: { exp: Experienc
               ) : (
               <div style={{ display: 'flex', alignItems: 'baseline', columnGap: 4, flexWrap: 'wrap', minWidth: 0, fontFamily: 'var(--font-dm-sans)' }}>
                 <span style={{ fontWeight: 800, fontSize: 19, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
-                  {fromWord}{formatPrice(exp.price)}
+                  {priceText}
                 </span>
                 {/* Drops to its own line as a whole phrase beside a wide button. */}
-                <span style={{ fontSize: 14, color: 'var(--text-tertiary)', whiteSpace: 'nowrap' }}>{priceUnitLabel(exp.pricing)}</span>
+                {!shown.notSold && <span style={{ fontSize: 14, color: 'var(--text-tertiary)', whiteSpace: 'nowrap' }}>{priceUnitLabel(exp.pricing)}</span>}
               </div>
               )}
               {/* Every state has a next step: in the trip it is checkout, and a

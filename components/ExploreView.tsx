@@ -7,6 +7,11 @@ import { singleExperiences, packageExperiences, getSlug, isZonePriced, priceUnit
 import Arrow from '@/components/ui/Arrow'
 import { filterExperiences } from '@/lib/explore-search'
 import { useI18n } from '@/lib/i18n'
+import { useCartStore } from '@/lib/cart'
+import { useStayZone } from '@/lib/use-stay-zone'
+import { orderForArea, shownPrice, AREA_TOWN } from '@/lib/stay-area'
+import { TOUR_ZONES, TOUR_ZONE_LABEL, isTourZone } from '@/lib/tour-zones'
+import { trackTourArea } from '@/lib/analytics'
 import type { ExperienceCategory } from '@/lib/experiences'
 import ExpCard from './ExpCard'
 import MobileShort from './MobileShort'
@@ -20,28 +25,20 @@ const categories: ('All' | ExperienceCategory)[] = [
   'All',
   ...(Array.from(new Set(singleExperiences.map((e) => e.category))).sort() as ExperienceCategory[]),
 ]
-// Parishes ONLY, and only ones something is actually tagged with.
-//
-// This list used to be `[...destinations, ...parishes]` flattened together, so
-// a control labelled "Parish" offered Falmouth, Montego Bay, Negril, Nine Mile
-// and Ocho Rios (towns) alongside St. Ann, St. James, Trelawny and Westmoreland
-// (parishes). Nine options, four of which were the same places counted twice:
-// picking "Ocho Rios" and picking "St. Ann" filtered to overlapping sets, and
-// the label was wrong for five of the nine.
-//
-// Towns are not lost from discovery: the search box already matches
-// destination, so typing "Ocho Rios" still finds everything there.
-const parishes = [
-  'All Parishes',
-  ...Array.from(new Set(singleExperiences.map((e) => e.parish))).sort(),
-]
+// The menu beside the search asks where the GUEST is staying (lib/stay-area),
+// not where a tour is (owner, Nov 30 2026: "Set it based on location"). It
+// used to filter by the tour's parish, which a guest read as their own area
+// and which never changed a price. Now every card shows that area's own
+// price, the nearest tours come first, and the answer is remembered. A
+// tour's town is still found by the search box ("Ocho Rios").
 
 export default function ExploreView({ initialQuery = '' }: { initialQuery?: string }) {
   // Handed down by the server route rather than read with useSearchParams,
   // which bailed this whole page out of prerendering. See app/explore/page.tsx.
   const [search, setSearch] = useState(initialQuery)
   const [activeCat, setActiveCat] = useState<string>('All')
-  const [activeParish, setActiveParish] = useState('All Parishes')
+  const zone = useStayZone()
+  const setStayArea = useCartStore((s) => s.setStayArea)
   const [navHidden, setNavHidden] = useState(false)
   // TopNav's header is 56px at every width; measured once mounted.
   const [navHeight, setNavHeight] = useState(56)
@@ -65,7 +62,7 @@ export default function ExploreView({ initialQuery = '' }: { initialQuery?: stri
     }
   }, [])
   const { t, formatPrice } = useI18n()
-  const parishId = useId()
+  const areaId = useId()
   // null until hydration = render both grids exactly like the server did.
   const [isMobileVp, setIsMobileVp] = useState<boolean | null>(null)
 
@@ -126,9 +123,11 @@ export default function ExploreView({ initialQuery = '' }: { initialQuery?: stri
 
   // lib/explore-search: every word of the search, in any order, so a tour
   // typed in the guest's own words ("bamboo rafting Martha Brae") is found.
+  // Nearest first from where the guest is staying, once they have said; the
+  // ones not booked online from there go last (lib/stay-area orderForArea).
   const filtered = useMemo(
-    () => filterExperiences(singleExperiences, { search, cat: activeCat, parish: activeParish }),
-    [search, activeCat, activeParish],
+    () => orderForArea(filterExperiences(singleExperiences, { search, cat: activeCat }), zone),
+    [search, activeCat, zone],
   )
 
   // The ready-made days are sold from the home page and are not in this
@@ -157,10 +156,16 @@ export default function ExploreView({ initialQuery = '' }: { initialQuery?: stri
     window.scrollTo({ top: window.scrollY + top - clear, behavior: reduce ? 'auto' : 'smooth' })
     // Only the filters move it; the header's height is read as it is then.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeCat, activeParish, search])
+  }, [activeCat, search])
 
-  const filtering = activeCat !== 'All' || activeParish !== 'All Parishes' || search.trim() !== ''
-  const clearAll = () => { setSearch(''); setActiveCat('All'); setActiveParish('All Parishes') }
+  // Where the guest is staying orders the list; it filters nothing out.
+  const filtering = activeCat !== 'All' || search.trim() !== ''
+  const clearAll = () => { setSearch(''); setActiveCat('All') }
+  const chooseArea = (value: string) => {
+    if (!isTourZone(value)) return
+    trackTourArea('explore', value)
+    setStayArea(value)
+  }
 
   return (
     <div className="page-top-mobile" style={{ minHeight: '100vh', paddingTop: 'var(--nav-h)' }}>
@@ -258,17 +263,19 @@ export default function ExploreView({ initialQuery = '' }: { initialQuery?: stri
               )}
             </div>
 
-            {/* Nine parishes is a menu, not a pill row. This also gets the
-                native wheel picker on iOS and Android. */}
-            <label htmlFor={parishId} className="visually-hidden">Filter by parish</label>
+            {/* Six areas is a menu, not a pill row: the native wheel picker
+                on iOS and Android. The first line asks; once answered it
+                is the guest's area, and the prices below are theirs. */}
+            <label htmlFor={areaId} className="visually-hidden">Where are you staying?</label>
             <select
-              id={parishId}
+              id={areaId}
               className="explore-select"
-              value={activeParish}
-              data-active={activeParish !== 'All Parishes'}
-              onChange={(e) => setActiveParish(e.target.value)}
+              value={zone ?? ''}
+              data-active={zone !== null}
+              onChange={(e) => chooseArea(e.target.value)}
             >
-              {parishes.map((p) => <option key={p} value={p}>{p}</option>)}
+              <option value="" disabled>{t('Where are you staying?')}</option>
+              {TOUR_ZONES.map((z) => <option key={z} value={z}>{`${t('Staying in')} ${TOUR_ZONE_LABEL[z]}`}</option>)}
             </select>
           </div>
 
@@ -304,6 +311,7 @@ export default function ExploreView({ initialQuery = '' }: { initialQuery?: stri
             {filtering
               ? `${filtered.length} of ${singleExperiences.length} experiences${packageHits.length ? `, and ${packageHits.length} ready-made day${packageHits.length === 1 ? '' : 's'}` : ''}`
               : `${singleExperiences.length} experiences`}
+            {zone ? `, nearest to ${AREA_TOWN[zone]} first, priced from there` : ''}
           </p>
           {filtering && (
             <button
@@ -340,7 +348,11 @@ export default function ExploreView({ initialQuery = '' }: { initialQuery?: stri
                   >
                     <span style={{ fontSize: 15, fontWeight: 600 }}>{p.title}</span>
                     <span style={{ fontSize: 14, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
-                      {isZonePriced(p.pricing) ? `${t('From')} ` : ''}{formatPrice(p.price)} {priceUnitLabel(p.pricing)}<Arrow />
+                      {(() => {
+                        const shown = shownPrice(p, zone)
+                        if (shown.notSold && zone) return `${t('Not booked online from')} ${AREA_TOWN[zone]}`
+                        return `${isZonePriced(p.pricing) && !shown.exact ? `${t('From')} ` : ''}${formatPrice(shown.amount)} ${priceUnitLabel(p.pricing)}`
+                      })()}<Arrow />
                     </span>
                   </Link>
                 </li>
@@ -355,7 +367,7 @@ export default function ExploreView({ initialQuery = '' }: { initialQuery?: stri
               Nothing matches that yet
             </p>
             <p style={{ fontSize: 15, color: 'var(--text-secondary)', fontFamily: 'var(--font-dm-sans)', marginBottom: 20 }}>
-              Try a wider parish, or clear the filters and browse the whole island.
+              Try another kind of tour, or clear the filters and browse the whole island.
             </p>
             <button
               onClick={clearAll}

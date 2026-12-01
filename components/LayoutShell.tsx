@@ -17,6 +17,9 @@ import ScrollReveal from './ScrollReveal'
 // on the client, ten seconds in; loading it lazily keeps it out of the
 // first paint's JavaScript on every page.
 const CouponPopup = dynamic(() => import('./CouponPopup'), { ssr: false })
+// "Where are you staying?" (lib/stay-area) opens only when a guest adds a
+// tour priced by area without having said; it need not be in the first paint.
+const AreaSheet = dynamic(() => import('./AreaSheet'), { ssr: false })
 import { AuthProvider } from '@/lib/supabase/auth-context'
 import { SavedProvider } from '@/lib/supabase/saved'
 import { useCartStore } from '@/lib/cart'
@@ -70,6 +73,31 @@ export default function LayoutShell({ children }: { children: React.ReactNode })
     captureAttribution()
   }, [])
 
+  // A guest with a ride in the ride cart has told us their hotel, so tours
+  // are priced from its area without asking (lib/stay-area). Only while they
+  // have not said otherwise and chosen no tour pickup. The ride cart loads
+  // after the page, out of the first paint (it is not otherwise on every page).
+  useEffect(() => {
+    let alive = true
+    let unsubscribe: (() => void) | undefined
+    Promise.all([import('@/lib/transfers-cart'), import('@/lib/airport-transfers'), import('@/lib/tour-zone-of')])
+      .then(([{ useTransfersCart }, { getDestination }, { zoneOfDestination }]) => {
+        if (!alive) return
+        const sync = () => {
+          const tours = useCartStore.getState()
+          if (tours.stayArea || tours.pickup) return
+          const ride = useTransfersCart.getState().items.find((i) => i.destinationId)
+          const hotel = ride ? getDestination(ride.destinationId) : undefined
+          const zone = hotel ? zoneOfDestination(hotel) : null
+          if (zone) tours.setStayArea(zone)
+        }
+        sync()
+        unsubscribe = useTransfersCart.subscribe(sync)
+      })
+      .catch(() => { /* prices stay "from" until the guest says */ })
+    return () => { alive = false; unsubscribe?.() }
+  }, [])
+
   return (
     <AuthProvider>
       <SavedProvider>
@@ -83,6 +111,7 @@ export default function LayoutShell({ children }: { children: React.ReactNode })
         </main>
         {!hideNav && <ItineraryPanel open={drawerOpen} onClose={() => setDrawerOpen(false)} />}
         {!hideTools && <TripNotice />}
+        {!hideTools && <AreaSheet />}
         <style jsx>{`
           .skip-link {
             position: absolute;

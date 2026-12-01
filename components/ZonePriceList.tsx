@@ -1,5 +1,5 @@
 import { isPerPersonByArea, isZonePriced, notSoldAreasNote, zonePrices, type Experience } from '@/lib/experiences'
-import { TOUR_ZONE_LABEL } from '@/lib/tour-zones'
+import { TOUR_ZONE_LABEL, type TourZone } from '@/lib/tour-zones'
 
 /**
  * A tour priced by where the guest is staying, area by area, west to east:
@@ -12,10 +12,12 @@ import { TOUR_ZONE_LABEL } from '@/lib/tour-zones'
  * group price, two people where every guest adds to it (the both-falls day),
  * one person where every guest pays the area's rate (bamboo rafting).
  */
-export default function ZonePriceList({ exp, formatPrice, tone = 'light' }: {
+export default function ZonePriceList({ exp, formatPrice, tone = 'light', current = null }: {
   exp: Pick<Experience, 'pricing'>
   formatPrice: (n: number) => string
   tone?: 'light' | 'dark'
+  /** Where the guest said they are staying (lib/stay-area): its row says so. */
+  current?: TourZone | null
 }) {
   const p = exp.pricing
   if (!isZonePriced(p)) return null
@@ -33,7 +35,9 @@ export default function ZonePriceList({ exp, formatPrice, tone = 'light' }: {
       <dl style={{ margin: '6px 0 0' }}>
         {rows.map((r) => (
           <div key={r.zone} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, padding: '8px 0', borderTop: `1px solid ${rule}` }}>
-            <dt style={{ fontSize: 14, lineHeight: 1.4, color: strong }}>{TOUR_ZONE_LABEL[r.zone]}</dt>
+            <dt style={{ fontSize: 14, lineHeight: 1.4, color: strong, fontWeight: r.zone === current ? 700 : 400 }}>
+              {TOUR_ZONE_LABEL[r.zone]}{r.zone === current ? ' (where you are staying)' : ''}
+            </dt>
             <dd style={{ margin: 0, fontSize: 14, fontWeight: 700, color: strong, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{formatPrice(r.price)}</dd>
           </div>
         ))}

@@ -58,9 +58,10 @@ export function filterExperiences<T extends Experience>(
 ): T[] {
   return items.filter((exp) => {
     if (cat !== 'All' && exp.category !== cat) return false
-    // Parish only: the control offers parishes exclusively, and matching the
-    // town too would let a town that shares a parish's name pull in the
-    // wrong rows.
+    // Parish only: a parish filter means the parish, and matching the town
+    // too would let a town that shares a parish's name pull in the wrong
+    // rows. (/explore's menu now asks where the guest is staying instead,
+    // lib/stay-area; the filter stays for any caller that passes a parish.)
     if (parish !== 'All Parishes' && exp.parish !== parish) return false
     return experienceMatchesSearch(exp, search)
   })

@@ -34,6 +34,8 @@ import {
   type TourVideo,
 } from '@/lib/tour-videos'
 import { priceUnitLabel, slugify, isZonePriced, type Experience } from '@/lib/experiences'
+import { shownPrice, AREA_TOWN } from '@/lib/stay-area'
+import { useStayZone } from '@/lib/use-stay-zone'
 import { useAuth } from '@/lib/supabase/auth-context'
 import { createClient } from '@/lib/supabase/client'
 import { normalizeSocialHandle } from '@/lib/social-handle'
@@ -208,6 +210,9 @@ export default function UserTourVideos({ exp, startUpload, cta, onPlay, onClose 
    ───────────────────────────────────────────────────────────────────────── */
 function BuyRow({ exp, cta, onAdd }: { exp: Experience; cta: TourDetailsCta; onAdd: () => void }) {
   const { t, formatPrice } = useI18n()
+  // Where the guest is staying (lib/stay-area): that area's own price, no "From".
+  const zone = useStayZone()
+  const shown = shownPrice(exp, zone)
   return (
     <div className="clips-buy">
       <div style={{ minWidth: 0 }}>
@@ -216,8 +221,10 @@ function BuyRow({ exp, cta, onAdd }: { exp: Experience; cta: TourDetailsCta; onA
           <p className="clips-price" style={{ margin: 0 }}><span>{t('Not taking bookings right now.')}</span></p>
         ) : (
           <div className="clips-price">
-            <b>{isZonePriced(exp.pricing) ? `${t('From')} ` : ''}{formatPrice(exp.price)}</b>
-            <span>{priceUnitLabel(exp.pricing)}</span>
+            {shown.notSold && zone ? <b>{`${t('Not booked online from')} ${AREA_TOWN[zone]}`}</b> : <>
+              <b>{isZonePriced(exp.pricing) && !shown.exact ? `${t('From')} ` : ''}{formatPrice(shown.amount)}</b>
+              <span>{priceUnitLabel(exp.pricing)}</span>
+            </>}
           </div>
         )}
       </div>

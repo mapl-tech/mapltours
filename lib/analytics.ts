@@ -468,6 +468,23 @@ export function trackReelDetailsOpen(slug: string): void {
 }
 
 /**
+ * The guest said where they are staying (lib/stay-area): from the sheet an
+ * add opened (`add`), from Change on a tour (`change`), or from /explore's
+ * menu (`explore`). The event names carry both, so GA4 counts them without
+ * a custom dimension: tour_area_add, tour_area_change, tour_area_explore.
+ */
+export function trackTourArea(from: 'add' | 'change' | 'explore', area: string): void {
+  try {
+    if (typeof window === 'undefined') return
+    whenGtagReady((gtag) => {
+      gtag('event', `tour_area_${from}`, { area })
+    })
+  } catch {
+    /* no-op */
+  }
+}
+
+/**
  * Whether a reel's video actually moved on the visitor's phone, and how fast.
  * reel_video_start: its first frame played, `ms` after the reel came on
  * screen. reel_video_none: nothing played within 8 s of it being on screen

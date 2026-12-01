@@ -5,8 +5,10 @@ import Link from 'next/link'
 import { experiences, singleExperiences, packageExperiences, DESTINATION_IMAGES, TOUR_DESTINATIONS, slugify, type Experience } from '@/lib/experiences'
 import { EATS } from '@/lib/eats'
 import { priceUnitLabel, isZonePriced } from '@/lib/experiences'
+import { shownPrice, AREA_TOWN } from '@/lib/stay-area'
+import { useStayZone } from '@/lib/use-stay-zone'
 import { useCartStore } from '@/lib/cart'
-import { addPackageToTrip } from '@/lib/add-to-trip'
+import { addPackageToTrip, type AddResult } from '@/lib/add-to-trip'
 import { isKeyOrReaderClick } from '@/lib/press'
 import { fitCandidateStop, MAX_STOP_GAP_MIN } from '@/lib/day-route'
 import { DAILY_HOUR_LIMIT } from '@/lib/day-hours'
@@ -550,6 +552,8 @@ function FoodSection() {
 function PackagesSection() {
   const railRef = useRef<HTMLDivElement>(null)
   const { t, formatPrice } = useI18n()
+  // Where the guest is staying (lib/stay-area): each day's price from there.
+  const zone = useStayZone()
   const { items, removeItem, isInCart, conflictsInCart } = useCartStore()
   const hydrated = useHydrated()
   // Adding any package clears every single tour (an itinerary is one kind or
@@ -580,14 +584,19 @@ function PackagesSection() {
   const addDay = (pkg: Experience, e: MouseEvent<HTMLButtonElement>) => {
     if (!isKeyOrReaderClick(e) && justRemoved(pkg)) return
     const follow = focusFollows(e)
-    const result = addPackageToTrip(pkg, {
+    // Also run for an add finished after the guest said where they are
+    // staying ('asking', lib/stay-area): only a day that went in counts.
+    const done = (result: AddResult) => {
+      if (result !== 'added' && result !== 'swapped') return
+      addedAt.current.set(pkg.id, Date.now())
+      if (follow) requestAnimationFrame(() => addedLinks.current.get(pkg.id)?.focus({ preventScroll: true }))
+    }
+    done(addPackageToTrip(pkg, {
       placement: 'page',
       checkout: true,
       onUndo: () => requestAnimationFrame(() => addButtons.current.get(pkg.id)?.focus({ preventScroll: true })),
-    })
-    if (result === 'blocked' || result === 'already') return
-    addedAt.current.set(pkg.id, Date.now())
-    if (follow) requestAnimationFrame(() => addedLinks.current.get(pkg.id)?.focus({ preventScroll: true }))
+      onLater: done,
+    }))
   }
   const removeDay = (pkg: Experience, e: MouseEvent<HTMLButtonElement>) => {
     if (!isKeyOrReaderClick(e) && justAdded(pkg)) return
@@ -782,7 +791,11 @@ function PackagesSection() {
                         fontFamily: 'var(--font-dm-sans)', fontWeight: 700,
                         fontSize: 20, color: 'var(--text-primary)', letterSpacing: '-0.01em',
                       }}>
-                        {isZonePriced(pkg.pricing) ? `${t('From')} ` : ''}{formatPrice(pkg.price)}
+                        {(() => {
+                          const shown = shownPrice(pkg, zone)
+                          if (shown.notSold && zone) return `${t('Not booked online from')} ${AREA_TOWN[zone]}`
+                          return `${isZonePriced(pkg.pricing) && !shown.exact ? `${t('From')} ` : ''}${formatPrice(shown.amount)}`
+                        })()}
                       </span>{' '}
                       <span style={{ fontSize: 13, color: 'var(--text-tertiary)', fontFamily: 'var(--font-dm-sans)' }}>
                         {priceUnitLabel(pkg.pricing)}
@@ -1151,6 +1164,7 @@ function TrendingRail({ items }: { items: Experience[] }) {
 
 function MobilePosterCard({ exp }: { exp: Experience }) {
   const { formatPrice } = useI18n()
+  const shown = shownPrice(exp, useStayZone())
   return (
     <Link
       href={`/experience/${slugify(exp.title)}`}
@@ -1175,7 +1189,7 @@ function MobilePosterCard({ exp }: { exp: Experience }) {
           {exp.title}
         </p>
         <p style={{ fontFamily: 'var(--font-dm-sans)', fontSize: 13, fontWeight: 500, margin: '4px 0 0', color: 'rgba(255,255,255,0.88)' }}>
-          From {formatPrice(exp.price)}<br />{exp.duration}
+          {shown.exact ? '' : 'From '}{formatPrice(shown.amount)}<br />{exp.duration}
         </p>
       </div>
     </Link>
@@ -1240,6 +1254,8 @@ function AllExperiencesSection() {
 /** `rideFrom`: the cheapest ride on the rate card (lib/airport-transfers cheapestFare), passed in by the server page. */
 export default function FeedView({ rideFrom }: { rideFrom: number }) {
   const { t, formatPrice } = useI18n()
+  // Where the guest is staying (lib/stay-area): tour prices from there.
+  const stayZone = useStayZone()
   return (
     <div>
       {/* ═══ HERO, 16/4 desktop, 1/1 mobile ═══ */}
@@ -1598,7 +1614,7 @@ export default function FeedView({ rideFrom }: { rideFrom: number }) {
                   </p>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                     <span style={{ fontFamily: 'var(--font-dm-sans)', fontWeight: 700, fontSize: 18, color: 'white' }}>
-                      {formatPrice(viralExperiences[0].price)}
+                      {formatPrice(shownPrice(viralExperiences[0], stayZone).amount)}
                     </span>
                     <span style={{ fontSize: 13, color: '#cccccc', fontFamily: 'var(--font-dm-sans)' }}>
                       {priceUnitLabel(viralExperiences[0].pricing)} · {viralExperiences[0].duration}
@@ -1642,7 +1658,7 @@ export default function FeedView({ rideFrom }: { rideFrom: number }) {
                       width. */}
                   <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 8, rowGap: 2 }}>
                     <span style={{ fontSize: 14, fontWeight: 700, color: 'white', fontFamily: 'var(--font-dm-sans)' }}>
-                      {formatPrice(exp.price)}
+                      {formatPrice(shownPrice(exp, stayZone).amount)}
                     </span>
                     <span style={{
                       display: 'inline-flex', alignItems: 'center', gap: 2,

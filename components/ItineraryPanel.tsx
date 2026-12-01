@@ -13,9 +13,11 @@ import DayFlow from '@/components/DayFlow'
 import Arrow from '@/components/ui/Arrow'
 
 export default function ItineraryPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { items, stops, removeItem, removeStop, subtotal, grandTotal, pickupZone } = useCartStore()
-  // A tour priced by pickup area shows its "from" price until checkout knows
-  // where the guest is staying (the store keeps that zone in step).
+  const { items, stops, removeItem, removeStop, subtotal, grandTotal, pickupZone: checkoutZone, stayArea } = useCartStore()
+  // A tour priced by pickup area shows its "from" price until the site knows
+  // where the guest is staying: the pickup chosen at checkout, else the area
+  // they said (lib/stay-area). The store's total reads the same zone.
+  const pickupZone = checkoutZone ?? stayArea
   const fromTotal = items.some((i) => !zoneSells(i.pricing, pickupZone))
   const { t, formatPrice } = useI18n()
 
