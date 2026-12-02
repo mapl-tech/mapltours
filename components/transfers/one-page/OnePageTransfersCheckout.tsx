@@ -13,7 +13,7 @@ import { normalizeGiftCode } from '@/lib/gift-cards'
 import CodeField from '@/components/checkout/one-page/CodeField'
 import { useI18n } from '@/lib/i18n'
 import {
-  validateTransferForm, orderKey, readCheckoutAnswer, PAYMENT_SERVICE_UNREACHABLE, legsFor, pickupFromFlight, flightFromPickup, rederivedPickup, formatWallClock, LEG_TIME_RE, DATETIME_VALUE_FORMAT, incompleteDateMessage, attentionLine, messageOnLeave, reconcileShown, shiftWallClock, withDepartureFlight, type FieldErrors,
+  validateTransferForm, orderKey, readCheckoutAnswer, PAYMENT_SERVICE_UNREACHABLE, legsFor, pickupFromFlight, flightFromPickup, rederivedPickup, formatWallClock, LEG_TIME_RE, DATETIME_VALUE_FORMAT, incompleteDateMessage, attentionLine, messageOnLeave, reconcileShown, shiftWallClock, withDepartureFlight, flightLacksAirline, AIRLINE_HINT, type FieldErrors,
 } from '@/lib/checkout-form'
 import LegalModal from '@/components/checkout/LegalModal'
 import DeferredPaymentPanel, { type IntentResult } from '@/components/checkout/one-page/DeferredPaymentPanel'
@@ -70,6 +70,11 @@ export default function OnePageTransfersCheckout() {
   const [announcement, setAnnouncement] = useState('')
   const [legal, setLegal] = useState<'terms' | 'cancellation' | null>(null)
   const [adjustPickup, setAdjustPickup] = useState(false)
+  // The flight field being typed in. A number with no airline ("1462") gets
+  // the airline hint once the guest moves on, never mid-word; it is advice,
+  // never an error, and Pay is never held for it (flightLacksAirline).
+  const [flightFocus, setFlightFocus] = useState<'arrivalFlight' | 'departureFlight' | null>(null)
+  const airlineNudge = (k: 'arrivalFlight' | 'departureFlight', v: string | undefined) => flightFocus !== k && flightLacksAirline(v)
   const [serverError, setServerError] = useState<string | null>(null)
 
   // Earliest bookable pickup as a datetime-local value, in JAMAICA wall
@@ -504,7 +509,7 @@ export default function OnePageTransfersCheckout() {
                         <p style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: FONT, fontSize: 13, fontWeight: 700, color: 'var(--emerald)' }}><PlaneLanding size={14} /> Arriving at MBJ</p>
                         <div className="opc-grid-2">
                           <TextField id="xfer-arrival-at" fieldKey="arrivalAt" label="Flight lands" type="datetime-local" min={minDateTime} value={item.arrivalAt ?? ''} onChange={(v) => setLeg({ arrivalAt: v }, 'arrivalAt')} onBlur={() => leave('arrivalAt', item.arrivalAt)} error={errors.arrivalAt} hint="Jamaica time, from your ticket" format={DATETIME_VALUE_FORMAT} incompleteMessage={incompleteDateMessage('Flight lands', 'datetime')} />
-                          <TextField id="xfer-arrival-flight" fieldKey="arrivalFlight" label="Arrival flight" value={item.arrivalFlight ?? ''} onChange={(v) => setLeg({ arrivalFlight: v }, 'arrivalFlight')} onBlur={() => leave('arrivalFlight', item.arrivalFlight)} error={errors.arrivalFlight} hint="As on your ticket" placeholder="e.g. AA1234" autoComplete="off" autoCapitalize="characters" />
+                          <TextField id="xfer-arrival-flight" fieldKey="arrivalFlight" label="Arrival flight" value={item.arrivalFlight ?? ''} onChange={(v) => setLeg({ arrivalFlight: v }, 'arrivalFlight')} onFocus={() => setFlightFocus('arrivalFlight')} onBlur={() => { setFlightFocus(null); leave('arrivalFlight', item.arrivalFlight) }} error={errors.arrivalFlight} hint={airlineNudge('arrivalFlight', item.arrivalFlight) ? AIRLINE_HINT : 'As on your ticket'} hintTone={airlineNudge('arrivalFlight', item.arrivalFlight) ? 'nudge' : undefined} placeholder="e.g. AA1234" autoComplete="off" autoCapitalize="characters" />
                         </div>
                         <p style={{ fontFamily: FONT, fontSize: 13, color: 'var(--text-tertiary)', lineHeight: 1.5 }}>Your driver meets you at arrivals with a name sign, after customs and bags.</p>
                       </div>
@@ -515,7 +520,7 @@ export default function OnePageTransfersCheckout() {
                         <p style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: FONT, fontSize: 13, fontWeight: 700, color: 'var(--gold-text)' }}><PlaneTakeoff size={14} /> Flying home from MBJ</p>
                         <div className="opc-grid-2">
                           <TextField id="xfer-flight-at" fieldKey={pickupOwnsError ? 'departureFlightAt' : 'departureAt'} label="Flight departs" type="datetime-local" min={flightMin} value={flightAt} onChange={setFlight} onBlur={() => leave('departureAt', flightAt)} error={pickupOwnsError ? undefined : errors.departureAt} hint="Jamaica time, from your ticket" format={DATETIME_VALUE_FORMAT} incompleteMessage={incompleteDateMessage('Flight departs', 'datetime')} />
-                          <TextField id="xfer-departure-flight" fieldKey="departureFlight" label="Departure flight" value={item.departureFlight ?? ''} onChange={(v) => setLeg({ departureFlight: v }, 'departureFlight')} onBlur={() => leave('departureFlight', item.departureFlight)} error={errors.departureFlight} hint="As on your ticket" placeholder="e.g. AA4321" autoComplete="off" autoCapitalize="characters" />
+                          <TextField id="xfer-departure-flight" fieldKey="departureFlight" label="Departure flight" value={item.departureFlight ?? ''} onChange={(v) => setLeg({ departureFlight: v }, 'departureFlight')} onFocus={() => setFlightFocus('departureFlight')} onBlur={() => { setFlightFocus(null); leave('departureFlight', item.departureFlight) }} error={errors.departureFlight} hint={airlineNudge('departureFlight', item.departureFlight) ? AIRLINE_HINT : 'As on your ticket'} hintTone={airlineNudge('departureFlight', item.departureFlight) ? 'nudge' : undefined} placeholder="e.g. AA4321" autoComplete="off" autoCapitalize="characters" />
                         </div>
                         {derivedPickup ? (
                           <div data-field={pickupOwnsError ? 'departureAt' : undefined} style={{ fontFamily: FONT, fontSize: 13, lineHeight: 1.5, color: 'var(--text-secondary)' }}>

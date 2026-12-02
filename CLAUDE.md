@@ -419,7 +419,7 @@ Owner, Nov 23 and 24 2026: Collin sent his Wise US-dollar account details; the o
 - **A hand payment through Remitly now loses money on the cheapest fares** (28 of 2,786; at worst US$1.89, a Deja Resort round trip for one), because no price carries Remitly's cost any more. The job pays every part; paying by hand is the exception.
 - **The cash flow** counts a payment the job has yet to send at Wise's fee to Collin's own account, nothing (`WISE_FEE_RATE` 0 in `lib/payout-fees.ts`); payments already sent keep the fee Wise reported (US$0.49, 0.24 and 0.50 on the Payoneer route). The notes on `/admin/cashflow` read the constants.
 - **Stripe's fee is confirmed** on the first charge settled in US dollars (Nov 23): US$7.52 on US$195, exactly 3.7% plus US$0.30, so `CARD_FIXED` stays 0.30.
-- **Not changed:** paid bookings, Collin's rates and the rate cards, the Drax Hall payment link (US$178), the paused Google Ads (they still name older fares), the giveaway rules (US$128).
+- **Not changed:** paid bookings, Collin's rates and the rate cards, the Drax Hall payment link (US$178), the paused Google Ads (they still name older fares). The giveaway rules (US$128) came down with the giveaway on Dec 2 2026.
 
 Tests: `transfer-price-rule.spec.ts` and `tour-price-rule.spec.ts` (every hotel, trip, tour, area and party: 15% after card fees with at most a dollar of rounding; rides within US$5 down or US$4 up of the Nov 21 fares; every tour cheaper than the Nov 19 rule), the guest prices pinned in `tour-rates`, `tour-rate-impact`, `collin-sheet`, `checkout-paths`, `webmcp-tools`, `booking-confirmed-per-person`, `transfer-pricing`, `trip-tips-emails` and `abandoned-cart`, and `payout-fees.spec.ts`. The trip tips' "Round trips cost about 10% less than two one-ways" holds at 9.7% to 13.2% (the test keeps every fare between 8% and 14%).
 
@@ -433,7 +433,7 @@ Owner, Nov 19 2026, after Stripe began settling in US dollars (Nov 18) and Wise 
 - **Why not the exact old dollars (the owner was first shown a table that did that, e.g. Dunn's River for 2 from Montego Bay at $343):** passing on Remitly's flat US$2.80 per booking makes a per-person price stop multiplying ("$109 per person", two guests charged $220). Proportional pricing keeps n guests at no more than n times the price for one. The prices went 2.6% to 3.6% down instead of about 3.7% (Dunn's River for 2 from Montego Bay $357 to $345, the raft for two from there $230 to $222, Rick's Cafe $255 to $247).
 - **The card fee on a US-dollar charge is 3.7%** (2.9% plus 0.8% for a foreign card, as the live charges itemised it, the 2% conversion was a separate line) **and the fixed fee is taken as US$0.30** until the first charge settled in US dollars shows Stripe's real fixed fee; if it is lower, prices can come down by up to a dollar.
 - **Rides followed on Nov 21 2026, by the conversion only:** see the next section.
-- **Not changed, flagged to the owner:** the raft giveaway's contest rules (`app/giveaway/page.tsx`) still give the prize's value and the refund cap as US$128, the raft's price for a party of up to three before Nov 13; contest rules are legal text.
+- **Not changed, flagged to the owner:** the raft giveaway's contest rules (`app/giveaway/page.tsx`) still gave the prize's value and the refund cap as US$128, the raft's price for a party of up to three before Nov 13; contest rules are legal text. The giveaway closed on Nov 30 2026 and its page was removed on Dec 2 (`/giveaway` now redirects to the raft).
 
 Tests: `tests/unit/tour-price-rule.spec.ts` (every tour, paused ones included, every area it is sold from, parties of 1 to 12: cheaper than before, MAPL keeps at least what it kept, 18.22% of the rate, per-person totals never above n times one guest), and the guest prices pinned in `tour-rates`, `tour-rate-impact`, `collin-sheet`, `checkout-paths`, `webmcp-tools` and `booking-confirmed-per-person` (updated from the new rule, Collin's rates untouched).
 
@@ -602,6 +602,23 @@ Walked on the dev server at 320 to 1440: the reel, the sheet, the home day, /exp
 Sentinel, target "https://mapltours.com/experience/dunns-river-falls-climb (Where are you staying? sheet and area price)": 84, 88, then 88. The mobile and accessibility gates are clear. What holds it under 90: no reviews to show beside the price, the reel overlay's inherited density, and no exit motion.
 
 Not changed: the reel order, the auto-picked date (two weeks out), the default party of 1, and translations of the new words (they fall back to English).
+
+### Full hotel names in the ride search, and the airline hint (Dec 2 2026)
+
+Two paid rides on Dec 1 2026 showed two gaps; the owner chose to fix both in the question dialog ("Both").
+
+- **A full name from a booking finds the row.** `searchDestinations` (lib/airport-transfers) has a last pass that runs only when the others find nothing. It matches a row whose own name is inside what was typed:
+  - Filler, the row's bracketed note and the joiners "by" and "on" are left out of the name. Town words in it may be left out by the guest.
+  - At least two of the name's words must be typed, one of them of three letters or more and not a town word.
+  - A place the guest names (`PLACE_NAMES`, ours or not) must be the row's own.
+  - Only the best rows are kept: the most of the row's own words typed, then town words, then the share of the name.
+  - On Dec 1, "Royalton Negril, An Autograph Collection All-Inclusive Resort" found nothing, and the guest priced her ride through the map instead (MAPL-774CFC0E, the same fare).
+  - The same search feeds the ride page, the tour pickup list, the fare tables and the agents' `find_transfer_destination`.
+  - `transfer-destinations.spec.ts` tries every row under three booking-site suffixes (the row first or nothing) and with another town appended (nothing).
+- **The airline hint.** A flight number of digits only ("1462") is accepted, but nobody can follow it for delays (7 of the 36 flight numbers on paid rides up to Dec 1 2026).
+  - Once the guest leaves the field, the ride checkout's hint under it reads "Add the airline's code too, like AA or B6." (`AIRLINE_HINT` and `flightLacksAirline` in lib/checkout-form; TextField's `hintTone="nudge"`).
+  - It is never an error and never part of `validateTransferForm`. Pay, the server and the agent tools are unchanged.
+  - Tests: `checkout-form.spec.ts`.
 
 ### ProfileView
 - Hero banner: Jamaica-green gradient, avatar (80px, gold gradient circle), name "Alex Wanderlust", "Toronto - Member since 2024"

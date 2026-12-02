@@ -145,6 +145,20 @@ export function flightOk(v: string | undefined | null): boolean {
   return t.length >= 2 && t.length <= 10 && /\d/.test(t)
 }
 
+/**
+ * A flight number with no airline, digits only ("1462"). The server takes it
+ * (flightOk), but nobody can follow a bare number for delays: 7 of the 36
+ * flight numbers on paid rides up to Dec 1 2026 were digits only. The ride
+ * checkout asks for the airline's code under the field once the guest moves
+ * on (AIRLINE_HINT), and never refuses the booking over it.
+ */
+export function flightLacksAirline(v: string | undefined | null): boolean {
+  return /^\d{1,5}$/.test((v ?? '').trim())
+}
+
+/** Two codes, so nobody copies one that is not their airline's. */
+export const AIRLINE_HINT = "Add the airline's code too, like AA or B6."
+
 export interface TransferLegsInput {
   tripType: 'round_trip' | 'one_way'
   fromAirport: boolean

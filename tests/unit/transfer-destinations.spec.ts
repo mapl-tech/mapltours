@@ -246,6 +246,66 @@ describe('the type-ahead forgives what phones produce', () => {
 })
 
 /**
+ * Dec 1 2026: a guest searched for her resort by its full name, "Royalton
+ * Negril, An Autograph Collection All-Inclusive Resort", found nothing
+ * although Royalton Negril is on the card, and priced her ride through the
+ * map instead. The last pass finds a row whose own name is inside what was
+ * typed; it must never offer a different hotel first, nor one in another town.
+ */
+describe('a full name from a booking finds the row', () => {
+  const ids = (q: string) => searchDestinations(q).map((d) => d.id)
+
+  test('the names guests paste', () => {
+    expect(ids('Royalton Negril, An Autograph Collection All-Inclusive Resort')).toEqual(['royalton-negril'])
+    // The place she actually chose, address and all.
+    expect(ids('Royalton Negril, An Autograph Collection All-Inclusive Resort, Norman Manley Blvd, A1, Negril')).toEqual(['royalton-negril'])
+    expect(ids('Hideaway at Royalton Negril, An Autograph Collection All-Inclusive Resort - Adults Only')).toEqual(['royalton-hideaway-negril'])
+    expect(ids('Couples Swept Away Resort Adults Only')).toEqual(['couples-swept-away'])
+    expect(ids('Riu Palace Tropical Bay All Inclusive Adults Only')).toEqual(['riu-palace-tropical-bay'])
+    expect(ids('Iberostar JOIA Rose Hall Adults Only')).toEqual(['iberostar-grand-rose-hall'])
+  })
+
+  test('the most specific row wins, and a town in the name is not what decides it', () => {
+    expect(ids('Riu Palace Jamaica Montego Bay Adults Only')).toEqual(['riu-palace-jamaica'])
+    expect(ids('Riu Palace Montego Bay Adults Only')).toEqual(['riu-palace-jamaica'])
+    expect(ids('Beaches Negril Resort and Spa Kids Club')).toEqual(['beaches-negril'])
+    expect(ids('Moon Palace Montego Bay Adults')).toEqual(['moon-palace-grand-montego-bay'])
+  })
+
+  test('a brand alone, or a place we do not serve, finds nothing', () => {
+    expect(ids('Sandals Royal Barbados')).toEqual([])
+    expect(ids('Holiday Inn Express Kingston')).toEqual([])
+    // Two towns that cannot both be true.
+    expect(ids('Riu Ocho Rios Adults Negril')).toEqual([])
+  })
+
+  test('every row, under three booking-site suffixes, is found first or not at all', () => {
+    const suffixes = [', An Autograph Collection All-Inclusive Resort - Adults Only', ' Resort & Spa Adults Only Jamaica', ' Luxury Collection by Marriott']
+    const unnamed: string[] = []
+    for (const d of DESTINATIONS) {
+      if (d.id.endsWith('-other')) continue
+      for (const s of suffixes) {
+        const r = searchDestinations(d.name + s)
+        if (r.length === 0) { unnamed.push(d.id); continue }
+        expect(r[0].id, `${d.name}${s}`).toBe(d.id)
+      }
+    }
+    // Names that are only a town and a filler word, or a letter: still found
+    // by their plain name, never guessed from a longer one.
+    expect(Array.from(new Set(unnamed)).sort()).toEqual(['hotel-39-jamaica', 's-hotel-montego-bay', 'treasure-beach-hotel'])
+  })
+
+  test('a hotel name with another town after it is never offered', () => {
+    for (const d of DESTINATIONS) {
+      if (d.id.endsWith('-other')) continue
+      for (const town of ['Kingston', 'Mandeville', 'Port Antonio']) {
+        expect(searchDestinations(`${d.name} Adults Only ${town}`), `${d.name} … ${town}`).toEqual([])
+      }
+    }
+  })
+})
+
+/**
  * Nov 13 2026: in November the hotel pages, the fare tables, llms.txt and
  * the agents' tools were still saying "reopens 25 Aug 2026". A reopening
  * label is said only while its date is ahead.

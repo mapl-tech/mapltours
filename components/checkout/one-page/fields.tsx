@@ -70,9 +70,15 @@ interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'on
   incompleteMessage?: string
   /** Stable key used by the focus-first-error routine (defaults to id). */
   fieldKey?: string
+  /**
+   * 'nudge' when the hint asks for something the field would be better with
+   * but does not require (the airline on a flight number): darker and
+   * heavier than a plain hint, never the red of an error.
+   */
+  hintTone?: 'nudge'
 }
 
-export function TextField({ id, label, value, onChange, error, hint, format, incompleteMessage, fieldKey, style, onBlur, ...rest }: TextFieldProps) {
+export function TextField({ id, label, value, onChange, error, hint, format, incompleteMessage, fieldKey, hintTone, style, onBlur, ...rest }: TextFieldProps) {
   const errId = `${id}-error`
   const hintId = `${id}-hint`
   const formatId = `${id}-format`
@@ -102,7 +108,7 @@ export function TextField({ id, label, value, onChange, error, hint, format, inc
       {shownError ? (
         <p id={errId} style={{ fontFamily: FONT, fontSize: 13, color: '#b00020', marginTop: 6, lineHeight: 1.4 }}>{shownError}</p>
       ) : hint ? (
-        <p id={hintId} style={{ fontFamily: FONT, fontSize: 13, color: 'var(--text-tertiary)', marginTop: 6, lineHeight: 1.4 }}>{hint}</p>
+        <p id={hintId} style={{ fontFamily: FONT, fontSize: 13, color: hintTone === 'nudge' ? 'var(--text-secondary)' : 'var(--text-tertiary)', fontWeight: hintTone === 'nudge' ? 600 : undefined, marginTop: 6, lineHeight: 1.4 }}>{hint}</p>
       ) : null}
       {format && <span id={formatId} className="visually-hidden">{format}</span>}
     </div>

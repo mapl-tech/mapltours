@@ -22,7 +22,7 @@ describe('where the question is put', () => {
   })
 
   test('on every page a visitor browses, the pages that only look like the others included', () => {
-    for (const p of ['/', '/explore', '/transfers', '/experience/dunns-river-falls-climb', '/blog', '/blog/negril-guide', '/help', '/privacy', '/terms', '/giveaway', '/connect', '/saved', '/profile', '/about',
+    for (const p of ['/', '/explore', '/transfers', '/experience/dunns-river-falls-climb', '/blog', '/blog/negril-guide', '/help', '/privacy', '/terms', '/connect', '/saved', '/profile', '/about',
       '/checkouts', '/transfers/checklist', '/bookings', '/gift', '/administrators', '/drivers', '/transfers/confirmed']) {
       expect(consentPromptAllowedOn(p), p).toBe(true)
     }

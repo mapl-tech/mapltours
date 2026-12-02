@@ -4,7 +4,7 @@ import {
   formatWallClock, formatDate, orderKey, legsFor, rederivedPickup,
   readCheckoutAnswer, PAYMENT_NOT_SET_UP,
   DATE_VALUE_FORMAT, DATETIME_VALUE_FORMAT, LEG_TIME_RE, incompleteDateMessage, attentionLine, shiftWallClock,
-  messageOnLeave, reconcileShown,
+  messageOnLeave, reconcileShown, flightLacksAirline, AIRLINE_HINT,
 } from '../../lib/checkout-form'
 import { pickupLeadMinFor } from '../../lib/airport-transfers'
 
@@ -53,6 +53,22 @@ describe('transfer form', () => {
   test('flight numbers are permissive but not empty', () => {
     expect(flightOk('AA1234')).toBe(true); expect(flightOk('521')).toBe(true); expect(flightOk('vs165')).toBe(true)
     expect(flightOk('')).toBe(false); expect(flightOk('AA')).toBe(false); expect(flightOk('12345678901')).toBe(false)
+  })
+
+  // Dec 2 2026: 7 of 36 flight numbers on paid rides were digits only
+  // ("1462"), which no driver can follow. The page asks for the airline; the
+  // rules still take the number, so Pay is never held for it.
+  test('a number with no airline is noticed, and still accepted', () => {
+    for (const v of ['1462', ' 1206 ', '521', '9']) expect(flightLacksAirline(v)).toBe(true)
+    for (const v of ['UA1462', 'ua 1462', 'B6 922', 'AA', '', undefined, null, '1462a']) expect(flightLacksAirline(v)).toBe(false)
+    const min = '2026-10-15T09:00'
+    const legs = { tripType: 'round_trip' as const, fromAirport: true, arrivalAt: '2026-10-16T14:14', arrivalFlight: '1462', departureAt: '2026-10-19T11:50', departureFlight: '1206' }
+    expect(validateTransferForm({ contact, minDateTime: min, legs })).toEqual({})
+  })
+
+  test('the airline hint names two codes and reads as advice', () => {
+    expect(AIRLINE_HINT).toBe("Add the airline's code too, like AA or B6.")
+    expect(AIRLINE_HINT).not.toMatch(/—|error|invalid|must/i)
   })
 })
 

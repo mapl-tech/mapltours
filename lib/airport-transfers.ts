@@ -800,6 +800,27 @@ const TOWN_WORDS = new Set([
 ])
 
 /**
+ * Words that can only mean a town or parish, ours or not. When a guest names
+ * one, a hotel matched by its name alone (the last pass of the search) must
+ * be in that place, so "Holiday Inn Express Kingston" is never offered the
+ * Holiday Inn in Montego Bay. Kept apart from TOWN_WORDS, which also holds
+ * words hotels use in their names ("beach", "bay", "rose hall").
+ */
+const PLACE_NAMES = new Set([
+  'montego', 'ironshore', 'falmouth', 'trelawny', 'duncans', 'hanover', 'lucea', 'hopewell',
+  'negril', 'westmoreland', 'runaway', 'discovery', 'ocho', 'rios', 'oracabessa', 'treasure',
+  'whitehouse', 'bluefields', 'belmont', 'savanna', 'kingston', 'portmore', 'mandeville', 'antonio',
+])
+
+/** Words in a row's name that join, not name: "JOIA Rose Hall by Iberostar", "Jackie's on the Reef". */
+const NAME_JOINERS = new Set(['by', 'on'])
+
+/** A row's own name as words, its bracketed note ("(Falmouth)", "(formerly Hilton Rose Hall)") and filler left out. */
+function nameWords(text: string): string[] {
+  return flatten(text.replace(/\([^)]*\)/g, ' ')).split(' ').filter((w) => w && !STOP_WORDS.has(w) && !NAME_JOINERS.has(w))
+}
+
+/**
  * 3.5 when the name's opening words are exactly what was typed ("s hotel"
  * is S Hotel before it is Sandals), 3 when they merely start with it, else 0.
  */
@@ -877,9 +898,50 @@ export function searchDestinations(query: string, limit = 40): TransferDestinati
     return out
   }
 
+  // Pass 4: the row's name inside what was typed. A guest who pastes the
+  // name from a booking ("Royalton Negril, An Autograph Collection
+  // All-Inclusive Resort") types more than the row carries, and every pass
+  // above needs every typed word in the row: on Dec 1 2026 that query found
+  // nothing, although Royalton Negril is on the card, and the guest priced
+  // her ride through the map instead. Here every word of the row's name or
+  // alias (filler aside) has to be among the typed words, except a town
+  // word, which the guest may leave out; at least two of them have to be
+  // typed, one of them a word of three letters or more that is not a town;
+  // and a place the guest named has to be the row's own. Only the best rows
+  // are kept: the most of the row's own words typed, then the most town
+  // words, then the largest share of its name. So the Hideaway's full name
+  // never also offers the Royalton next door, and "Riu Palace Jamaica,
+  // Montego Bay" is the Riu Palace, not Riu Montego Bay.
+  const contained = () => {
+    const typed = new Set(raw)
+    const places = raw.filter((t) => PLACE_NAMES.has(t))
+    const out: { d: TransferDestination; score: number }[] = []
+    for (const d of DESTINATIONS) {
+      if (d.id.endsWith('-other')) continue
+      if (places.length) {
+        const where = new Set(haystacks(d).weak[0].split(' '))
+        if (!places.every((p) => where.has(p))) continue
+      }
+      let score = 0
+      for (const text of [d.name, NAME_ALIASES[d.id]]) {
+        if (!text) continue
+        const words = nameWords(text)
+        if (!words.every((w) => typed.has(w) || TOWN_WORDS.has(w))) continue
+        const said = words.filter((w) => typed.has(w))
+        const own = said.filter((w) => !TOWN_WORDS.has(w))
+        if (said.length < 2 || !own.some((w) => w.length > 2)) continue
+        score = Math.max(score, own.length * 1000 + (said.length - own.length) * 10 + said.length / words.length)
+      }
+      if (score > 0) out.push({ d, score })
+    }
+    const best = Math.max(0, ...out.map((m) => m.score))
+    return out.filter((m) => m.score === best)
+  }
+
   let pool = exact(raw)
   if (pool.length === 0 && meaningful.length > 0 && meaningful.length < raw.length) pool = exact(meaningful)
   if (pool.length === 0 && meaningful.length > 0) pool = fuzzy(meaningful)
+  if (pool.length === 0 && meaningful.length > 0) pool = contained()
 
   // Name starts with what was typed first, then name-and-parish matches, then
   // places that only matched through their zone's label: "negril" should list
