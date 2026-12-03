@@ -54,8 +54,9 @@ describe('the referral section prints what the program pays', () => {
     expect(said).toContain(`The ${day} of each month, we pay you in US dollars into your own Wise account.`)
   })
 
-  test('Wise’s limit is said where the payout is (owner, Nov 29 2026: "Wise only, said up front")', () => {
-    expect(said).toContain('into your own Wise account. Wise does not offer one to people who live in Jamaica.')
+  test('the payout line names Wise and nothing about where people live (owner, Dec 3 2026: the Jamaica sentence removed)', () => {
+    expect(said).toContain('we pay you in US dollars into your own Wise account.')
+    expect(said).not.toMatch(/Wise does not offer|live in Jamaica/i)
   })
 
   test('when a booking counts, as the terms say', () => {

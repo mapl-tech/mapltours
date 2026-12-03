@@ -45,9 +45,9 @@ export default function ReferralInvite(p: ReferralInviteProps) {
             </li>
             <li className="mapl-body" style={s.step}>Your guests get {p.discountPercent} off airport rides and tours with your code.</li>
             <li className="mapl-body" style={s.step}>You earn {p.commissionPercent} of what they pay, once their trip has happened.</li>
-            {/* Wise's limit said up front (owner, Nov 29 2026), so nobody finds out at the payout step. */}
+            {/* Wise only (owner, Nov 29 2026). The line that Wise offers no account to people living in Jamaica came off on Dec 3 2026, on the owner's word. */}
             <li className="mapl-body" style={s.step}>
-              We pay you on the 1st of each month, free, into your Wise US-dollar account. Wise does not offer one to people who live in Jamaica.
+              We pay you on the 1st of each month, free, into your Wise US-dollar account.
             </li>
           </ul>
         </Section>

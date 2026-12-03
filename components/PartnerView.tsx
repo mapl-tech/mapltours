@@ -684,8 +684,8 @@ export default function PartnerView({ experienceCount, placeCount, referral }: {
                 </div>
                 <div>
                   <dt>The {ordinal(referral.payoutDay)}</dt>
-                  {/* Wise's limit said where the payout is (owner, Nov 29 2026, "Wise only, said up front"): nobody should find out at the payout step. */}
-                  <dd>of each month, we pay you in US dollars into your own Wise account. Wise does not offer one to people who live in Jamaica.</dd>
+                  {/* Wise only (owner, Nov 29 2026). The line that Wise offers no account to people living in Jamaica came off on Dec 3 2026, on the owner's word. */}
+                  <dd>of each month, we pay you in US dollars into your own Wise account.</dd>
                 </div>
               </dl>
               <p className="partner-ref-foot">
