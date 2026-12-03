@@ -220,6 +220,20 @@ describe('the type-ahead forgives what phones produce', () => {
     expect(ids('silver sands')).toContain('falmouth-other')
   })
 
+  test('Serenity Cove Resorts (listed Dec 3 2026) is found by name and costs what Riu Ocho Rios does', () => {
+    for (const q of ['Serenity Cove', 'serenity cove resorts', 'Serenity Cove Resorts, Mammee Bay Road, Ocho Rios, Jamaica']) {
+      expect(searchDestinations(q)[0]?.id, q).toBe('serenity-cove-resorts')
+    }
+    expect(ids('mammee bay')).toContain('serenity-cove-resorts')
+    for (const trip of ['one_way', 'round_trip'] as const) {
+      for (let pax = 1; pax <= 8; pax++) {
+        expect(getTransferPrice('serenity-cove-resorts', trip, pax), `${trip}, ${pax}`).toBe(getTransferPrice('riu-ocho-rios', trip, pax))
+      }
+    }
+    expect(getTransferPrice('serenity-cove-resorts', 'one_way', 4)).toBe(108)
+    expect(getTransferPrice('serenity-cove-resorts', 'round_trip', 4)).toBe(194)
+  })
+
   test('a villa or Airbnb guest is offered the area rows', () => {
     for (const q of ['airbnb', 'villa', 'private villa', 'apartment']) {
       const r = searchDestinations(q)

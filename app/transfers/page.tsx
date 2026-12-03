@@ -175,8 +175,8 @@ function buildStructuredData() {
       itemListElement: DESTINATIONS.map((d) => {
         const ow = getTransferPrice(d.id, 'one_way')
         const rt = getTransferPrice(d.id, 'round_trip')
-        // Kept deliberately lean: 199 entries, so every field here is paid
-        // for 199 times and again in the RSC payload. `price` is the one-way
+        // Kept deliberately lean: 200 entries, so every field here is paid
+        // for 200 times and again in the RSC payload. `price` is the one-way
         // fare (the figure people compare on) and the round trip rides in a
         // single extra spec rather than an array of two. The per-vehicle
         // 1-4 passenger term is stated once on the service above rather than

@@ -15,7 +15,7 @@ import {
 /**
  * Every fare from MBJ, per hotel, as one compact fare finder.
  *
- * The 199 fares are published here so Google, AI assistants and anyone
+ * The 200 fares are published here so Google, AI assistants and anyone
  * comparing on a phone can read them, and so the checkout price can never
  * drift from what is advertised: every number comes from getTransferPrice,
  * the function the checkout prices with.

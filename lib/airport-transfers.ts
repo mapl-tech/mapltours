@@ -286,6 +286,13 @@ export const DESTINATIONS: TransferDestination[] = [
   { id: 'runaway-bay-other', name: 'Other hotel or villa, Runaway Bay / Discovery Bay', parish: 'St. Ann', zone: 'D', baseRate: 90, estimated: true },
 
   // Zone E, Ocho Rios & the north-east
+  // Added Dec 3 2026 on the owner's word ("add it to our list"), after the
+  // resort asked to send its guests to us. It is 254 m from Riu Ocho Rios
+  // (Google Places, Dec 3), and the place finder already priced it as Riu, so
+  // it takes Riu's quoted rate rather than the zone's top band: listing it by
+  // name changes nothing a guest pays or Collin is paid. Estimated until he
+  // confirms it. Not in OpenStreetMap, so it has no point (transfer-points).
+  { id: 'serenity-cove-resorts', name: 'Serenity Cove Resorts, Ocho Rios', parish: 'St. Ann', zone: 'E', baseRate: 90, estimated: true },
   { id: 'ocho-rios-other', name: 'Other hotel or villa, Ocho Rios', parish: 'St. Ann', zone: 'E', baseRate: 110, estimated: true },
   { id: 'st-mary-other', name: 'Other hotel or villa, Oracabessa / Port Maria', parish: 'St. Mary', zone: 'E', baseRate: 120, estimated: true },
   { id: 'treasure-beach-other', name: 'Other hotel or villa, Treasure Beach', parish: 'St. Elizabeth', zone: 'E', baseRate: 130, estimated: true },

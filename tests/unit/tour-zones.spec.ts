@@ -25,14 +25,15 @@ describe('the zones', () => {
 describe('every transfer hotel has a deliberate zone', () => {
   const zoneOf = (id: string) => zoneOfDestination(DESTINATIONS.find((d) => d.id === id)!)
 
-  test('by transfer zone and parish, all 199 accounted for', () => {
+  test('by transfer zone and parish, all 200 accounted for', () => {
     const counts: Record<string, number> = {}
     for (const d of DESTINATIONS) {
       const z = zoneOfDestination(d) ?? 'none'
       counts[z] = (counts[z] ?? 0) + 1
     }
-    expect(DESTINATIONS).toHaveLength(199)
-    expect(counts).toEqual({ montego_bay: 59, trelawny: 11, lucea: 4, negril: 70, runaway_bay: 13, ocho_rios: 32, none: 10 })
+    expect(DESTINATIONS).toHaveLength(200)
+    expect(counts).toEqual({ montego_bay: 59, trelawny: 11, lucea: 4, negril: 70, runaway_bay: 13, ocho_rios: 33, none: 10 })
+    expect(zoneOfDestination(DESTINATIONS.find((d) => d.id === 'serenity-cove-resorts')!)).toBe('ocho_rios')
   })
 
   test('the hotels the parish rule alone would place wrong', () => {

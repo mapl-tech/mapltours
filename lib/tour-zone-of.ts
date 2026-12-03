@@ -4,7 +4,7 @@
  * tour email all call zoneOfPickup, so the zone a guest is quoted is the zone
  * checkout charges.
  *
- * Kept apart from lib/tour-zones because it reads the 199 transfer hotels;
+ * Kept apart from lib/tour-zones because it reads the 200 transfer hotels;
  * the catalog, which every page loads, only needs the zone names.
  */
 import { DESTINATIONS, type TransferDestination } from './airport-transfers'
