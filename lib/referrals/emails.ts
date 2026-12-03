@@ -4,6 +4,9 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import ReferralInvite from '@/emails/ReferralInvite'
 import ReferralPayoutAccount from '@/emails/ReferralPayoutAccount'
 import ReferralPaid from '@/emails/ReferralPaid'
+import ReferralNews from '@/emails/ReferralNews'
+import ReferralStatement from '@/emails/ReferralStatement'
+import type { NewsPlan, StatementPlan } from './digest'
 import { siteUrl, supportEmail } from '@/emails/_Layout'
 import { sendEmail } from '@/lib/email/send'
 import { opsRecipients } from '@/lib/payouts/notify'
@@ -13,7 +16,8 @@ import { jamaicaDay } from '@/lib/payouts/business-days'
 
 /**
  * The referral program's emails, in the site's letterhead (emails/_Layout):
- * the invitation, the payout-account notice and the payout notice. Each goes
+ * the invitation, the payout-account notice, the payout notice, the weekly
+ * news and the monthly statement (lib/referrals/digest). Each goes
  * to the referrer alone with the operations inbox on BCC (never a CC), so the
  * owner holds the same paper trail; a test goes to the one address typed,
  * with "[Test]" before the subject and nobody copied.
@@ -111,6 +115,72 @@ export async function sendPaidNotice(
     tags: [{ name: 'type', value: 'referral_paid' }],
     idempotencyKey: `referral-paid/${p.payoutId}`,
     timeoutMs: 3000,
+  })
+  return !!res.ok
+}
+
+/** The weekly news (lib/referrals/digest newsFor): what an email of it says, for a send or a preview. */
+export function newsEmail(p: NewsPlan) {
+  return {
+    subject: p.subject,
+    react: createElement(ReferralNews, {
+      firstName: firstNameOf(p.referrer.name),
+      headline: p.subject,
+      lines: p.lines,
+      coming: p.coming ? { total: p.coming.total, sentence: p.coming.sentence, needsAccount: p.coming.needsAccount } : null,
+      pageUrl: pageUrl(),
+      supportEmail: supportEmail(),
+      preheader: p.preheader,
+    }),
+  }
+}
+
+/** The monthly statement (lib/referrals/digest statementFor), for a send or a preview. */
+export function statementEmail(p: StatementPlan) {
+  return {
+    subject: p.subject,
+    react: createElement(ReferralStatement, {
+      firstName: firstNameOf(p.referrer.name),
+      monthLabel: p.monthLabel,
+      bookings: p.bookings,
+      commission: usd(p.commissionCents),
+      paidInMonth: usd(p.paidInMonthCents),
+      sentToday: p.sentTodayCents > 0 ? usd(p.sentTodayCents) : null,
+      lines: p.lines,
+      coming: p.coming ? { total: p.coming.total, sentence: p.coming.sentence, needsAccount: p.coming.needsAccount } : null,
+      pageUrl: pageUrl(),
+      supportEmail: supportEmail(),
+      preheader: p.preheader,
+    }),
+  }
+}
+
+/** Sends the weekly news, once per partner and day (the Resend key), with the operations inbox on BCC. */
+export async function sendNews(p: NewsPlan): Promise<boolean> {
+  const m = newsEmail(p)
+  const res = await sendEmail({
+    to: p.referrer.email,
+    bcc: bccOps(p.referrer.email),
+    subject: m.subject,
+    react: m.react,
+    tags: [{ name: 'type', value: 'referral_news' }],
+    idempotencyKey: p.key,
+    timeoutMs: 3500,
+  })
+  return !!res.ok
+}
+
+/** Sends the monthly statement, once per partner and month (the Resend key), with the operations inbox on BCC. */
+export async function sendStatement(p: StatementPlan): Promise<boolean> {
+  const m = statementEmail(p)
+  const res = await sendEmail({
+    to: p.referrer.email,
+    bcc: bccOps(p.referrer.email),
+    subject: m.subject,
+    react: m.react,
+    tags: [{ name: 'type', value: 'referral_statement' }],
+    idempotencyKey: p.key,
+    timeoutMs: 3500,
   })
   return !!res.ok
 }
