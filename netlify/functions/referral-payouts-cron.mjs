@@ -2,11 +2,14 @@
  * Daily at 14:45 UTC (09:45 in Jamaica): referral payouts by Wise
  * (app/api/referrals/payouts/route.ts). Built Nov 26 2026.
  *
- * Each run pays every referrer the commissions whose payout day has come: the
- * Monday after the guest's trip (and after the 48-hour cancellation window).
- * It runs every day so a Monday that fails is caught up on the Tuesday; on
- * other days it usually has nothing to pay. 15 minutes after the driver
- * payouts (driver-payouts-cron.mjs), so the two never share a minute.
+ * Each run pays every referrer the commissions whose payout day has come. A
+ * commission is payable from the later of the Jamaica day after the trip ends
+ * and the close of the 48-hour cancellation window (payableAt), and is paid by
+ * the first monthly run on the 1st at or after that (payoutDayFor,
+ * PAYOUT_DAY_OF_MONTH in lib/referrals/rules; monthly since Nov 28 2026, every
+ * Monday before). It runs every day so a 1st that fails is caught up on the
+ * 2nd; on other days it usually has nothing to pay. 15 minutes after the
+ * driver payouts (driver-payouts-cron.mjs), so the two never share a minute.
  *
  * Inert until launch: unless REFERRAL_PAYOUTS_ENABLED is exactly '1' this
  * function does not even call the route (a dry run is asked for by hand:
