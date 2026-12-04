@@ -4872,50 +4872,108 @@ html:has(.adm-toast) { scroll-padding-bottom: 96px; }
 /* A coupon just made glows once, then settles. */
 @keyframes admNew { from { background-color: var(--adm-warn-bg); border-color: #C9A94E; } to { background-color: #fff; border-color: var(--adm-hairline); } }
 .adm-cp.is-new, .adm-ref-card.is-new { animation: admNew 2.4s var(--ease-out) both; }
-/* The referral desk's partner card (components/admin/ReferralDesk; Nov 28 2026): where they are in set-up, in four
-   steps (two by two in a narrow card, a row from 40rem), their money in one strip, then each part of the record as
-   its own disclosure. The card is the container (.adm-card), so the layout follows the card, not the window. */
-.adm-ref-steps { list-style: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-@container (min-width: 40rem) { .adm-ref-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.adm-ref-steps > li { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: start; align-content: start; gap: 2px 8px; min-width: 0; padding: 10px 12px; border: 1px solid var(--adm-hairline); border-radius: var(--r-md); background: var(--adm-panel); }
+/* The referral desk's partner list (components/admin/ReferralDesk; Dec 3 2026, owner: "This section needs to look
+   better, it is very long"). Each partner is one closed row, a heading holding one native button as a booking card
+   is: who they are, how far set-up has got and what they are owed, read without opening anything. It opens, one
+   partner at a time, on their record. The card is the container (.adm-card), so the row lays out by the card. */
+.adm-ref-card { overflow: hidden; scroll-margin-top: 16px; }
+/* The heading around each row's button adds structure, not style. */
+.adm-ref-h { margin: 0; font: inherit; letter-spacing: inherit; text-wrap: inherit; }
+.adm-ref-head {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who chev" "side chev";
+  align-items: start; column-gap: 12px; row-gap: 4px;
+  width: 100%; padding: 16px; border: none; background: none; color: inherit; text-align: left; cursor: pointer;
+  font-family: inherit; transition: background-color var(--dur-fast) var(--ease-out);
+}
+.adm-ref-head:active { background: var(--adm-panel); }
+/* Hover only where there is a pointer that hovers: on a phone the shade would stay on the row after the tap. */
+@media (hover: hover) { .adm-ref-head:hover { background: var(--adm-panel); } }
+/* The card clips its overflow, so the site's ring (2px outside) would show only in part: here it is drawn inside the card's edge. */
+.adm-ref-head:focus-visible { outline-offset: -4px; border-radius: calc(var(--r-lg) - 1px); }
+.adm-ref-who { grid-area: who; display: grid; gap: 4px; min-width: 0; }
+.adm-ref-name-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.adm-ref-name { font-size: var(--adm-fs-h3); font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; overflow-wrap: anywhere; }
+.adm-ref-badges { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.adm-ref-sub { font-size: var(--adm-fs-body); line-height: 1.45; color: var(--adm-soft); overflow-wrap: anywhere; }
+.adm-ref-state { display: flex; align-items: baseline; gap: 8px; font-size: var(--adm-fs-meta); line-height: 1.45; color: var(--adm-soft); font-variant-numeric: tabular-nums; }
+.adm-ref-state.is-warn { color: var(--adm-warn); font-weight: 600; }
+/* Set-up as four short bars, full once set up; the words beside it say the same, so it is hidden from assistive tech.
+   An empty bar keeps the fields' 3:1 edge (WCAG 1.4.11); a full one is the ok green. */
+.adm-ref-meter { flex: 0 0 auto; display: inline-flex; gap: 3px; transform: translateY(-1px); }
+.adm-ref-meter > i { width: 12px; height: 6px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--adm-edge); }
+.adm-ref-meter > i.is-on { background: var(--adm-ok); box-shadow: none; }
+/* What they are owed: under the name in a narrow card, at the right of a wide one. */
+.adm-ref-side { grid-area: side; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; }
+.adm-ref-owed { font-size: var(--adm-fs-h3); font-weight: 800; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.adm-ref-owed-w { font-size: var(--adm-fs-meta); font-weight: 600; letter-spacing: 0; color: var(--adm-soft); }
+.adm-ref-next { font-size: var(--adm-fs-meta); line-height: 1.45; color: var(--adm-soft); font-variant-numeric: tabular-nums; }
+.adm-ref-next.is-held { color: var(--adm-warn); font-weight: 600; }
+.adm-ref-chev { grid-area: chev; align-self: start; margin-top: 2px; color: var(--adm-faint); transition: transform var(--adm-open) var(--ease-out); }
+.adm-ref-card.is-open .adm-ref-chev { transform: rotate(90deg); }
+@container (min-width: 40rem) {
+  .adm-ref-head { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "who side chev"; align-items: center; column-gap: 24px; padding: 16px 24px; }
+  .adm-ref-side { display: grid; gap: 2px; justify-items: end; text-align: right; }
+  .adm-ref-chev { align-self: center; margin-top: 0; }
+}
+/* The record eases open and shut (grid rows 0fr to 1fr) and, while shut, is hidden from everyone: visibility flips
+   once the height is gone. The content fades with the height, chevron and panel on one clock. */
+.adm-ref-panel { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows var(--adm-open) var(--ease-out), visibility 0s linear var(--adm-open); }
+.adm-ref-card.is-open .adm-ref-panel { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows var(--adm-open) var(--ease-out), visibility 0s; }
+.adm-ref-clip { min-height: 0; overflow: hidden; opacity: 0; transition: opacity var(--adm-open) var(--ease-out); }
+.adm-ref-card.is-open .adm-ref-clip { opacity: 1; }
+/* Inside the record: 16px between its blocks, 8px inside a block. */
+/* 8px over the first link, so the row's button and the record's first control are never closer than 8px. */
+.adm-ref-body { display: grid; gap: 16px; padding: 8px 16px 16px; border-top: 1px solid var(--adm-hairline); }
+@container (min-width: 40rem) { .adm-ref-body { padding: 8px 24px 24px; } }
+.adm-ref-fact { font-size: var(--adm-fs-body); line-height: 1.45; color: var(--adm-soft); font-variant-numeric: tabular-nums; }
+/* Set-up, while a step is missing: four steps in a row on a wide card, two by two on a narrow one, no boxes. */
+.adm-ref-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: 12px 16px; max-width: 52rem; }
+.adm-ref-steps > li { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: start; align-content: start; gap: 0 8px; min-width: 0; }
 .adm-ref-mark { grid-row: span 2; width: 20px; height: 20px; margin-top: 1px; display: grid; place-items: center; border: 2px solid var(--adm-edge); border-radius: 50%; color: #fff; }
-.adm-ref-steps > .is-done { background: #fff; }
 .adm-ref-steps > .is-done .adm-ref-mark { background: var(--adm-ok); border-color: var(--adm-ok); }
-.adm-ref-steps > .is-warn { background: var(--adm-warn-bg); border-color: rgba(122, 79, 0, 0.3); }
 .adm-ref-steps > .is-warn .adm-ref-mark { border-color: var(--adm-warn); }
 .adm-ref-step-name { font-size: var(--adm-fs-body); font-weight: 700; line-height: 1.3; }
 .adm-ref-step-note { font-size: var(--adm-fs-meta); line-height: 1.35; color: var(--adm-soft); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .adm-ref-steps > .is-warn .adm-ref-step-note { color: var(--adm-warn); font-weight: 600; }
-/* The money strip: hairlines are the gaps showing the border colour; the next payout spans the strip in a narrow card. */
-.adm-ref-money { margin: 20px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--adm-hairline); border: 1px solid var(--adm-hairline); border-radius: var(--r-md); overflow: hidden; }
-.adm-ref-money > div { position: relative; min-width: 0; padding: 10px 12px; background: #fff; }
+/* The money strip, once there is money: hairlines are the gaps showing the border colour; the next payout spans
+   the strip in a narrow card and leads it in a wide one. */
+.adm-ref-money { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--adm-hairline); border: 1px solid var(--adm-hairline); border-radius: var(--r-md); overflow: hidden; }
+.adm-ref-money > div { position: relative; min-width: 0; padding: 12px; background: #fff; }
 /* A figure an action just changed: a gold wash that fades (opacity only); held still, then gone, under reduced motion. */
 .adm-ref-money > .is-moved::after { content: ''; position: absolute; inset: 0; background: rgba(201, 169, 78, 0.2); pointer-events: none; }
 @keyframes admRefFade { from { opacity: 1; } to { opacity: 0; } }
 @media (prefers-reduced-motion: no-preference) { .adm-ref-money > .is-moved::after { animation: admRefFade 2.4s var(--ease-out) forwards; } }
 .adm-ref-money > :first-child { grid-column: 1 / -1; }
 @container (min-width: 40rem) {
-  .adm-ref-money { grid-template-columns: 1.6fr repeat(4, minmax(0, 1fr)); }
+  .adm-ref-money { grid-template-columns: 1.6fr repeat(3, minmax(0, 1fr)); }
   .adm-ref-money > :first-child { grid-column: auto; }
 }
 .adm-ref-money dt { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--adm-faint); }
 .adm-ref-money dd { margin: 2px 0 0; font-size: var(--adm-fs-ui); font-weight: 700; line-height: 1.35; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .adm-ref-money > .is-held dd { color: var(--adm-warn); }
 .adm-ref-money-sub { display: block; font-size: var(--adm-fs-meta); font-weight: 500; color: var(--adm-soft); }
-/* Each part of the record, a 48px row that opens on its own; the chevron is drawn and turns. */
-.adm-ref-more { margin-top: 16px; border-top: 1px solid var(--adm-hairline); }
-.adm-ref-sec { border-bottom: 1px solid var(--adm-hairline); }
-.adm-ref-sec:last-child { border-bottom: 0; }
-.adm-ref-sec > summary { display: flex; align-items: center; gap: 8px; min-height: 48px; list-style: none; cursor: pointer; font-size: var(--adm-fs-ui); font-weight: 700; color: var(--adm-ink); border-radius: var(--r-sm); }
+/* Each part of the record, a 48px row that opens on its own; the chevron is drawn and turns. Parts with nothing in
+   them are named together on one quiet row that opens nothing. */
+.adm-ref-more { border-top: 1px solid var(--adm-hairline); }
+.adm-ref-sec, .adm-ref-none { border-bottom: 1px solid var(--adm-hairline); }
+/* 44px rows with 4px of air above and below, so two rows' targets are 8px apart (a tap never lands on the wrong part). */
+.adm-ref-sec { padding: 4px 0; }
+/* A part opened from "Needs a look" is scrolled to with room around it. */
+.adm-ref-sec { scroll-margin: 16px 0; }
+.adm-ref-sec > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 8px; margin: 0 -8px; list-style: none; cursor: pointer; font-size: var(--adm-fs-ui); font-weight: 700; color: var(--adm-ink); border-radius: var(--r-sm); }
 .adm-ref-sec > summary::-webkit-details-marker { display: none; }
-.adm-ref-sec > summary::after { content: ''; flex: 0 0 auto; width: 8px; height: 8px; margin: 0 6px 4px auto; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform var(--adm-open) var(--ease-out); }
-.adm-ref-sec[open] > summary::after { margin-bottom: -4px; transform: rotate(-135deg); }
-.adm-ref-sec > summary:hover { background: var(--adm-panel); }
+/* The row's chevron, smaller: right while shut, down while open, as the partner's own row. */
+.adm-ref-sec-chev { flex: 0 0 auto; margin: 0 2px 0 auto; color: var(--adm-faint); transition: transform var(--adm-open) var(--ease-out); }
+.adm-ref-sec[open] > summary .adm-ref-sec-chev { transform: rotate(90deg); }
+.adm-ref-sec > summary:active { background: var(--adm-panel); }
+@media (hover: hover) { .adm-ref-sec > summary:hover { background: var(--adm-panel); } }
 .adm-ref-sec-in { padding: 4px 0 20px; }
+.adm-ref-none { display: flex; align-items: center; min-height: 52px; font-size: var(--adm-fs-ui); line-height: 1.4; color: var(--adm-faint); }
 .adm-ref-jump { display: inline-flex; align-items: center; min-height: 44px; margin-top: 2px; font-size: var(--adm-fs-body); }
-/* Blocks of the card are carried apart by space: 8px inside a block, 20px between blocks. */
-.adm-ref-actions { margin-top: 20px; }
-.adm-ref-ask { margin-top: 12px; }
+/* The state changes come last; the one that cannot be undone sits apart at the end of the row. */
+.adm-ref-actions { margin: 0; }
+.adm-ref-danger { margin-left: auto; }
+/* Inside a part of the record: 8px within a block, 20px between blocks. */
 .adm-ref-block { margin-top: 20px; }
 .adm-ref-under { margin-top: 8px; }
 .adm-ref-gap { margin-top: var(--adm-gap); }
@@ -4933,16 +4991,14 @@ html:has(.adm-toast) { scroll-padding-bottom: 96px; }
 .adm-ref-rate { align-items: flex-end; }
 .adm-ref-rate-field { flex: 0 1 10rem; }
 .adm-ref-rate-help { flex-basis: 100%; margin-top: 0; }
-/* A partner who is fully set up: one quiet line instead of the four steps. */
-.adm-ref-ready { margin: 20px 0 0; display: flex; align-items: flex-start; gap: 8px; font-size: var(--adm-fs-body); line-height: 1.45; }
-.adm-ref-ready strong { font-weight: 700; }
-.adm-ref-mark--on { flex: 0 0 20px; background: var(--adm-ok); border-color: var(--adm-ok); }
 /* The strip's labels, the most-read small text on the card, one step larger on a phone or touch screen. */
 @media (max-width: 37.5rem), (pointer: coarse) { .adm-ref-money dt { font-size: 0.8125rem; } }
 /* A section's content settles in when it opens (shutting is instant). */
 @keyframes admRefOpen { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: no-preference) { .adm-ref-sec[open] > .adm-ref-sec-in { animation: admRefOpen var(--adm-open) var(--ease-out) both; } }
-@media (prefers-reduced-motion: reduce) { .adm-ref-sec > summary::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .adm-ref-sec-chev, .adm-ref-head, .adm-ref-chev, .adm-ref-panel, .adm-ref-clip { transition: none; }
+}
 
 /* ── Admin: gift cards (components/admin/GiftCardDesk.tsx) ──
    Search first; each card leads with its code, its state and what is left,

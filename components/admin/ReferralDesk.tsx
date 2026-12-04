@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
+import { ChevronRight } from 'lucide-react'
 import { useResultNote, CopyButton } from '@/components/admin/AdminUi'
 import Segmented from '@/components/admin/Segmented'
 import type { AdminReferrerView, EarningView, PayoutView, CodeView } from '@/lib/referrals/ledger'
@@ -15,6 +16,12 @@ import { DEFAULT_COMMISSION_PERCENT, MAX_COMMISSION_PERCENT, REFERRAL_DISCOUNT_P
  * a rate, hold a code, not count a booking, or mark a payout problem
  * resolved. Every change goes through /api/admin/referrals and answers with
  * the whole view again, so nothing on the page is a guess.
+ *
+ * The list is read closed (owner, Dec 3 2026: "This section needs to look
+ * better, it is very long"): each partner is one row that says who they are,
+ * how far set-up has got, what they are owed and whether anything needs a
+ * look, and it opens on their record, one partner at a time, as a booking
+ * card does on the Bookings list.
  */
 
 type AdminView = { referrers: AdminReferrerView[]; totals: { active: number; invited: number; paused: number; liveCodes: number; bookings: number; earnedCents: number; paidCents: number; owedCents: number } }
@@ -94,9 +101,12 @@ export default function ReferralDesk({ initial, payoutsOn }: { initial: AdminVie
   const shown = filtering && show !== 'all' ? live.filter((r) => r.status === show) : live
   const countOf = (s: string) => live.filter((r) => r.status === s).length
   const attention = live.flatMap((r) => r.attention.map((a) => ({ who: r.name, text: a, id: r.id, about: aboutOf(a) })))
-  // "Needs a look" takes the admin to the card and opens the part it is about, with the card's name focused.
+  // One partner open at a time, as on the Bookings list, so the list stays a list.
+  const [openId, setOpenId] = useState<string | null>(null)
+  const toggle = (id: string) => setOpenId((o) => (o === id ? null : id))
+  // "Needs a look" opens that partner on the part it is about, with their row focused.
   const [opened, setOpened] = useState<{ id: string; about: 'bookings' | 'payouts'; n: number } | null>(null)
-  const goTo = (id: string, about: 'bookings' | 'payouts') => { setShow('all'); setOpened((o) => ({ id, about, n: (o?.n ?? 0) + 1 })) }
+  const goTo = (id: string, about: 'bookings' | 'payouts') => { setShow('all'); setOpenId(id); setOpened((o) => ({ id, about, n: (o?.n ?? 0) + 1 })) }
 
   // A referrer just invited: the form closes, focus goes to their card, and it glows once (as a new coupon does).
   const [justAdded, setJustAdded] = useState<string | null>(null)
@@ -171,13 +181,16 @@ export default function ReferralDesk({ initial, payoutsOn }: { initial: AdminVie
           <p className="adm-empty">No {show} referrers.</p>
         ) : (
           <ul className="adm-list">
-            {shown.map((r) => <ReferrerCard key={r.id} r={r} busy={busy} run={run} report={setNote} isNew={justAdded === r.id} open={opened?.id === r.id ? opened : null} onOpened={() => setOpened(null)} />)}
+            {shown.map((r) => (
+              <ReferrerCard key={r.id} r={r} busy={busy} run={run} report={setNote} isNew={justAdded === r.id}
+                expanded={openId === r.id} onToggle={() => toggle(r.id)} jump={opened?.id === r.id ? opened : null} onJumped={() => setOpened(null)} />
+            ))}
           </ul>
         )}
         {removed.length > 0 && (
           <details className="adm-details adm-ref-gap">
             <summary>Removed ({removed.length})</summary>
-            <ul className="adm-list">{removed.map((r) => <ReferrerCard key={r.id} r={r} busy={busy} run={run} report={setNote} />)}</ul>
+            <ul className="adm-list">{removed.map((r) => <ReferrerCard key={r.id} r={r} busy={busy} run={run} report={setNote} expanded={openId === r.id} onToggle={() => toggle(r.id)} />)}</ul>
           </details>
         )}
       </section>
@@ -328,19 +341,46 @@ function followCard(elementId: string) {
 type Run = (key: string, m: 'POST' | 'PATCH', b: Record<string, unknown>) => Promise<Api>
 type Report = (n: { text: string; bad?: boolean; quiet?: boolean } | null) => void
 
-function ReferrerCard({ r, busy, run, report, isNew = false, open = null, onOpened }: { r: AdminReferrerView; busy: string | null; run: Run; report: Report; isNew?: boolean; open?: { about: 'bookings' | 'payouts'; n: number } | null; onOpened?: () => void }) {
-  const id = useId()
+type Jump = { about: 'bookings' | 'payouts'; n: number }
+
+/** A part of the record's chevron: the row's own, so every disclosure on the card points and turns the same way. */
+const SecChev = () => <ChevronRight className="adm-ref-sec-chev" size={18} strokeWidth={2.25} aria-hidden />
+
+/** "codes, bookings or payouts": a short list as a sentence says it. */
+const orList = (words: string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}`)
+
+// Exported for tests/unit/referral-desk.spec.tsx.
+export function ReferrerCard({ r, busy, run, report, isNew = false, expanded, onToggle, jump = null, onJumped }: {
+  r: AdminReferrerView; busy: string | null; run: Run; report: Report; isNew?: boolean
+  /** Open on the whole record. The desk keeps one partner open at a time. */
+  expanded: boolean; onToggle: () => void
+  /** Sent here from "Needs a look": open that part of the record, with the partner's row focused. */
+  jump?: Jump | null; onJumped?: () => void
+}) {
+  const uid = useId()
+  const ids = { panel: `${uid}-panel`, name: `${uid}-name`, badges: `${uid}-badges`, desc: `${uid}-desc`, rate: `${uid}-rate`, note: `${uid}-note` }
+  // The row's button carries the id the "Needs a look" links, the invite and pause/resume focus.
+  const headId = `referrer-${r.id}-h`
   const [confirm, setConfirm] = useState<'remove' | 'pause' | null>(null)
+  // The button that asked hides while its question is open; "Keep as is" gives it focus back.
+  const [askedFrom, setAskedFrom] = useState<'remove' | 'pause' | null>(null)
+  const ask = (what: 'remove' | 'pause') => { setAskedFrom(null); setConfirm(what) }
+  const keep = () => { setAskedFrom(confirm); setConfirm(null) }
   const [rate, setRate] = useState(String(r.percent))
   const [note, setNote] = useState(r.note ?? '')
   const cardRef = useRef<HTMLLIElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
   const bookingsRef = useRef<HTMLDetailsElement>(null)
   const payoutsRef = useRef<HTMLDetailsElement>(null)
+  const jumping = useRef(false)
+  // The record is built the first time it opens and kept after, so a long list carries only its rows.
+  const [built, setBuilt] = useState(expanded)
+  useEffect(() => { if (expanded) setBuilt(true) }, [expanded])
   const [cls, label] = STATUS_BADGE[r.status]
   const k = (a: string) => `${r.id}:${a}`
   const isBusy = !!busy
   const n = r.next
-  // Nothing due is said as that, whatever would hold a payout (the steps above say what is missing); a sum that
+  // Nothing due is said as that, whatever would hold a payout (the steps say what is missing); a sum that
   // is due but held says what holds it.
   const held = n.amountCents > 0 && !!n.block
   const nextText =
@@ -376,9 +416,52 @@ function ReferrerCard({ r, busy, run, report, isNew = false, open = null, onOpen
   const doneCount = steps.filter((s) => s.done).length
   const setUp = !!r.acceptedAt && hasCode && !!r.account
 
+  /* ── The closed row: read without opening anything ── */
+  const attn = r.attention.length
+  // Short phrases hold together (no-break spaces) and a line breaks after a separator, never before one, so a
+  // phone never strands "4567" or "yet" on a line of its own.
+  const NB = '\u00a0'
+  const lineOf = (parts: (string | null | false)[]) => parts.filter((x): x is string => !!x)
+  const subParts = lineOf([r.business, `earns${NB}${percentText(r.percent)}`, r.totals.bookings > 0 && `${r.totals.bookings}${NB}booking${r.totals.bookings === 1 ? '' : 's'}`])
+  const rowCodes = [liveCodes ? `${liveCodes}${NB}live${NB}code${liveCodes === 1 ? '' : 's'}` : '', pausedCodes ? `${pausedCodes}${NB}paused` : ''].filter(Boolean).join(', ')
+  const missing = !hasCode && !r.account ? `no code or Wise account${NB}yet` : !hasCode ? `no code${NB}yet` : `no Wise account${NB}yet`
+  const progress = `Set-up${NB}${doneCount}${NB}of${NB}4`
+  // Set up names its codes and the account; otherwise the step it is stuck on, which is what the owner chases.
+  const stateParts = setUp && r.account
+    ? ['Set up', rowCodes, `Wise${NB}ending${NB}${r.account.last4}${r.account.onHold && r.account.holdUntil ? `, held${NB}until${NB}${dayOf(r.account.holdUntil)}` : ''}`]
+    : !r.acceptedAt
+      ? [progress, r.inviteSentAt ? `invitation sent ${dayOf(r.inviteSentAt)}, not signed in${NB}yet` : `the invitation has not gone${NB}yet`]
+      : [progress, missing]
+  const stateWarn = steps[0].warn
+  const owed = r.totals.owedCents
+  // What they are owed and when it goes, or what holds it; with nothing owed, what has been paid.
+  const nextShort =
+    n.amountCents <= 0 ? `Nothing due ${shortDay(n.day)}`
+    : n.block === 'paused' ? 'Held while paused'
+    : n.block === 'no_account' ? 'Held: no Wise account yet'
+    : n.block === 'account_hold' ? `Held: new account, from ${shortDay(n.holdUntilDay ?? n.day)}`
+    : n.block === 'earlier_payout' ? 'Held: an earlier payout is not settled'
+    : n.block === 'below_minimum' ? 'Under US$1, waits a month'
+    : n.amountCents === owed ? `Next payout ${shortDay(n.day)}`
+    : `${usd(n.amountCents)} on ${shortDay(n.day)}`
+  const side = owed > 0
+    ? { figure: usd(owed), word: 'owed', line: nextShort, warn: held }
+    : r.totals.paidCents > 0 ? { figure: usd(r.totals.paidCents), word: 'paid', line: 'Nothing owed', warn: false }
+    : null
+  const sideEmpty = r.earnings.length ? 'Nothing owed' : 'No bookings yet'
+  // What a screen reader hears after the name: the row's three lines as sentences (the dots between parts are for
+  // the eye; spoken, they are commas), from the very parts the row shows.
+  const description = [subParts.join(', '), stateParts.join(', '), side ? `${side.figure} ${side.word}, ${side.line}` : sideEmpty].join('. ')
+
+  /* ── The open record ── */
+  // Only the parts with something in them open; the empty ones are named in one line, so nothing is opened to find nothing.
+  const hasMoney = r.earnings.length > 0 || r.payouts.length > 0
+  const notCounted = r.earnings.filter((e) => e.status === 'cancelled' || e.status === 'void').length
+  const empties = [!r.codes.length && 'codes', !r.earnings.length && 'bookings', !r.payouts.length && 'payouts'].filter((w): w is string => !!w)
+
   // A figure that an action changed is marked for a moment, so the owner sees what moved (the toast says why).
-  const money: Record<'next' | 'owed' | 'earned' | 'paid' | 'bookings', string | number> = {
-    next: nextText, owed: r.totals.owedCents, earned: r.totals.earnedCents, paid: r.totals.paidCents, bookings: r.totals.bookings,
+  const money: Record<'next' | 'earned' | 'paid' | 'bookings', string | number> = {
+    next: nextText, earned: r.totals.earnedCents, paid: r.totals.paidCents, bookings: r.totals.bookings,
   }
   const lastMoney = useRef(money)
   const [moved, setMoved] = useState<string[]>([])
@@ -390,158 +473,240 @@ function ReferrerCard({ r, busy, run, report, isNew = false, open = null, onOpen
     setMoved(diff)
     const t = window.setTimeout(() => setMoved([]), 2400)
     return () => window.clearTimeout(t)
-  }, [nextText, r.totals.owedCents, r.totals.earnedCents, r.totals.paidCents, r.totals.bookings]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [nextText, r.totals.earnedCents, r.totals.paidCents, r.totals.bookings]) // eslint-disable-line react-hooks/exhaustive-deps
   const cell = (key: keyof typeof money, extra?: string) => [extra, moved.includes(key) ? 'is-moved' : ''].filter(Boolean).join(' ') || undefined
 
-  // Sent here from "Needs a look": open that part of the card and bring the card's name into view, focused.
+  // Sent here from "Needs a look" (the desk has opened the card): open that part, put focus on it and, once the record
+  // has eased open, bring that part into view, so the owner lands on what needs them. A part with nothing in it (it
+  // cannot need a look) falls back to the row. Declared before the reveal below, which stands down for this opening.
+  const wasExpanded = useRef(expanded)
   useEffect(() => {
-    if (!open) return
-    const d = open.about === 'bookings' ? bookingsRef.current : payoutsRef.current
-    if (d) d.open = true
-    const h = document.getElementById(`referrer-${r.id}-h`)
-    if (h) {
-      h.focus({ preventScroll: true })
-      const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      // Centred, so a sticky admin bar never covers it.
-      h.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' })
+    if (!jump) return
+    jumping.current = true
+    window.setTimeout(() => { jumping.current = false }, 0)
+    const d = jump.about === 'bookings' ? bookingsRef.current : payoutsRef.current
+    if (d) {
+      d.open = true
+      d.querySelector('summary')?.focus({ preventScroll: true })
+    } else document.getElementById(headId)?.focus({ preventScroll: true })
+    const target = d ?? cardRef.current
+    const panel = panelRef.current
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    let done = false
+    const show = () => {
+      if (done) return
+      done = true
+      panel?.removeEventListener('transitionend', onEnd)
+      target?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'nearest' })
+      // Handled: forgotten, so the card coming back later (a filter changed) does not jump to it again.
+      onJumped?.()
     }
-    // Handled: forgotten, so the card coming back later (a filter changed) does not jump to it again.
-    onOpened?.()
-  }, [open?.n]) // eslint-disable-line react-hooks/exhaustive-deps
+    const onEnd = (e: TransitionEvent) => { if (e.target === panel && e.propertyName === 'grid-template-rows') show() }
+    panel?.addEventListener('transitionend', onEnd)
+    // Already open, or no motion: nothing to wait for; otherwise a fallback in case no transition ends.
+    const timer = window.setTimeout(show, wasExpanded.current || calm ? 0 : 400)
+    return () => { panel?.removeEventListener('transitionend', onEnd); window.clearTimeout(timer) }
+  }, [jump?.n]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { wasExpanded.current = expanded })
+
+  // Opened by a tap: once it has eased open, bring the whole record into view (as a booking card does).
+  useEffect(() => {
+    const card = cardRef.current
+    const panel = panelRef.current
+    if (!expanded || !card || !panel || jumping.current) return
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    let done = false
+    const reveal = () => {
+      if (done) return
+      done = true
+      card.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'nearest' })
+    }
+    const onEnd = (e: TransitionEvent) => { if (e.target === panel && e.propertyName === 'grid-template-rows') reveal() }
+    panel.addEventListener('transitionend', onEnd)
+    // Reduced motion has no transition to wait for; otherwise a fallback in case none ends.
+    const timer = window.setTimeout(reveal, calm ? 0 : 400)
+    return () => { panel.removeEventListener('transitionend', onEnd); window.clearTimeout(timer) }
+  }, [expanded])
 
   return (
-    <li className={isNew ? 'adm-card adm-ref-card is-new' : 'adm-card adm-ref-card'} ref={cardRef} id={`${id}-card`}>
-      <div className="adm-card-in">
-        <div className="adm-card-head">
-          <div className="adm-card-main">
-            <div className="adm-title-row">
-              <h3 className="adm-h3" id={`referrer-${r.id}-h`} tabIndex={-1}>{r.name}{r.business ? <span className="adm-quiet">, {r.business}</span> : null}</h3>
-              <span className={cls}>{label}</span>
-              <span className="adm-badge adm-badge--plain">{percentText(r.percent)}</span>
-            </div>
+    <li ref={cardRef} className={['adm-card adm-ref-card', expanded ? 'is-open' : '', isNew ? 'is-new' : ''].filter(Boolean).join(' ')}>
+      {/* A heading holding one native button (the accordion pattern, as on a booking card): the name and the badges name
+          it, the rest describes it. Nothing inside it is a control of its own. */}
+      <h3 className="adm-ref-h">
+        <button type="button" id={headId} className="adm-ref-head" onClick={onToggle}
+          aria-expanded={expanded} aria-controls={ids.panel}
+          aria-labelledby={`${ids.name} ${ids.badges}`} aria-describedby={ids.desc}>
+          <span className="adm-ref-who">
+            <span className="adm-ref-name-row">
+              <span id={ids.name} className="adm-ref-name">{r.name}</span>
+              <span id={ids.badges} className="adm-ref-badges">
+                <span className="visually-hidden">, </span>
+                <span className={cls}>{label}</span>
+                {attn > 0 && <><span className="visually-hidden">, </span><span className="adm-badge adm-badge--bad">{attn === 1 ? 'Needs a look' : `${attn} need a look`}</span></>}
+              </span>
+            </span>
+            <span className="adm-ref-sub">{subParts.join(`${NB}· `)}</span>
+            <span className={stateWarn ? 'adm-ref-state is-warn' : 'adm-ref-state'}>
+              {/* The four steps as a meter, full once set up; the words beside it say the same. */}
+              <span className="adm-ref-meter" aria-hidden="true">{steps.map((s) => <i key={s.name} className={s.done ? 'is-on' : undefined} />)}</span>
+              <span>{stateParts.join(`${NB}· `)}</span>
+            </span>
+          </span>
+          <span className="adm-ref-side">
+            {side ? (
+              <>
+                <span className="adm-ref-owed">{side.figure} <span className="adm-ref-owed-w">{side.word}</span></span>
+                <span className={side.warn ? 'adm-ref-next is-held' : 'adm-ref-next'}>{side.line}</span>
+              </>
+            ) : <span className="adm-ref-next">{sideEmpty}</span>}
+          </span>
+          <span id={ids.desc} className="visually-hidden">{description}</span>
+          <ChevronRight className="adm-ref-chev" size={20} strokeWidth={2.25} aria-hidden />
+        </button>
+      </h3>
+
+      {/* Always in the page, so aria-controls always names it; collapsed and hidden from everyone while shut. */}
+      <div id={ids.panel} ref={panelRef} className="adm-ref-panel">
+        <div className="adm-ref-clip">
+          {(built || expanded) && <div className="adm-ref-body">
+            {/* Who to write to and, once set up, the two facts the row leaves out: when they agreed and whose account it is. */}
             <div className="adm-contact">
               <a className="adm-inline-link" href={`mailto:${r.email}`}>{r.email}</a>
+              {setUp && r.acceptedAt && <span className="adm-ref-fact">Agreed to the terms {dayOf(r.acceptedAt)}</span>}
+              {setUp && r.account && <span className="adm-ref-fact">{accountText(r.account)}</span>}
             </div>
-          </div>
-        </div>
 
-        {setUp && r.account ? (
-          // Set up: one quiet line, so the money leads the card. The four steps show only while one is missing.
-          <p className="adm-ref-ready">
-            <span className="adm-ref-mark adm-ref-mark--on" aria-hidden="true"><Check /></span>
-            <span><strong>Set up</strong><span className="adm-quiet"> · agreed {dayOf(r.acceptedAt)} · {codesText.replace(/^(\d+) live/, (_m, n: string) => `${n} live code${n === '1' ? '' : 's'}`)} · {accountText(r.account)}</span></span>
-          </p>
-        ) : (
-          <ol className="adm-ref-steps" aria-label={`Set-up: ${doneCount} of ${steps.length} steps done`}>
-            {steps.map((s) => (
-              <li key={s.name} className={s.done ? 'is-done' : s.warn ? 'is-warn' : undefined}>
-                <span className="adm-ref-mark" aria-hidden="true">{s.done ? <Check /> : null}</span>
-                <span className="adm-ref-step-name">{s.name}<span className="sr-only">{s.done ? ', done' : ', not yet'}</span></span>
-                <span className="adm-ref-step-note">{s.note}</span>
-              </li>
-            ))}
-          </ol>
-        )}
-
-        <dl className="adm-ref-money">
-          <div className={cell('next', held ? 'is-held' : undefined)}><dt>Next payout</dt><dd>{nextText}</dd></div>
-          <div className={cell('owed')}><dt>Owed</dt><dd>{usd(r.totals.owedCents)}</dd></div>
-          <div className={cell('earned')}><dt>Earned</dt><dd>{usd(r.totals.earnedCents)}</dd></div>
-          <div className={cell('paid')}><dt>Paid</dt><dd>{usd(r.totals.paidCents)}</dd></div>
-          <div className={cell('bookings')}><dt>Bookings</dt><dd>{r.totals.bookings}<span className="adm-ref-money-sub">guests paid {usd(r.totals.guestSpendCents)}</span></dd></div>
-        </dl>
-
-        {r.status !== 'removed' && (
-          <div className="adm-actions adm-ref-actions">
-            {r.status === 'invited' && (
-              <button type="button" className="adm-btn adm-btn--sm" aria-busy={busy === k('resend') || undefined} aria-disabled={isBusy || undefined}
-                onClick={() => !isBusy && run(k('resend'), 'PATCH', { action: 'resend', id: r.id })}>{r.inviteSentAt ? 'Send the invitation again' : 'Send the invitation'}</button>
+            {!setUp && (
+              <ol className="adm-ref-steps" aria-label={`Set-up: ${doneCount} of ${steps.length} steps done`}>
+                {steps.map((s) => (
+                  <li key={s.name} className={s.done ? 'is-done' : s.warn ? 'is-warn' : undefined}>
+                    <span className="adm-ref-mark" aria-hidden="true">{s.done ? <Check /> : null}</span>
+                    <span className="adm-ref-step-name">{s.name}<span className="sr-only">{s.done ? ', done' : ', not yet'}</span></span>
+                    <span className="adm-ref-step-note">{s.note}</span>
+                  </li>
+                ))}
+              </ol>
             )}
-            {r.status === 'paused' ? (
-              <button type="button" className="adm-btn adm-btn--sm" aria-disabled={isBusy || undefined}
-                onClick={async () => { if (isBusy) return; const res = await run(k('resume'), 'PATCH', { action: 'status', id: r.id, status: 'active' }); if (res.ok) followCard(`referrer-${r.id}-h`) }}>Resume</button>
-            ) : confirm === 'pause' || r.status === 'invited' ? null : (
-              <button type="button" className="adm-btn adm-btn--sm" aria-disabled={isBusy || undefined} onClick={() => setConfirm('pause')}>Pause</button>
-            )}
-            {confirm !== 'remove' && <button type="button" className="adm-btn adm-btn--sm adm-btn--danger" aria-disabled={isBusy || undefined} onClick={() => setConfirm('remove')}>{r.status === 'invited' ? 'Cancel the invitation' : 'Remove'}</button>}
-          </div>
-        )}
-        {confirm && (
-          <div className="adm-ask adm-ref-ask" role="group" aria-label={confirm === 'remove' ? `Remove ${r.name}` : `Pause ${r.name}`}>
-            <p className="adm-h4--ask">{confirm === 'remove' ? (r.status === 'invited' ? `Cancel ${r.name}'s invitation?` : `Remove ${r.name}?`) : `Pause ${r.name}?`}</p>
-            <p className="adm-help adm-help--soft">
-              {confirm === 'remove' && r.status === 'invited'
-                ? 'The invitation link stops working: signing in with that address no longer opens a referral page. You can invite the address again later.'
-                : confirm === 'remove'
-                ? `Their codes stop working for good and they can no longer open their page. ${r.totals.owedCents > 0 ? `The ${usd(r.totals.owedCents)} they have earned or have coming is still paid on its payout day, as the terms promise, unless you mark those bookings not counted first.` : 'Nothing is owed to them.'}`
-                : 'Their codes stop working at checkout and their payouts wait until you resume. They can still see their page.'}
-            </p>
-            <div className="adm-actions">
-              <button type="button" className={confirm === 'remove' ? 'adm-btn adm-btn--bad' : 'adm-btn adm-btn--primary'} aria-disabled={isBusy || undefined}
-                onClick={async () => {
-                  if (isBusy) return
-                  const removing = confirm === 'remove'
-                  const res = await run(k(confirm), 'PATCH', { action: 'status', id: r.id, status: removing ? 'removed' : 'paused' })
-                  setConfirm(null)
-                  // The list is sorted by state, so the card may have moved: the keyboard follows it, or goes to the list once it is removed.
-                  if (res.ok) followCard(removing ? 'ref-list' : `referrer-${r.id}-h`)
-                }}>
-                {confirm === 'remove' ? (r.status === 'invited' ? 'Cancel the invitation' : 'Remove for good') : 'Pause'}
-              </button>
-              <button type="button" className="adm-link" onClick={() => setConfirm(null)}>Keep as is</button>
-            </div>
-          </div>
-        )}
 
-        {/* Each part of the record opens on its own, so the admin reads only what they came for. */}
-        <div className="adm-ref-more">
-          <details className="adm-ref-sec">
-            <summary>Codes <span className="adm-quiet">{codesText}</span></summary>
-            <div className="adm-ref-sec-in"><CodesBlock r={r} busy={busy} run={run} report={report} /></div>
-          </details>
-          <details className="adm-ref-sec" ref={bookingsRef}>
-            <summary>Bookings <span className="adm-quiet">{r.earnings.length}</span></summary>
-            <div className="adm-ref-sec-in"><EarningsBlock r={r} busy={busy} run={run} /></div>
-          </details>
-          <details className="adm-ref-sec" ref={payoutsRef}>
-            <summary>Payouts <span className="adm-quiet">{r.payouts.length}</span></summary>
-            <div className="adm-ref-sec-in"><PayoutsBlock r={r} busy={busy} run={run} /></div>
-          </details>
-          <details className="adm-ref-sec">
-            <summary>Rate, note and history</summary>
-            <div className="adm-ref-sec-in">
-              {r.status !== 'removed' && (
-                <div className="adm-actions adm-ref-rate">
-                  <div className="adm-ref-rate-field">
-                    <label className="adm-label" htmlFor={`${id}-rate`}>Rate (%)</label>
-                    <input id={`${id}-rate`} className="adm-input" type="text" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} aria-describedby={`${id}-rate-h`} />
-                  </div>
-                  <button type="button" className="adm-btn adm-btn--sm" aria-disabled={isBusy || Number(rate) === r.percent || undefined}
-                    onClick={() => !isBusy && Number(rate) !== r.percent && run(k('rate'), 'PATCH', { action: 'rate', id: r.id, percent: rate })}>Save rate</button>
-                  <p id={`${id}-rate-h`} className="adm-help adm-ref-rate-help">For bookings paid from now on. Bookings already paid keep the rate they were paid at.</p>
-                </div>
+            {/* The money, once there is any: what they are owed is on the row above, so the strip says when it goes and the rest. */}
+            {hasMoney && (
+              <dl className="adm-ref-money">
+                <div className={cell('next', held ? 'is-held' : undefined)}><dt>Next payout</dt><dd>{nextText}</dd></div>
+                <div className={cell('earned')}><dt>Earned</dt><dd>{usd(r.totals.earnedCents)}</dd></div>
+                <div className={cell('paid')}><dt>Paid</dt><dd>{usd(r.totals.paidCents)}</dd></div>
+                <div className={cell('bookings')}><dt>Bookings</dt><dd>{r.totals.bookings}<span className="adm-ref-money-sub">guests paid {usd(r.totals.guestSpendCents)}</span></dd></div>
+              </dl>
+            )}
+
+            {/* Each part of the record opens on its own, so the admin reads only what they came for. */}
+            <div className="adm-ref-more">
+              {r.codes.length > 0 && (
+                <details className="adm-ref-sec">
+                  <summary>Codes <span className="adm-quiet">{codesText}</span><SecChev /></summary>
+                  <div className="adm-ref-sec-in"><CodesBlock r={r} busy={busy} run={run} report={report} /></div>
+                </details>
               )}
-              <div className={r.status !== 'removed' ? 'adm-ref-block' : undefined}>
-                <label className="adm-label" htmlFor={`${id}-note`}>Note (only admins see it)</label>
-                <textarea id={`${id}-note`} className="adm-input adm-textarea" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
-                <div className="adm-actions adm-ref-under">
-                  <button type="button" className="adm-btn adm-btn--sm" aria-disabled={isBusy || note === (r.note ?? '') || undefined}
-                    onClick={() => !isBusy && note !== (r.note ?? '') && run(k('note'), 'PATCH', { action: 'note', id: r.id, note })}>Save note</button>
+              {r.earnings.length > 0 && (
+                <details className="adm-ref-sec" ref={bookingsRef}>
+                  <summary>Bookings <span className="adm-quiet">{r.earnings.length}{notCounted ? `, ${notCounted} not counted` : ''}</span><SecChev /></summary>
+                  <div className="adm-ref-sec-in"><EarningsBlock r={r} busy={busy} run={run} /></div>
+                </details>
+              )}
+              {r.payouts.length > 0 && (
+                <details className="adm-ref-sec" ref={payoutsRef}>
+                  <summary>Payouts <span className="adm-quiet">{r.payouts.length}</span><SecChev /></summary>
+                  <div className="adm-ref-sec-in"><PayoutsBlock r={r} busy={busy} run={run} /></div>
+                </details>
+              )}
+              {empties.length > 0 && <p className="adm-ref-none">No {orList(empties)} yet</p>}
+              <details className="adm-ref-sec">
+                <summary>Rate, note and history<SecChev /></summary>
+                <div className="adm-ref-sec-in">
+                  {r.status !== 'removed' && (
+                    <div className="adm-actions adm-ref-rate">
+                      <div className="adm-ref-rate-field">
+                        <label className="adm-label" htmlFor={ids.rate}>Rate (%)</label>
+                        <input id={ids.rate} className="adm-input" type="text" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} aria-describedby={`${ids.rate}-h`} />
+                      </div>
+                      <button type="button" className="adm-btn adm-btn--sm" aria-disabled={isBusy || Number(rate) === r.percent || undefined}
+                        onClick={() => !isBusy && Number(rate) !== r.percent && run(k('rate'), 'PATCH', { action: 'rate', id: r.id, percent: rate })}>Save rate</button>
+                      <p id={`${ids.rate}-h`} className="adm-help adm-ref-rate-help">For bookings paid from now on. Bookings already paid keep the rate they were paid at.</p>
+                    </div>
+                  )}
+                  <div className={r.status !== 'removed' ? 'adm-ref-block' : undefined}>
+                    <label className="adm-label" htmlFor={ids.note}>Note (only admins see it)</label>
+                    <textarea id={ids.note} className="adm-input adm-textarea" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+                    <div className="adm-actions adm-ref-under">
+                      <button type="button" className="adm-btn adm-btn--sm" aria-disabled={isBusy || note === (r.note ?? '') || undefined}
+                        onClick={() => !isBusy && note !== (r.note ?? '') && run(k('note'), 'PATCH', { action: 'note', id: r.id, note })}>Save note</button>
+                    </div>
+                  </div>
+                  <h4 className="adm-h4 adm-ref-block">History</h4>
+                  {r.events.length === 0 ? <p className="adm-help">Nothing yet.</p> : (
+                    <dl className="adm-facts adm-ref-under">
+                      {r.events.map((ev, i) => (
+                        <div key={i} className="adm-fact">
+                          <dt className="adm-fact-k">{stamp(ev.at)}</dt>
+                          <dd className="adm-fact-v">{(EVENT_TEXT[ev.kind] ?? (() => ev.kind.replace(/_/g, ' ')))(ev.detail ?? {})}{ev.actor ? <span className="adm-quiet">, by {ev.actor}</span> : null}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                </div>
+              </details>
+            </div>
+
+            {/* The state changes come last, the one that cannot be undone set apart at the end of the row. */}
+            {r.status !== 'removed' && (
+              <div className="adm-actions adm-ref-actions">
+                {r.status === 'invited' && (
+                  <button type="button" className="adm-btn adm-btn--sm" aria-busy={busy === k('resend') || undefined} aria-disabled={isBusy || undefined}
+                    onClick={() => !isBusy && run(k('resend'), 'PATCH', { action: 'resend', id: r.id })}>{r.inviteSentAt ? 'Send the invitation again' : 'Send the invitation'}</button>
+                )}
+                {r.status === 'paused' ? (
+                  <button type="button" className="adm-btn adm-btn--sm" aria-disabled={isBusy || undefined}
+                    onClick={async () => { if (isBusy) return; const res = await run(k('resume'), 'PATCH', { action: 'status', id: r.id, status: 'active' }); if (res.ok) followCard(headId) }}>Resume</button>
+                ) : confirm === 'pause' || r.status === 'invited' ? null : (
+                  <button type="button" className="adm-btn adm-btn--sm" aria-disabled={isBusy || undefined} autoFocus={askedFrom === 'pause'} onClick={() => ask('pause')}>Pause</button>
+                )}
+                {confirm !== 'remove' && (
+                  <button type="button" className="adm-btn adm-btn--sm adm-btn--danger adm-ref-danger" aria-disabled={isBusy || undefined} autoFocus={askedFrom === 'remove'} onClick={() => ask('remove')}>
+                    {r.status === 'invited' ? 'Cancel the invitation' : 'Remove'}
+                  </button>
+                )}
+              </div>
+            )}
+            {confirm && (
+              <div className="adm-ask" role="group" aria-label={confirm === 'remove' ? `Remove ${r.name}` : `Pause ${r.name}`}>
+                <p className="adm-h4--ask">{confirm === 'remove' ? (r.status === 'invited' ? `Cancel ${r.name}'s invitation?` : `Remove ${r.name}?`) : `Pause ${r.name}?`}</p>
+                <p className="adm-help adm-help--soft">
+                  {confirm === 'remove' && r.status === 'invited'
+                    ? 'The invitation link stops working: signing in with that address no longer opens a referral page. You can invite the address again later.'
+                    : confirm === 'remove'
+                    ? `Their codes stop working for good and they can no longer open their page. ${r.totals.owedCents > 0 ? `The ${usd(r.totals.owedCents)} they have earned or have coming is still paid on its payout day, as the terms promise, unless you mark those bookings not counted first.` : 'Nothing is owed to them.'}`
+                    : 'Their codes stop working at checkout and their payouts wait until you resume. They can still see their page.'}
+                </p>
+                <div className="adm-actions">
+                  {/* The question takes focus as it opens: the button that asked it is hidden until it is answered. */}
+                  <button type="button" className={confirm === 'remove' ? 'adm-btn adm-btn--bad' : 'adm-btn adm-btn--primary'} aria-disabled={isBusy || undefined} autoFocus
+                    onClick={async () => {
+                      if (isBusy) return
+                      const what = confirm
+                      const removing = what === 'remove'
+                      const res = await run(k(what), 'PATCH', { action: 'status', id: r.id, status: removing ? 'removed' : 'paused' })
+                      setConfirm(null)
+                      // The list is sorted by state, so the card may have moved: the keyboard follows it, or goes to the list once it is removed.
+                      // Refused: the button that asked takes focus back, beside the note that says why.
+                      if (res.ok) followCard(removing ? 'ref-list' : headId)
+                      else setAskedFrom(what)
+                    }}>
+                    {confirm === 'remove' ? (r.status === 'invited' ? 'Cancel the invitation' : 'Remove for good') : 'Pause'}
+                  </button>
+                  <button type="button" className="adm-link" onClick={keep}>Keep as is</button>
                 </div>
               </div>
-              <h4 className="adm-h4 adm-ref-block">History</h4>
-              {r.events.length === 0 ? <p className="adm-help">Nothing yet.</p> : (
-                <dl className="adm-facts adm-ref-under">
-                  {r.events.map((ev, i) => (
-                    <div key={i} className="adm-fact">
-                      <dt className="adm-fact-k">{stamp(ev.at)}</dt>
-                      <dd className="adm-fact-v">{(EVENT_TEXT[ev.kind] ?? (() => ev.kind.replace(/_/g, ' ')))(ev.detail ?? {})}{ev.actor ? <span className="adm-quiet">, by {ev.actor}</span> : null}</dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-            </div>
-          </details>
+            )}
+          </div>}
         </div>
       </div>
     </li>
@@ -550,6 +715,8 @@ function ReferrerCard({ r, busy, run, report, isNew = false, open = null, onOpen
 
 function CodesBlock({ r, busy, run, report }: { r: AdminReferrerView; busy: string | null; run: Run; report: Report }) {
   const [retiring, setRetiring] = useState<string | null>(null)
+  // A question takes focus as it opens (the Retire button hides); "Keep it" gives focus back to Retire.
+  const [backTo, setBackTo] = useState<string | null>(null)
   if (!r.codes.length) return <p className="adm-help adm-ref-flush">No codes yet.</p>
   const badge = (c: CodeView) => c.state === 'active' ? ['adm-badge adm-badge--ok', 'Live'] : c.state === 'held' ? ['adm-badge adm-badge--warn', 'Held by MAPL'] : c.state === 'paused' ? ['adm-badge adm-badge--plain', 'Paused by them'] : ['adm-badge adm-badge--plain', 'Retired']
   return (
@@ -558,20 +725,25 @@ function CodesBlock({ r, busy, run, report }: { r: AdminReferrerView; busy: stri
         {r.codes.map((c) => {
           const [cls, text] = badge(c)
           return (
-            <li key={c.id} className="adm-panel">
+            <li key={c.id} id={`code-${c.id}`} tabIndex={-1} className="adm-panel">
               <div className="adm-title-row">
                 <strong className="adm-tnum adm-ref-code">{c.code}</strong>
                 <CopyButton text={c.code} report={report} />
                 <span className={cls}>{text}</span>
                 {c.label && <span className="adm-quiet">{c.label}</span>}
               </div>
-              <p className="adm-help adm-help--soft">{c.bookings} booking{c.bookings === 1 ? '' : 's'}, guests saved {usd(c.guestsSavedCents)}, earned {usd(c.earnedCents)} ({usd(c.paidCents)} paid)</p>
+              {/* A code nobody has used says so, rather than a row of US$0. */}
+              <p className="adm-help adm-help--soft">
+                {c.bookings === 0
+                  ? (c.state === 'retired' ? 'No bookings with this code.' : 'No bookings with this code yet.')
+                  : `${c.bookings} booking${c.bookings === 1 ? '' : 's'}, guests saved ${usd(c.guestsSavedCents)}, earned ${usd(c.earnedCents)} (${usd(c.paidCents)} paid)`}
+              </p>
               {c.state !== 'retired' && r.status !== 'removed' && (
                 <div className="adm-actions adm-ref-under">
                   {c.state === 'held'
                     ? <button type="button" className="adm-btn adm-btn--sm" aria-disabled={!!busy || undefined} onClick={() => !busy && run(`${c.id}:release`, 'PATCH', { action: 'code', id: r.id, codeId: c.id, op: 'release' })}>Release</button>
                     : <button type="button" className="adm-btn adm-btn--sm" aria-disabled={!!busy || undefined} onClick={() => !busy && run(`${c.id}:hold`, 'PATCH', { action: 'code', id: r.id, codeId: c.id, op: 'hold' })}>Hold this code</button>}
-                  {retiring !== c.id && <button type="button" className="adm-btn adm-btn--sm adm-btn--danger" onClick={() => setRetiring(c.id)}>Retire</button>}
+                  {retiring !== c.id && <button type="button" className="adm-btn adm-btn--sm adm-btn--danger" autoFocus={backTo === c.id} onClick={() => { setBackTo(null); setRetiring(c.id) }}>Retire</button>}
                 </div>
               )}
               {retiring === c.id && (
@@ -579,9 +751,16 @@ function CodesBlock({ r, busy, run, report }: { r: AdminReferrerView; busy: stri
                   <p className="adm-h4--ask">Retire {c.code} for good?</p>
                   <p className="adm-help adm-help--soft">Guests can no longer use it, nobody can ever take it again, and the referrer cannot bring it back. What it has earned stays.</p>
                   <div className="adm-actions">
-                    <button type="button" className="adm-btn adm-btn--bad adm-btn--sm" aria-disabled={!!busy || undefined}
-                      onClick={async () => { if (busy) return; await run(`${c.id}:retire`, 'PATCH', { action: 'code', id: r.id, codeId: c.id, op: 'retire' }); setRetiring(null) }}>Retire for good</button>
-                    <button type="button" className="adm-link" onClick={() => setRetiring(null)}>Keep it</button>
+                    <button type="button" className="adm-btn adm-btn--bad adm-btn--sm" aria-disabled={!!busy || undefined} autoFocus
+                      onClick={async () => {
+                        if (busy) return
+                        const res = await run(`${c.id}:retire`, 'PATCH', { action: 'code', id: r.id, codeId: c.id, op: 'retire' })
+                        setRetiring(null)
+                        // Retired, its buttons are gone: the code's row keeps the keyboard. Refused: Retire does.
+                        if (res.ok) followCard(`code-${c.id}`)
+                        else setBackTo(c.id)
+                      }}>Retire for good</button>
+                    <button type="button" className="adm-link" onClick={() => { setBackTo(c.id); setRetiring(null) }}>Keep it</button>
                   </div>
                 </div>
               )}
@@ -607,6 +786,8 @@ const EARNING_BADGE: Record<EarningView['status'], [string, string]> = {
 function EarningsBlock({ r, busy, run }: { r: AdminReferrerView; busy: string | null; run: Run }) {
   const [voiding, setVoiding] = useState<string | null>(null)
   const [reason, setReason] = useState('')
+  // The reason field takes focus as it opens; afterwards the booking's button in that place does (Do not count, or Count it again).
+  const [backTo, setBackTo] = useState<string | null>(null)
   if (!r.earnings.length) return <p className="adm-help adm-ref-flush">No bookings with their codes yet.</p>
   return (
     <>
@@ -636,17 +817,18 @@ function EarningsBlock({ r, busy, run }: { r: AdminReferrerView; busy: string | 
                 voiding === e.id ? (
                   <div className="adm-ask adm-ref-under">
                     <label className="adm-label" htmlFor={`void-${e.id}`}>Why is it not counted? The referrer reads this.</label>
-                    <input id={`void-${e.id}`} className="adm-input" value={reason} maxLength={300} onChange={(ev) => setReason(ev.target.value)} placeholder="For example, your own booking" />
+                    <input id={`void-${e.id}`} className="adm-input" value={reason} maxLength={300} onChange={(ev) => setReason(ev.target.value)} placeholder="For example, your own booking" autoFocus />
                     <div className="adm-actions">
                       <button type="button" className="adm-btn adm-btn--bad adm-btn--sm" aria-disabled={!!busy || !reason.trim() || undefined}
-                        onClick={async () => { if (busy || !reason.trim()) return; const res = await run(`${e.id}:void`, 'PATCH', { action: 'earning', earningId: e.id, void: true, reason }); if (res.ok) { setVoiding(null); setReason('') } }}>Do not count it</button>
-                      <button type="button" className="adm-link" onClick={() => { setVoiding(null); setReason('') }}>Cancel</button>
+                        onClick={async () => { if (busy || !reason.trim()) return; const res = await run(`${e.id}:void`, 'PATCH', { action: 'earning', earningId: e.id, void: true, reason }); if (res.ok) { setBackTo(e.id); setVoiding(null); setReason('') } }}>Do not count it</button>
+                      <button type="button" className="adm-link" onClick={() => { setBackTo(e.id); setVoiding(null); setReason('') }}>Cancel</button>
                     </div>
                   </div>
                 ) : (
                   <div className="adm-actions adm-ref-under">
-                    {canVoid && <button type="button" className="adm-btn adm-btn--sm" onClick={() => { setVoiding(e.id); setReason('') }}>Do not count</button>}
-                    {e.status === 'void' && <button type="button" className="adm-btn adm-btn--sm" aria-disabled={!!busy || undefined} onClick={() => !busy && run(`${e.id}:restore`, 'PATCH', { action: 'earning', earningId: e.id, void: false })}>Count it again</button>}
+                    {canVoid && <button type="button" className="adm-btn adm-btn--sm" autoFocus={backTo === e.id} onClick={() => { setBackTo(null); setVoiding(e.id); setReason('') }}>Do not count</button>}
+                    {e.status === 'void' && <button type="button" className="adm-btn adm-btn--sm" aria-disabled={!!busy || undefined} autoFocus={backTo === e.id}
+                      onClick={async () => { if (busy) return; const res = await run(`${e.id}:restore`, 'PATCH', { action: 'earning', earningId: e.id, void: false }); if (res.ok) setBackTo(e.id) }}>Count it again</button>}
                   </div>
                 )
               ) : null}
@@ -668,6 +850,13 @@ const PAYOUT_BADGE: Record<PayoutView['state'], [string, string]> = {
 
 function PayoutsBlock({ r, busy, run }: { r: AdminReferrerView; busy: string | null; run: Run }) {
   const [resolving, setResolving] = useState<string | null>(null)
+  // A question takes focus as it opens; "Not yet" gives it back; once resolved, the payout's row keeps the keyboard.
+  const [backTo, setBackTo] = useState<string | null>(null)
+  const resolve = async (p: PayoutView, outcome?: 'paid' | 'not_paid') => {
+    if (busy) return
+    const res = await run(`${p.id}:resolve`, 'PATCH', { action: 'resolve_payout', payoutId: p.id, ...(outcome ? { outcome } : {}) })
+    if (res.ok) { setResolving(null); followCard(`payout-${p.id}`) }
+  }
   if (!r.payouts.length) return <p className="adm-help adm-ref-flush">No payouts yet.</p>
   return (
     <>
@@ -676,7 +865,7 @@ function PayoutsBlock({ r, busy, run }: { r: AdminReferrerView; busy: string | n
           const [cls, text] = PAYOUT_BADGE[p.state]
           const open = (p.state === 'needs_attention' || p.state === 'returned') && !p.resolved
           return (
-            <li key={p.id} className="adm-panel">
+            <li key={p.id} id={`payout-${p.id}`} tabIndex={-1} className="adm-panel">
               <div className="adm-title-row">
                 <strong className="adm-tnum">{usd(p.amountCents)}</strong>
                 <span className={cls}>{text}{p.resolved ? ', resolved' : ''}</span>
@@ -685,7 +874,7 @@ function PayoutsBlock({ r, busy, run }: { r: AdminReferrerView; busy: string | n
               {p.error && <p className="adm-help adm-help--warn">{p.error}</p>}
               {open && resolving !== p.id && (
                 <div className="adm-actions adm-ref-under">
-                  <button type="button" className="adm-btn adm-btn--sm" onClick={() => setResolving(p.id)}>I have checked it in Wise</button>
+                  <button type="button" className="adm-btn adm-btn--sm" autoFocus={backTo === p.id} onClick={() => { setBackTo(null); setResolving(p.id) }}>I have checked it in Wise</button>
                 </div>
               )}
               {open && resolving === p.id && p.state === 'returned' && (
@@ -693,9 +882,8 @@ function PayoutsBlock({ r, busy, run }: { r: AdminReferrerView; busy: string | n
                   <p className="adm-h4--ask">Mark it resolved?</p>
                   <p className="adm-help adm-help--soft">The money came back to our balance, so these commissions are owed again. Mark it resolved once {r.name} has put the right Wise account on their page; the next run then pays them.</p>
                   <div className="adm-actions">
-                    <button type="button" className="adm-btn adm-btn--primary adm-btn--sm" aria-disabled={!!busy || undefined}
-                      onClick={async () => { if (busy) return; const res = await run(`${p.id}:resolve`, 'PATCH', { action: 'resolve_payout', payoutId: p.id }); if (res.ok) setResolving(null) }}>Mark resolved</button>
-                    <button type="button" className="adm-link" onClick={() => setResolving(null)}>Not yet</button>
+                    <button type="button" className="adm-btn adm-btn--primary adm-btn--sm" aria-disabled={!!busy || undefined} autoFocus onClick={() => resolve(p)}>Mark resolved</button>
+                    <button type="button" className="adm-link" onClick={() => { setBackTo(p.id); setResolving(null) }}>Not yet</button>
                   </div>
                 </div>
               )}
@@ -709,11 +897,9 @@ function PayoutsBlock({ r, busy, run }: { r: AdminReferrerView; busy: string | n
                     {' '}Paid: these commissions count as paid and {r.name} gets the payout email. Not paid: the next run pays them.
                   </p>
                   <div className="adm-actions">
-                    <button type="button" className="adm-btn adm-btn--primary adm-btn--sm" aria-disabled={!!busy || undefined}
-                      onClick={async () => { if (busy) return; const res = await run(`${p.id}:resolve`, 'PATCH', { action: 'resolve_payout', payoutId: p.id, outcome: 'paid' }); if (res.ok) setResolving(null) }}>It was paid</button>
-                    <button type="button" className="adm-btn adm-btn--sm" aria-disabled={!!busy || undefined}
-                      onClick={async () => { if (busy) return; const res = await run(`${p.id}:resolve`, 'PATCH', { action: 'resolve_payout', payoutId: p.id, outcome: 'not_paid' }); if (res.ok) setResolving(null) }}>It was not paid</button>
-                    <button type="button" className="adm-link" onClick={() => setResolving(null)}>Not yet</button>
+                    <button type="button" className="adm-btn adm-btn--primary adm-btn--sm" aria-disabled={!!busy || undefined} autoFocus onClick={() => resolve(p, 'paid')}>It was paid</button>
+                    <button type="button" className="adm-btn adm-btn--sm" aria-disabled={!!busy || undefined} onClick={() => resolve(p, 'not_paid')}>It was not paid</button>
+                    <button type="button" className="adm-link" onClick={() => { setBackTo(p.id); setResolving(null) }}>Not yet</button>
                   </div>
                 </div>
               )}

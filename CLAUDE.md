@@ -1234,14 +1234,32 @@ Rules, enforced in code:
   - A paused or held code offers no sharing.
   - **Bookings are grouped by where the money is:** Coming to you, Paid to you, and a closed Not earned. The group totals are the page's own figures (`earningGroup` mirrors the ledger's WAITING).
   - A payday still ahead reads "In the payout on Friday, January 1, 2027, once the trip has happened." on both pages.
-  - **The desk's partner card:**
-    - A four-step set-up tracker shows only while a step is missing; once set up, it is one quiet line.
-    - A money strip follows, with a moment's mark on any figure an action changed.
-    - Then the state's own actions, and four separate sections: Codes, Bookings, Payouts, and Rate, note and history.
+  - **The desk's partner list is read closed (Dec 3 2026; owner: "This section needs to look better, it is very long", then "make it perfect, there can be no mistakes").** Each partner is one row: a heading holding one native button, the Bookings list's own accordion (`.adm-ref-head`, the same chevron, grid-rows panel, inset focus ring). One partner is open at a time. Measured at 390px: 948px for five partners, where it had been 4,063px. Sentinel 63, then 87, on "MAPL Tours Jamaica admin: Referrals partner list (rendered)".
+    - **The row says it all without opening:**
+      - the name, the state badge, and "Needs a look" or "N need a look" in red;
+      - the business, the rate and the counted bookings;
+      - a four-bar set-up meter beside the words: "Set up · 2 live codes · Wise ending 4567", "Set-up 3 of 4 · no Wise account yet", or "invitation sent Dec 3, not signed in yet";
+      - what they are owed with its payday or its hold ("Next payout Jan 1", "Held while paused", "Nothing due Jan 1"), else "No bookings yet".
+    - Screen readers hear the name and badges, then one sentence built from the same parts. The meter is hidden from them, because the words carry it.
+    - **The record is built the first time its row opens** and kept after, so the list carries only its rows. It shows only what is there:
+      - the email, and once set up, when they agreed and whose account it is;
+      - the steps, only while one is missing;
+      - the money strip, only once there are bookings or payouts, with no second "Owed" (the row has it), and a moment's mark on any figure an action changed;
+      - Codes, Bookings and Payouts only when they hold something, with the empty ones named on one quiet row ("No codes, bookings or payouts yet"), then Rate, note and history; a code nobody has used says "No bookings with this code yet." rather than a row of US$0;
+      - the state's actions last, with Remove or Cancel the invitation at the far end.
+    - **Focus never falls to the page.**
+      - Every question (Pause, Remove, Retire a code, Do not count, the Wise check) takes focus as it opens. It gives focus back to the button that asked, on Keep or Cancel and on a refused save.
+      - After a retire or a resolve, the item keeps focus.
+      - A pause or resume re-sorts the list, and focus follows the row.
+    - **"Needs a look" lines** open that partner and the named section, put focus on its summary, and scroll it fully into view once the record has eased open.
     - "Live" counts only codes guests can use: "2 live, 1 paused, 1 retired".
-    - "Needs a look" lines open the right section of the right card and focus the partner's name.
-    - After a pause or resume the list re-sorts and focus follows the card.
     - With payouts on, the payouts sentence is a quiet line, and Needs a look is the only warm block.
+    - **Measured on Dec 3 2026:**
+      - 44px targets at least 8px apart at 320 to 1440 (section rows are 44px with 4px above and below);
+      - smallest text contrast 5.38:1, focus ring 8.66:1;
+      - axe clean in Chromium and WebKit;
+      - hover shading only under `(hover: hover)`.
+    - **Tests:** `tests/unit/referral-desk.spec.tsx` pins every row's words, the record built on first open, the empty states and the actions; 6 deliberate breakages were each caught. The styles are the `.adm-ref-*` block in `globals.css`.
 - **Full page like the driver portal (Nov 28 2026; owner: "It should be full page like the driver portal", "The terms for the refferals need to be popups not accordians", "use sentinel to make it 100/100").**
   - The driver portal's ink band with its gold hairline (`ReferralShell`, also on `/referrals/login`), then its paper ground (#F4F1EB), the full width of the window on 16 to 32px gutters.
   - **One dark card answers "what next".** With anything booked: the next payout, its day, where it goes or what holds it, one filled gold Share (the code with the most bookings), and the words Share sends, quoted. Set up with nothing booked: the code itself with Share and Copy code. While a set-up step is up the card offers no Share: one next step at a time.
