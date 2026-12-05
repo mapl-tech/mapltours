@@ -77,6 +77,7 @@ import { FACEBOOK_GROUP } from '../facebook-group'
 import { DESTINATIONS, MAX_TRANSFER_PASSENGERS, ZONES, getTransferPrice, zonePriceRange, type TransferDestination, type TransferTripType, type TransferZone } from '../airport-transfers'
 import { experiences, getSlug, isZonePriced, priceUnitLabel, tourPrice, type Experience } from '../experiences'
 import { POPUP_CODE, POPUP_PERCENT } from '../coupon-popup'
+import { ADMIN_CHARGE_PERCENT } from '../refund-pricing'
 import { TRIP_TIPS_POSTAL_ADDRESS } from './postal'
 
 export type { TipKey, Track }
@@ -1108,7 +1109,7 @@ function p4(): Draft {
     // The three worries a planner has, in the card's own words ("cancelling"
     // as the site spells it).
     subject: 'Paying, cancelling and weather: how it works',
-    preheader: 'Pay up front in US dollars, book a Friday tour by noon on Thursday, and get 48 hours to cancel, less a 20% charge.',
+    preheader: 'Pay up front in US dollars, book a Friday tour by noon on Thursday, and get 48 hours to cancel, less a ' + ADMIN_CHARGE_PERCENT + ' charge.',
     body: [
       { t: 'h1', text: 'How booking with us works' },
       // The four rows below, in order, as a guest would ask them.
@@ -1128,9 +1129,9 @@ function p4(): Draft {
           ['How far ahead', 'Book a ride at least 12 hours before pickup. Tour days count from midnight in Jamaica, so book a Friday tour by noon on Thursday.'],
           // app/terms/page.tsx:54,57,58 (nothing is refundable once the tour
           // or pickup has begun, even inside the 48 hours; the refund is "the
-          // amount you paid, less an administration charge"); app/safety/page.tsx:25
-          // "less a 20% administration charge".
-          ['Changing your mind', 'If you cancel within 48 hours of booking, and before the tour or pickup begins, we refund what you paid, less a 20% administration charge. After that, the booking is non-refundable.'],
+          // amount you paid, less an administration charge"); the charge is
+          // ADMIN_CHARGE_PERCENT (lib/refund-pricing), as on app/safety/page.tsx.
+          ['Changing your mind', 'If you cancel within 48 hours of booking, and before the tour or pickup begins, we refund what you paid, less a ' + ADMIN_CHARGE_PERCENT + ' administration charge. After that, the booking is non-refundable.'],
           ['Weather', WEATHER_LINE],
         ],
       },

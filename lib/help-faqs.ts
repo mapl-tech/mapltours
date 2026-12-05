@@ -6,6 +6,7 @@
 
 import { TRANSFER_FAQS } from './airport-transfers-content'
 import { experiences } from './experiences'
+import { ADMIN_CHARGE_PERCENT } from './refund-pricing'
 
 /**
  * "4", or "3 or 4": the party sizes one price covers on the tours priced for
@@ -74,7 +75,7 @@ export const HELP_CATEGORIES: HelpCategory[] = [
     faqs: [
       {
         q: 'Can I cancel my booking?',
-        a: 'Yes, within 48 hours of booking. Request the cancellation from your Profile page, where we quote you the exact refund before you confirm, and our team reviews it. Your booking stays confirmed until we approve the request. Refunds are the amount you paid less an administration charge equivalent to 20% of the total amount of fees paid plus taxes (if applicable). After the 48-hour window bookings are non-refundable, a booking whose experience has already started can no longer be refunded, and no-shows are charged in full.',
+        a: 'Yes, within 48 hours of booking. Request the cancellation from your Profile page, where we quote you the exact refund before you confirm, and our team reviews it. Your booking stays confirmed until we approve the request. Refunds are the amount you paid less an administration charge equivalent to ' + ADMIN_CHARGE_PERCENT + ' of the total amount of fees paid plus taxes (if applicable). After the 48-hour window bookings are non-refundable, a booking whose experience has already started can no longer be refunded, and no-shows are charged in full.',
       },
       {
         q: 'What if MAPL Tours Jamaica has to cancel my booking?',

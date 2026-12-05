@@ -8,10 +8,15 @@
  * Published policy (app/terms, checkout ToS modal, both FAQs):
  *
  *   • Cancel within 48 hours of booking → refund of the amount paid, less an
- *     administration charge equivalent to 20% of the total amount of your
- *     fees plus taxes (if applicable).
+ *     administration charge equivalent to ADMIN_CHARGE_RATE of the total
+ *     amount of your fees plus taxes (if applicable).
  *   • After 48 hours → non-refundable.
  *   • No-show → charged in full.
+ *
+ * Every page, email and agent answer that states the charge reads it from
+ * ADMIN_CHARGE_PERCENT below, never a typed number: when the charge moved
+ * from 20% to 10% on Dec 5 2026, most of the sentences stating it had the
+ * number typed (tests/unit/cancellation-copy.spec.ts now fails on one).
  *
  * The charge base is the FULL amount paid (subtotal + service fee +
  * transport − reward), not the service fee alone. Taxes are included in the
@@ -20,8 +25,22 @@
  * total_paid and is charged on automatically.
  */
 
-/** Administration charge retained from an in-window cancellation. */
-export const ADMIN_CHARGE_RATE = 0.20
+/**
+ * Administration charge retained from an in-window cancellation.
+ *
+ * 10% since Dec 5 2026 (owner, in the question dialog; it was 20% from Aug 16
+ * 2026). A cancellation inside the window costs MAPL Stripe's fee, which
+ * Stripe keeps on a refund (3.7% + US$0.30 on a US-dollar charge; the two test
+ * refunds returned no fee), and nothing to the driver or operator, who are
+ * paid the morning before the trip. At 20% MAPL netted more from a
+ * cancellation than from the trip on 2,792 of 2,800 ride fares and on every
+ * tour price; at 10% it never loses money on a cancellation and never nets
+ * more than the trip. The window itself was left as it is ("Not now").
+ */
+export const ADMIN_CHARGE_RATE = 0.10
+
+/** The charge as guests read it ("10%"): the one way a page or email states it. */
+export const ADMIN_CHARGE_PERCENT = `${Math.round(ADMIN_CHARGE_RATE * 100)}%`
 
 /** Hours from booking during which a cancellation is refundable. */
 export const CANCELLATION_WINDOW_HOURS = 48
@@ -37,17 +56,17 @@ export const CANCELLATION_WINDOW_HOURS = 48
  */
 export const CANCELLATION_SUMMARY = {
   /** One clause, for a trust line beside other microcopy. */
-  short: `Cancel within ${CANCELLATION_WINDOW_HOURS} hrs of booking, less a ${Math.round(ADMIN_CHARGE_RATE * 100)}% admin charge`,
+  short: `Cancel within ${CANCELLATION_WINDOW_HOURS} hrs of booking, less a ${ADMIN_CHARGE_PERCENT} admin charge`,
   /**
    * The headline answer, for the top of the policy dialog. It said "Free to
-   * cancel", and the line under it kept 20%: the first thing a guest reads
-   * about refunds contradicted the second. The refund is the amount paid less
-   * the charge, so the headline states that share.
+   * cancel", and the line under it kept a charge: the first thing a guest
+   * reads about refunds contradicted the second. The refund is the amount
+   * paid less the charge, so the headline states that share.
    */
   lead: `Cancel within ${CANCELLATION_WINDOW_HOURS} hours of booking and we refund ${Math.round((1 - ADMIN_CHARGE_RATE) * 100)}% of what you paid.`,
   /** What it costs and when it stops, immediately under the headline. */
   detail:
-    `You get the amount paid back, less a ${Math.round(ADMIN_CHARGE_RATE * 100)}% administration charge plus taxes where they apply. ` +
+    `You get the amount paid back, less a ${ADMIN_CHARGE_PERCENT} administration charge plus taxes where they apply. ` +
     `After that window, and once a tour or pickup has begun, the booking is non-refundable.`,
 } as const
 
@@ -161,7 +180,7 @@ export function quoteRefund(booking: RefundableBooking, now: Date = new Date()):
   // Delivered services are not refundable, whatever the clock says. Without
   // this, the 12-hour booking cutoff and the 48-hour refund window overlap:
   // book Monday for Tuesday, take the tour, then cancel Tuesday night still
-  // inside the 48 hours and collect 80% back on a trip already taken.
+  // inside the 48 hours and collect most of it back on a trip already taken.
   if (booking.serviceStartsAt) {
     const startMs = Date.parse(booking.serviceStartsAt)
     if (!Number.isNaN(startMs) && now.getTime() >= startMs) {

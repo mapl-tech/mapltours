@@ -10,7 +10,7 @@ import { shownPrice, AREA_TOWN } from '@/lib/stay-area'
 import { useStayZone } from '@/lib/use-stay-zone'
 import ZonePriceList from './ZonePriceList'
 import { useI18n } from '@/lib/i18n'
-import { CANCELLATION_SUMMARY } from '@/lib/refund-pricing'
+import { ADMIN_CHARGE_PERCENT, CANCELLATION_SUMMARY } from '@/lib/refund-pricing'
 import { lockScroll } from '@/lib/scroll-lock'
 
 /**
@@ -288,7 +288,7 @@ export default function TourDetailsSheet({ exp, onClose, cta }: { exp: Experienc
           }}>
             <Activity size={13} style={{ flexShrink: 0, marginTop: 2 }} />
             <span>
-              Cancel within 48 hours of booking, less a 20% administration charge.{' '}
+              Cancel within 48 hours of booking, less a {ADMIN_CHARGE_PERCENT} administration charge.{' '}
               <a
                 href="/terms"
                 target="_blank"

@@ -8,7 +8,7 @@ import { quoteRefund, ADMIN_CHARGE_RATE, type RefundableBooking } from '../../li
  * ever captured `total_paid - gift_card_amount`. Quoting the refund off
  * total_paid asks Stripe for more than it took, which it rejects outright —
  * and it rejects it for MOST real redemptions, because the ask exceeds the
- * capture whenever the gift covered more than the 20% admin charge.
+ * capture whenever the gift covered more than the admin charge.
  */
 
 const HOUR = 3_600_000
@@ -33,23 +33,24 @@ describe('refund split across cash and gift card', () => {
     const q = quoteRefund(bookingPaidHoursAgo(2, { total_paid: 500 }))
     expect(q.refundable).toBe(true)
     if (!q.refundable) return
-    expect(q.adminChargeCents).toBe(10_000)
-    expect(q.refundCents).toBe(40_000)
-    expect(q.cashRefundCents).toBe(40_000)
+    expect(q.adminChargeCents).toBe(5_000)
+    expect(q.refundCents).toBe(45_000)
+    expect(q.cashRefundCents).toBe(45_000)
     expect(q.giftRefundCents).toBe(0)
   })
 
   test('never asks Stripe for more than it captured', () => {
     // $500 cart, $200 on a gift card, so Stripe only ever took $300.
-    // The old code quoted $400 against a $300 charge and Stripe refused.
+    // The old code quoted the whole refund ($450 at 10%) against a $300
+    // charge, and Stripe refused.
     const q = quoteRefund(bookingPaidHoursAgo(2, { total_paid: 500, gift_card_amount: 200 }))
     expect(q.refundable).toBe(true)
     if (!q.refundable) return
     expect(q.cashCapturedCents).toBe(30_000)
-    expect(q.refundCents).toBe(40_000)
+    expect(q.refundCents).toBe(45_000)
     expect(q.cashRefundCents).toBeLessThanOrEqual(q.cashCapturedCents)
     expect(q.cashRefundCents).toBe(30_000)
-    expect(q.giftRefundCents).toBe(10_000)
+    expect(q.giftRefundCents).toBe(15_000)
   })
 
   test('a fully gift-covered booking refunds entirely to the card', () => {
@@ -73,14 +74,25 @@ describe('refund split across cash and gift card', () => {
     }
   })
 
-  test('the admin charge comes out of cash first, so the card is made whole last', () => {
-    // $100 cart, $10 gift. Admin charge $20 exceeds the gift, so all of the
-    // gift value returns and the traveler absorbs the charge on the cash side.
-    const q = quoteRefund(bookingPaidHoursAgo(1, { total_paid: 100, gift_card_amount: 10 }))
+  test('the admin charge comes out of gift credit first, so the card is made whole', () => {
+    // $100 cart, $15 gift, so the card paid $85. The $10 charge comes off the
+    // gift's share: the card gets all $85 back and the gift card $5.
+    const q = quoteRefund(bookingPaidHoursAgo(1, { total_paid: 100, gift_card_amount: 15 }))
     expect(q.refundable).toBe(true)
     if (!q.refundable) return
-    expect(q.refundCents).toBe(8_000)
-    expect(q.cashRefundCents).toBe(8_000) // capture was $90, so all of it fits
+    expect(q.refundCents).toBe(9_000)
+    expect(q.cashRefundCents).toBe(8_500) // capture was $85, so all of it goes back
+    expect(q.giftRefundCents).toBe(500)
+  })
+
+  test('a charge bigger than the gift share leaves nothing on the gift card', () => {
+    // $100 cart, $5 gift. The $10 charge exceeds the gift, so no gift credit
+    // returns and the card gets the rest of the refund.
+    const q = quoteRefund(bookingPaidHoursAgo(1, { total_paid: 100, gift_card_amount: 5 }))
+    expect(q.refundable).toBe(true)
+    if (!q.refundable) return
+    expect(q.refundCents).toBe(9_000)
+    expect(q.cashRefundCents).toBe(9_000) // capture was $95, so all of it fits
     expect(q.giftRefundCents).toBe(0)
   })
 
@@ -89,7 +101,7 @@ describe('refund split across cash and gift card', () => {
     expect(q.refundable).toBe(true)
     if (!q.refundable) return
     expect(q.cashRefundCents).toBe(30_000)
-    expect(q.giftRefundCents).toBe(10_000)
+    expect(q.giftRefundCents).toBe(15_000)
   })
 
   test('a missing gift_card_amount is treated as no gift, not as NaN', () => {
@@ -97,7 +109,7 @@ describe('refund split across cash and gift card', () => {
     expect(q.refundable).toBe(true)
     if (!q.refundable) return
     expect(Number.isFinite(q.cashRefundCents)).toBe(true)
-    expect(q.cashRefundCents).toBe(16_000)
+    expect(q.cashRefundCents).toBe(18_000)
     expect(q.giftRefundCents).toBe(0)
   })
 })

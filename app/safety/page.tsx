@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import EditorialPage, { Section, ValueCard } from '@/components/EditorialPage'
+import { ADMIN_CHARGE_PERCENT } from '@/lib/refund-pricing'
 
 export const metadata: Metadata = {
   title: 'Safety',
@@ -22,7 +23,7 @@ export default function SafetyPage() {
         <ValueCard title="Venue rules, always" desc="Cliff jumping at Rick's Cafe, the climb at Dunn's River and the rafts on the Martha Brae run under each venue's own rules and staff. Age limits and fitness notes are printed on every tour page, and nobody is pushed to do anything." />
         <ValueCard title="Tell us before you go" desc="There is a special requests box at checkout. Use it for medical conditions, mobility limits, allergies or a child seat, and we plan the day around them rather than finding out on the road." />
         <ValueCard title="A person on email" desc="Write to contact@mapltours.com and a person replies within 24 hours. On the day itself, your driver's WhatsApp is the fastest line, and your confirmation email has everything you need in one place." />
-        <ValueCard title="Travel insurance" desc="We recommend every guest carries travel insurance for the trip. Cancellation on every booking is flexible within 48 hours of booking, less a 20% administration charge; after that the fare is committed to your driver." />
+        <ValueCard title="Travel insurance" desc={`We recommend every guest carries travel insurance for the trip. Cancellation on every booking is flexible within 48 hours of booking, less a ${ADMIN_CHARGE_PERCENT} administration charge; after that the fare is committed to your driver.`} />
       </Section>
 
       <Section title="Traveler Tips">

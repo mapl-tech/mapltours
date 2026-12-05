@@ -3,6 +3,7 @@ import {
   quoteRefund,
   formatCents,
   ADMIN_CHARGE_RATE,
+  ADMIN_CHARGE_PERCENT,
   CANCELLATION_WINDOW_HOURS,
   type RefundableBooking,
 } from '../../lib/refund-pricing'
@@ -57,12 +58,12 @@ describe('the 48-hour window', () => {
 })
 
 describe('the administration charge', () => {
-  test('retains 20% of the full amount paid', () => {
+  test('retains 10% of the full amount paid', () => {
     const q = quoteRefund(booking({ total_paid: 600 }), hoursAfterBooking(1))
     if (!q.refundable) throw new Error('expected refundable')
     expect(q.grossCents).toBe(60_000)
-    expect(q.adminChargeCents).toBe(12_000)
-    expect(q.refundCents).toBe(48_000)
+    expect(q.adminChargeCents).toBe(6_000)
+    expect(q.refundCents).toBe(54_000)
   })
 
   test('charge and refund always sum to exactly what was paid', () => {
@@ -87,11 +88,15 @@ describe('the administration charge', () => {
   test('accepts the numeric-as-string shape Supabase returns', () => {
     const q = quoteRefund(booking({ total_paid: '600.00' }), hoursAfterBooking(1))
     if (!q.refundable) throw new Error('expected refundable')
-    expect(q.refundCents).toBe(48_000)
+    expect(q.refundCents).toBe(54_000)
   })
 
-  test('rate is the published 20%', () => {
-    expect(ADMIN_CHARGE_RATE).toBe(0.20)
+  // Owner, Dec 5 2026, in the question dialog: "10%" (it was 20% from Aug 16
+  // 2026). A cancellation costs MAPL Stripe's fee, which Stripe keeps on a
+  // refund; 10% never loses money and never nets more than the trip.
+  test('rate is the published 10%', () => {
+    expect(ADMIN_CHARGE_RATE).toBe(0.10)
+    expect(ADMIN_CHARGE_PERCENT).toBe('10%')
   })
 })
 
@@ -143,10 +148,10 @@ describe('cash is capped at what Stripe actually captured (audit 2026-08-22)', (
       hoursAfterBooking(2),
     )
     if (!q.refundable) throw new Error('expected refundable')
-    expect(q.refundCents).toBe(8_000)
+    expect(q.refundCents).toBe(9_000)
     expect(q.cashCapturedCents).toBe(0)
     expect(q.cashRefundCents).toBe(0)
-    expect(q.giftRefundCents).toBe(8_000)
+    expect(q.giftRefundCents).toBe(9_000)
   })
 
   test('absorption at the widest gap, 49 cents, is still all gift credit', () => {
@@ -177,7 +182,7 @@ describe('cash is capped at what Stripe actually captured (audit 2026-08-22)', (
     if (!q.refundable) throw new Error('expected refundable')
     expect(q.cashCapturedCents).toBe(30_000)
     expect(q.cashRefundCents).toBe(30_000)
-    expect(q.giftRefundCents).toBe(10_000)
+    expect(q.giftRefundCents).toBe(15_000)
   })
 
   test('a caller that never selected stripe_payment_id keeps the legacy derivation', () => {
@@ -196,7 +201,7 @@ describe('cash is capped at what Stripe actually captured (audit 2026-08-22)', (
     const q = quoteRefund(booking({ total_paid: 100, stripe_payment_id: null }), hoursAfterBooking(2))
     if (!q.refundable) throw new Error('expected refundable')
     expect(q.cashCapturedCents).toBe(10_000)
-    expect(q.cashRefundCents).toBe(8_000)
+    expect(q.cashRefundCents).toBe(9_000)
     expect(q.giftRefundCents).toBe(0)
   })
 })

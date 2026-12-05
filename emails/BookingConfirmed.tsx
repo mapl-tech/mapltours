@@ -1,6 +1,7 @@
 import { Heading, Text, Link, Section, Row, Column } from '@react-email/components'
 import { MaplLayout, maplStyles as s, siteUrl } from './_Layout'
 import { FACEBOOK_GROUP } from '../lib/facebook-group'
+import { ADMIN_CHARGE_PERCENT } from '../lib/refund-pricing'
 import { experiences } from '../lib/experiences'
 
 export interface BookingConfirmedProps {
@@ -357,7 +358,7 @@ export default function BookingConfirmed(props: BookingConfirmedProps) {
             <li className="mapl-body" style={s.step}>
               Flexible cancellation within 48 hours of booking. Request it from
               your Profile page, or reply to this email, and we will review it.
-              Refunds are less an administration charge equivalent to 20% of the
+              Refunds are less an administration charge equivalent to {ADMIN_CHARGE_PERCENT} of the
               total amount of fees paid plus taxes (if applicable).
             </li>
           </ul>

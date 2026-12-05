@@ -1,8 +1,11 @@
 import { describe, test, expect } from 'vitest'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join, relative } from 'node:path'
 import {
   CANCELLATION_SUMMARY,
   CANCELLATION_WINDOW_HOURS,
   ADMIN_CHARGE_RATE,
+  ADMIN_CHARGE_PERCENT,
 } from '../../lib/refund-pricing'
 
 /**
@@ -43,5 +46,55 @@ describe('the cancellation promise', () => {
     for (const line of Object.values(CANCELLATION_SUMMARY)) {
       expect(line).not.toContain('—')
     }
+  })
+})
+
+/**
+ * Nowhere types the charge.
+ *
+ * On Dec 5 2026 the owner lowered the charge from 20% to 10% ("10%" in the
+ * question dialog). Most of the sentences that state it, in the Terms, the
+ * policy dialog, both FAQs, llms.txt, the confirmation pages and four emails,
+ * had "20%" typed, so changing the rule alone would have left them promising
+ * a charge the refund no longer keeps. Every one now reads
+ * ADMIN_CHARGE_PERCENT; a typed percentage beside the charge fails here.
+ */
+describe('the charge is never typed', () => {
+  const ROOT = join(__dirname, '..', '..')
+  const DIRS = ['app', 'lib', 'components', 'emails']
+  const files: string[] = []
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      const path = join(dir, name)
+      if (statSync(path).isDirectory()) walk(path)
+      else if (/\.(ts|tsx|mts)$/.test(name)) files.push(path)
+    }
+  }
+  for (const d of DIRS) walk(join(ROOT, d))
+
+  // A number with a percent sign next to the charge's own words, in either order.
+  const TYPED = [
+    /\d+\s?%\s+(admin|administration)\b/i,
+    /administration charge equivalent to \d/i,
+    /administration charge \(\d+\s?%\)/i,
+    /less an? \d+\s?%/i,
+  ]
+
+  test('the source files were found', () => {
+    expect(files.length).toBeGreaterThan(300)
+  })
+
+  test('no page, email, FAQ or agent answer types the percentage', () => {
+    const found: string[] = []
+    for (const file of files) {
+      readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
+        if (TYPED.some((re) => re.test(line))) found.push(`${relative(ROOT, file)}:${i + 1}: ${line.trim().slice(0, 120)}`)
+      })
+    }
+    expect(found).toEqual([])
+  })
+
+  test('the rule names the charge the way the pages print it', () => {
+    expect(ADMIN_CHARGE_PERCENT).toBe(`${Math.round(ADMIN_CHARGE_RATE * 100)}%`)
   })
 })

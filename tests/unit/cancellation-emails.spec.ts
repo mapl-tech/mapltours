@@ -23,15 +23,16 @@ describe('traveler cancellation receipt', () => {
       BookingCancelled({
         bookingRef: 'MAPL-ABC12345',
         firstName: 'Andre',
-        totalPaid: 600, refundAmount: 480, adminCharge: 120,
+        totalPaid: 600, refundAmount: 540, adminCharge: 60,
         currency: 'USD', items: ITEMS,
       }),
     )
     expect(html).toContain('MAPL-ABC12345')
     expect(html).toContain('Andre')
     expect(html).toContain('$600.00')
-    expect(html).toContain('$120.00')
-    expect(html).toContain('$480.00')
+    expect(html).toContain('Administration charge (10%)')
+    expect(html).toContain('$60.00')
+    expect(html).toContain('$540.00')
     expect(html).toContain('Blue Mountain coffee trek')
   })
 
@@ -131,11 +132,12 @@ describe('approval-flow templates', () => {
     const html = await render(
       RefundRequested({
         bookingRef: 'MAPL-REQ00001', firstName: 'Andre',
-        totalPaid: 600, refundAmount: 480, adminCharge: 120, currency: 'USD',
+        totalPaid: 600, refundAmount: 540, adminCharge: 60, currency: 'USD',
       }),
     )
     expect(html).toContain('MAPL-REQ00001')
-    expect(html).toContain('$480.00')
+    expect(html).toContain('Administration charge (10%)')
+    expect(html).toContain('$540.00')
     // The critical assertion: the trip must not read as already cancelled.
     expect(html).toContain('still booked')
     expect(html).toContain('Nothing has been refunded yet')

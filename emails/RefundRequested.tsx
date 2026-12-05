@@ -1,5 +1,6 @@
 import { Heading, Text, Link, Section, Row, Column } from '@react-email/components'
 import { MaplLayout, maplStyles as s, supportEmail } from './_Layout'
+import { ADMIN_CHARGE_PERCENT, ADMIN_CHARGE_RATE } from '../lib/refund-pricing'
 
 export interface RefundRequestedProps {
   bookingRef: string
@@ -49,7 +50,7 @@ export default function RefundRequested({
             <Column align="right"><Text style={s.rowValue}>{fmtMoney(totalPaid, currency)}</Text></Column>
           </Row>
           <Row style={s.rowFlex}>
-            <Column><Text style={s.rowLabel}>Administration charge (20%)</Text></Column>
+            <Column><Text style={s.rowLabel}>{Math.abs(adminCharge - totalPaid * ADMIN_CHARGE_RATE) < 0.015 ? `Administration charge (${ADMIN_CHARGE_PERCENT})` : 'Administration charge'}</Text></Column>
             <Column align="right"><Text style={s.rowValue}>&minus;{fmtMoney(adminCharge, currency)}</Text></Column>
           </Row>
           <Row style={s.totalRow}>

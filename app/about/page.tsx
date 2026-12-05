@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Image from 'next/image'
 import { DESTINATION_IMAGES, experiences } from '@/lib/experiences'
 import { DESTINATIONS as TRANSFER_DESTINATIONS } from '@/lib/airport-transfers'
+import { ADMIN_CHARGE_PERCENT } from '@/lib/refund-pricing'
 import { PLACES } from '@/lib/places'
 import Footer from '@/components/Footer'
 
@@ -27,7 +28,7 @@ const VALUES = [
   },
   {
     title: 'Honest about what you pay',
-    body: 'Every price is all-in, and nothing is added at checkout: an airport ride is one price per vehicle for 1 to 4 people and priced per person from 5, and each tour shows its price for your party or per guest before you book. You pay MAPL Tours Jamaica for the tours we run and the driving we do; restaurants and attractions you settle directly at their own price. Cancellations are flexible within 48 hours of booking, less a 20% administration charge.',
+    body: 'Every price is all-in, and nothing is added at checkout: an airport ride is one price per vehicle for 1 to 4 people and priced per person from 5, and each tour shows its price for your party or per guest before you book. You pay MAPL Tours Jamaica for the tours we run and the driving we do; restaurants and attractions you settle directly at their own price. Cancellations are flexible within 48 hours of booking, less a ' + ADMIN_CHARGE_PERCENT + ' administration charge.',
   },
 ]
 

@@ -1,5 +1,6 @@
 import { Heading, Text, Link, Section, Row, Column } from '@react-email/components'
 import { MaplLayout, maplStyles as s, siteUrl, supportEmail } from './_Layout'
+import { ADMIN_CHARGE_PERCENT, ADMIN_CHARGE_RATE } from '../lib/refund-pricing'
 
 export interface BookingCancelledProps {
   bookingRef: string
@@ -18,7 +19,7 @@ export interface BookingCancelledProps {
   giftCreditPending?: boolean
   /** What we are sending back. */
   refundAmount: number
-  /** What we retained, per the published 20% administration charge. */
+  /** What we retained: the published administration charge (lib/refund-pricing), or a hand refund's remainder. */
   adminCharge: number
   currency: string
   isTransfer?: boolean
@@ -142,11 +143,12 @@ export default function BookingCancelled({
             <Column><Text style={s.rowLabel}>Amount paid</Text></Column>
             <Column align="right"><Text style={s.rowValue}>{fmtMoney(totalPaid, currency)}</Text></Column>
           </Row>
-          {/* No line for a refund in full, and "(20%)" only when the charge
-              is 20%: a refund made by hand can be any amount. */}
+          {/* No line for a refund in full, and the percentage only when the
+              charge is the published one: a refund made by hand, or one quoted
+              before the rate changed, can be any amount. */}
           {adminCharge > 0.004 ? (
             <Row style={s.rowFlex}>
-              <Column><Text style={s.rowLabel}>{Math.abs(adminCharge - totalPaid * 0.2) < 0.015 ? 'Administration charge (20%)' : 'Administration charge'}</Text></Column>
+              <Column><Text style={s.rowLabel}>{Math.abs(adminCharge - totalPaid * ADMIN_CHARGE_RATE) < 0.015 ? `Administration charge (${ADMIN_CHARGE_PERCENT})` : 'Administration charge'}</Text></Column>
               <Column align="right"><Text style={s.rowValue}>&minus;{fmtMoney(adminCharge, currency)}</Text></Column>
             </Row>
           ) : null}

@@ -6,6 +6,7 @@
 
 import { AIRPORT_TIME_MIN, MIN_LEAD_TIME_HOURS, MIN_PICKUP_LEAD_MIN, leadHoursText } from './booking-window'
 import { ZONES, zonePickupLeadMin, type TransferZone } from './airport-transfers'
+import { ADMIN_CHARGE_PERCENT } from './refund-pricing'
 
 /**
  * The checkout's suggested hotel pickup before the flight home, in words, read
@@ -97,6 +98,6 @@ export const TRANSFER_FAQS: TransferFaq[] = [
   },
   {
     q: 'What is your cancellation policy?',
-    a: 'Flexible cancellation within 48 hours of booking. Request it from your Profile page or by replying to your confirmation email, and we review it before refunding, with a refund of the amount paid less an administration charge equivalent to 20% of the total amount of fees paid plus taxes (if applicable). Changes to your pickup run on the same 48-hour window, just contact us. After that window the fare is non-refundable, your driver is already booked and is turning down other trips. No-shows are charged in full.',
+    a: 'Flexible cancellation within 48 hours of booking. Request it from your Profile page or by replying to your confirmation email, and we review it before refunding, with a refund of the amount paid less an administration charge equivalent to ' + ADMIN_CHARGE_PERCENT + ' of the total amount of fees paid plus taxes (if applicable). Changes to your pickup run on the same 48-hour window, just contact us. After that window the fare is non-refundable, your driver is already booked and is turning down other trips. No-shows are charged in full.',
   },
 ]

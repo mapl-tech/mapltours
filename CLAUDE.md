@@ -423,6 +423,16 @@ Owner, Nov 23 and 24 2026: Collin sent his Wise US-dollar account details; the o
 
 Tests: `transfer-price-rule.spec.ts` and `tour-price-rule.spec.ts` (every hotel, trip, tour, area and party: 15% after card fees with at most a dollar of rounding; rides within US$5 down or US$4 up of the Nov 21 fares; every tour cheaper than the Nov 19 rule), the guest prices pinned in `tour-rates`, `tour-rate-impact`, `collin-sheet`, `checkout-paths`, `webmcp-tools`, `booking-confirmed-per-person`, `transfer-pricing`, `trip-tips-emails` and `abandoned-cart`, and `payout-fees.spec.ts`. The trip tips' "Round trips cost about 10% less than two one-ways" holds at 9.7% to 13.2% (the test keeps every fare between 8% and 14%).
 
+### The cancellation charge is 10% (Dec 5 2026)
+
+Owner, Dec 5 2026: "lets look in to our cancellation policy, can we now lower it?", then in the question dialog "10%" (offered 5%, 10%, free and keeping 20%) and "Not now" to scoping a window that runs until a few days before the trip. The charge had been 20% since Aug 16 2026.
+
+- **What a cancellation costs.** Stripe keeps its fee when we refund (3.7% plus US$0.30 on a US-dollar charge; the two test refunds, Apr 26 and Oct 8 2026, returned no fee). The driver or operator is paid the morning before the trip, so inside the window nothing has usually gone to them. At 20% MAPL netted more from a cancellation than from the trip on 2,792 of 2,800 ride fares and on all 624 tour prices (Negril round trip for 2: US$31.32 against US$24.52). At 10% it never loses money on a cancellation and never nets more than the trip (the same ride: US$11.92). On a booking made a day or two before the trip Collin may already be paid when the guest cancels; that is recovered from him by hand, as before.
+- **One number.** `ADMIN_CHARGE_RATE` and `ADMIN_CHARGE_PERCENT` in `lib/refund-pricing.ts`. Every sentence that states the charge reads it: the Terms (dated December 5, 2026), the checkout's policy dialog, both FAQs, llms.txt (rides and tours), the about, safety and both confirmation pages, the home page's reasons, the tour details sheet, the booking-rules tip (p4), and the confirmation, refund-request, cancellation and cart-reminder emails. `tests/unit/cancellation-copy.spec.ts` fails on a percentage typed beside the charge anywhere in app, lib, components or emails.
+- **The receipts print the percentage only when it is true.** The cancellation receipt and the request email say "Administration charge (10%)" only when the charge is 10% of what was paid; a refund quoted at 20% before the change, or made by hand, shows the amount alone.
+- **The bio page types it** (`components/Finder.tsx` and `components/Faq.tsx` in mapl-bio): change it there too.
+- **Not changed:** the 48-hour window from payment, nothing refundable once the trip has begun, and the referral terms (they name the window, not the charge). No guest had asked to cancel as of Dec 5 2026 (20 paid bookings).
+
 ### Tour prices without the old fees (Nov 19 2026)
 
 Superseded on Nov 24 2026 by the 15% rule above; kept as history.

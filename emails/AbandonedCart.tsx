@@ -1,5 +1,6 @@
 import { Heading, Text, Link, Section, Row, Column } from '@react-email/components'
 import { MaplLayout, maplStyles as s, siteUrl } from './_Layout'
+import { ADMIN_CHARGE_PERCENT } from '../lib/refund-pricing'
 
 export interface AbandonedCartProps {
   firstName: string | null
@@ -109,8 +110,8 @@ export default function AbandonedCart(props: AbandonedCartProps) {
             · {reasons[1]}
           </Text>
           <Text style={{ ...s.body, marginTop: 6 }}>
-            · Flexible cancellation within 48 hours of booking, less a 20%
-            administration charge plus taxes (if applicable).
+            · Flexible cancellation within 48 hours of booking, less a {ADMIN_CHARGE_PERCENT} administration
+            charge plus taxes (if applicable).
           </Text>
           <Text style={s.note}>
             Questions before you book? Reply to this email any time. Reference{' '}

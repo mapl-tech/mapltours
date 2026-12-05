@@ -237,7 +237,7 @@ describe('a Dashboard refund of a booking a gift card part-funded', () => {
     expect(t).not.toContain('Administration charge')
   })
 
-  test('half the cash refunded: half the gift share goes back too, and the rest reads as the charge, without "(20%)"', async () => {
+  test('half the cash refunded: half the gift share goes back too, and the rest reads as the charge, without a percentage', async () => {
     state.row = row({ refund_amount: 30, admin_charge: 30 })
     await sendCancellationEmails(state.row.id as string, { source: 'dashboard' })
     const t = await text(state.emails.find((e) => e.to === 'andre@example.com')!.react as ReactElement)
@@ -245,16 +245,28 @@ describe('a Dashboard refund of a booking a gift card part-funded', () => {
     expect(t).toMatch(/Back to your gift card\s+\$20\.00/)
     expect(t).toMatch(/Total refunded\s+\$50\.00/)
     expect(t).toMatch(/Administration charge\s+.{0,3}\$50\.00/)
-    expect(t).not.toContain('(20%)')
+    expect(t).not.toMatch(/Administration charge \(\d+%\)/)
   })
 
   test('no gift card on the booking: a Dashboard refund reads exactly as before', async () => {
+    state.row = row({ gift_card_amount: null, refund_amount: 90, admin_charge: 10 })
+    await sendCancellationEmails(state.row.id as string, { source: 'dashboard' })
+    const t = await text(state.emails.find((e) => e.to === 'andre@example.com')!.react as ReactElement)
+    expect(t).toContain('Administration charge (10%)')
+    expect(t).toMatch(/Refunded to your card\s+\$90\.00/)
+    expect(t).not.toContain('gift card')
+  })
+
+  // The charge was 20% until Dec 5 2026. A refund that kept 20% (quoted
+  // before the change, or made by hand) states the amount, never a percentage
+  // the policy no longer publishes.
+  test('a charge that is not the published one is named without a percentage', async () => {
     state.row = row({ gift_card_amount: null, refund_amount: 80, admin_charge: 20 })
     await sendCancellationEmails(state.row.id as string, { source: 'dashboard' })
     const t = await text(state.emails.find((e) => e.to === 'andre@example.com')!.react as ReactElement)
-    expect(t).toContain('Administration charge (20%)')
+    expect(t).toMatch(/Administration charge\s+.{0,3}\$20\.00/)
+    expect(t).not.toMatch(/Administration charge \(\d+%\)/)
     expect(t).toMatch(/Refunded to your card\s+\$80\.00/)
-    expect(t).not.toContain('gift card')
   })
 })
 

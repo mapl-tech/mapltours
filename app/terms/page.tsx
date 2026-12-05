@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import EditorialPage, { Section } from '@/components/EditorialPage'
+import { ADMIN_CHARGE_PERCENT } from '@/lib/refund-pricing'
 
 export const metadata: Metadata = {
   title: 'Terms of Service',
@@ -14,7 +15,7 @@ export default function TermsPage() {
   return (
     <EditorialPage slug="terms" label="Legal" title="Terms of Service">
       <Section title="Last updated">
-        <p>These Terms were last updated on November 14, 2026.</p>
+        <p>These Terms were last updated on December 5, 2026.</p>
       </Section>
 
       <Section title="Agreement to terms">
@@ -54,7 +55,7 @@ export default function TermsPage() {
 
       <Section title="Cancellations and changes">
         <ul style={{ marginTop: 12, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <li>You may cancel within 48 hours of booking for a refund of the amount you paid, less an administration charge equivalent to 20% of the total amount of fees paid plus taxes (if applicable).</li>
+          <li>You may cancel within 48 hours of booking for a refund of the amount you paid, less an administration charge equivalent to {ADMIN_CHARGE_PERCENT} of the total amount of fees paid plus taxes (if applicable).</li>
           <li>Cancellations are requested from your Profile page and are reviewed by us before any refund is made. Your booking remains confirmed until the request is approved.</li>
           <li>Changes to your date or number of guests may be requested within the same 48 hours of booking, by contacting us. Changes are subject to availability and to our partners being able to accommodate them.</li>
           <li>Cancellations and changes requested more than 48 hours after booking cannot be accepted, and the booking is non-refundable, except where we agree otherwise.</li>

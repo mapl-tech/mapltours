@@ -30,6 +30,7 @@ import { rideBooking, tourBooking } from './trip-tips-fakes'
 import { DESTINATIONS, MAX_TRANSFER_PASSENGERS, ZONES, getTransferPrice, zonePriceRange, type TransferZone } from '../../lib/airport-transfers'
 import { experiences, tourPrice, priceUnitLabel } from '../../lib/experiences'
 import { POPUP_CODE, POPUP_PERCENT } from '../../lib/coupon-popup'
+import { ADMIN_CHARGE_RATE } from '../../lib/refund-pricing'
 
 /*
  * The trip tips content, held to the site's own data. Every number in an
@@ -373,12 +374,16 @@ describe.each(CASES.map((c) => [name(c), c] as const))('%s', (_n, c) => {
     if (!['p1_ride_costs', 'p2_tours', 'p3_before_you_land', 't1_airport_ride'].includes(key)) expect(dollars(tip.text)).toEqual([])
   })
 
-  test('percentages: about 10% for round trips, 20% for the administration charge, and the code’s 5% for prospects only', () => {
+  // The administration charge is "a 10%" since Dec 5 2026 (it was 20%), the
+  // same figure as round trips' "about 10%" saving: the word before it tells
+  // the two apart.
+  test('percentages: about 10% for round trips, the administration charge in p4 only, and the code’s 5% for prospects only', () => {
+    const charge = Math.round(ADMIN_CHARGE_RATE * 100)
     for (const s of all(tip)) {
       for (const m of Array.from(s.matchAll(/(\S+ )?(\d+)%/g))) {
         const pct = Number(m[2])
-        if (pct === 10) expect(m[1]).toBe('about ')
-        else if (pct === 20) expect(key).toBe('p4_booking_rules')
+        if (pct === charge && m[1] === 'a ') expect(key).toBe('p4_booking_rules')
+        else if (pct === 10) expect(m[1]).toBe('about ')
         else if (pct === POPUP_PERCENT) expect(booked).toBe(false)
         else throw new Error(`unexpected ${m[0]}`)
       }
@@ -516,10 +521,10 @@ describe('the numbers and names come from the site', () => {
     expect(pick('p4_booking_rules').text).toContain('How far ahead: Book a ride at least 12 hours before pickup. Tour days count from midnight in Jamaica, so book a Friday tour by noon on Thursday.')
   })
 
-  test('p4: the cancel window also ends when the tour or pickup begins, and the preheader names the 20% charge', () => {
+  test('p4: the cancel window also ends when the tour or pickup begins, and the preheader names the 10% charge', () => {
     const t = pick('p4_booking_rules')
-    expect(t.text).toContain('If you cancel within 48 hours of booking, and before the tour or pickup begins, we refund what you paid, less a 20% administration charge.')
-    expect(t.preheader).toContain('48 hours to cancel, less a 20% charge')
+    expect(t.text).toContain('If you cancel within 48 hours of booking, and before the tour or pickup begins, we refund what you paid, less a 10% administration charge.')
+    expect(t.preheader).toContain('48 hours to cancel, less a 10% charge')
   })
 
   test('r1: the guest’s own landing, flight, hotel, drive, party and pickup home', () => {
