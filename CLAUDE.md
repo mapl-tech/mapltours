@@ -496,6 +496,29 @@ Tests: `tests/unit/hotel-directory.spec.tsx` checks:
 - only /transfers asks for the list;
 - lastmod appears only on blog posts.
 
+### Hotel pages: the quote card first (Dec 5 2026)
+
+Owner, Dec 5 2026: "On the individual transfers page, there might be too many words at the top", then in the question dialog "Yes, make them perfect with sentinel". A hotel page had two h1s (its own and the /transfers hero's) and about 150 words before the quote card, which started below the first screen on phones and at 948px on a 1440x900 laptop.
+
+- **One top, then the card.** `TransfersView` takes `hotel` (built by `hotelIntroFor` in `lib/hotel-intro.ts`). It then renders `HotelTop` (`components/transfers/HotelIntro.tsx`: breadcrumb, the one h1, one fare sentence, a reopening still ahead as a pill) in place of the generic hero, the quote card next with the hotel chosen, and `HotelDetails` under the card (the party-size rule, fare locked and flight tracked, the hotel's parish and zone, the trust strip on desktop). The popular routes move below.
+- **Nothing the page said is lost:** the old paragraph's facts are under the card, for guests, Google and AI answers alike.
+- **The phone booking bar** reads "Round-trip · 1 guest": no "Zone A" (the rate card's word) and no "passenger", so it stays whole at 360px.
+- **Measured:** the card starts at 361px on phones and 472px at 1440x900; one h1; every control in the first 1,100px at least 44px; worst contrast 8.16:1. Sentinel target "MAPL Tours Jamaica hotel transfer pages (/transfers/<hotel>, e.g. breathless-montego-bay): hotel top + booking card first": 87, then 88.
+
+Tests: `transfer-resort-page.spec.tsx` (every hotel: the page hands the card exactly its intro, the fare sentence, the party-size rule, the reopening only when ahead, no stray punctuation or em dash).
+
+### Sign-in emails through Resend, branded (Dec 5 to 6 2026)
+
+Supabase had no mail server of its own, so its built-in mailer refused every address outside the Supabase team, two an hour: guests' sign-up confirmations, password resets and email claims most likely never arrived. Owner, Dec 5 2026 (question dialog): "Yes, set it up", then "Yes, brand them" and "the emails are good".
+
+- **The mail server** is Resend (`smtp.resend.com`, port 465) with a key that can only send, only from mapltours.com, sender "MAPL Tours Jamaica <contact@mapltours.com>", 30 emails an hour.
+- **The three emails** (sign-up confirmation, sign-in link, password reset) are `emails/AuthEmail.tsx`, in the guest letterhead: the address named above the button, an outcome-worded button, and under it the two facts that decide whether the link works (open it in the browser that asked for it, because sign-in is the PKCE flow; it works once, within `LINK_LIFETIME_HOURS`).
+- **They live in the repo**, not only in the Supabase dashboard: `npx tsx scripts/build-auth-emails.mts` renders them into `supabase/templates`, and `--upload` puts them on the project. The upload refuses without a mail server or when Supabase's `mailer_otp_exp` differs from the copy, and reads each one back. Sentinel 88, then 92; both gates measured clear.
+- **No NUL in a template:** rendered outside Next, React Email's hidden preview line carries two NUL characters, and Supabase keeps templates in Postgres, which refuses them with only "failed to update Auth config". The build strips them; a test guards it.
+- `emails/_Layout.tsx` gained an opt-in `headStyles` prop (hover and focus states) and section classes (`mapl-brand`, `mapl-foot`); an email that passes neither renders as before.
+
+Tests: `auth-emails.spec.tsx` (the files are the current render, the template fields, no NUL, the live site and inbox, the house rules).
+
 ### A place not on the rate card, priced as the nearest hotel (Nov 28 2026)
 
 Owner, Nov 28 2026: "When someone can not find their hotel and they choose to contact us, can their transfer be priced when they enter their location and be able to check out", "there can be no mistakes to the booking flow, money flow or webhooks". In the question dialog: "Nearest hotel via Google" (Google finds the place; the guest pays the nearest listed hotel's fare within a few km, else asks for a price), and for the edges "Green Island = Negril" (Green Island villas pay the Negril fare; Whitehouse, Bluefields, Belmont and Savanna-la-Mar go to "Ask for a price", and the search stops offering the Negril fare there).

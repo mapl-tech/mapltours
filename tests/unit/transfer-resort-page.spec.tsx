@@ -12,7 +12,16 @@ import {
 
 // The quote calculator is a large client component with its own stores; the
 // page's own job is resolving the slug and writing the intro, so stub it.
-vi.mock('@/components/transfers/TransfersView', () => ({ default: () => null }))
+// The props are kept, so the tests can check the page hands it this hotel's own top and details.
+const captured = vi.hoisted(() => ({ props: null as null | Record<string, unknown> }))
+vi.mock('@/components/transfers/TransfersView', () => ({
+  default: (props: Record<string, unknown>) => {
+    captured.props = props
+    return null
+  },
+}))
+import { HotelDetails, HotelTop } from '../../components/transfers/HotelIntro'
+import { hotelIntroFor } from '../../lib/hotel-intro'
 
 import ResortTransferPage, {
   generateMetadata,
@@ -92,33 +101,48 @@ describe('the page answers a bad slug with a 404', () => {
 })
 
 describe('intro copy', () => {
+  // The words a guest reads: the hotel's top (above the quote card) and its details (just under it), Dec 5 2026.
+  const strip = (html: string) => html
+    .replace(/<script[\s\S]*?<\/script>/g, '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&#x27;/g, "'")
+    .replace(/&amp;/g, '&')
   const render = (id: string) => {
     const html = renderToStaticMarkup(ResortTransferPage({ params: { resort: resortSlug(id) } }))
     const ld = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)?.[1] ?? '{}')
-    const text = html
-      .replace(/<script[\s\S]*?<\/script>/g, '')
-      .replace(/<[^>]+>/g, '')
-      .replace(/&#x27;/g, "'")
-      .replace(/&amp;/g, '&')
-    return { text, ld }
+    const dest = destinationFromSlug(resortSlug(id))!
+    const intro = hotelIntroFor(dest)
+    const top = strip(renderToStaticMarkup(<HotelTop hotel={intro} />))
+    const details = strip(renderToStaticMarkup(<HotelDetails hotel={intro} trustItems={<></>} />))
+    return { top, details, text: `${top} ${details}`, ld, intro, props: captured.props }
   }
 
-  test('no space before a comma, and the fares read as one sentence', () => {
+  test('the page hands the quote card this hotel\'s own top and details', () => {
     const d = DESTINATIONS.find((x) => x.parish === 'St. Ann' && !x.estimated && !x.reopens)!
-    const { text } = render(d.id)
+    const { intro, props } = render(d.id)
+    expect(props?.initialDestinationId).toBe(d.id)
+    expect(props?.hotel).toEqual(intro)
+  })
+
+  test('one heading, and the fares read as one sentence', () => {
+    const d = DESTINATIONS.find((x) => x.parish === 'St. Ann' && !x.estimated && !x.reopens)!
+    const { top } = render(d.id)
     const oneWay = getTransferPrice(d.id, 'one_way')
     const roundTrip = getTransferPrice(d.id, 'round_trip')
-    expect(text).toContain(
-      `to ${d.name} in St. Ann, from $${oneWay} per vehicle one way and $${roundTrip} round trip. The fare covers the whole vehicle for 1 to 4 guests`,
+    expect(top).toContain(`Montego Bay to ${d.name}`)
+    expect(top).toContain(
+      `Private transfer from Sangster (MBJ): $${oneWay} one way or $${roundTrip} round trip for the whole vehicle, 1 to 4 guests.`,
     )
+    // Few words before the card (the owner's complaint): the top holds the breadcrumb, the heading and one sentence.
+    expect(top.trim().split(/\s+/).length).toBeLessThan(45)
   })
 
   // Nov 24 2026 (owner): 168 pages promised "we confirm it before you pay" (the guest pays at
   // checkout), and every page said "per vehicle, not per person", true only up to 4 guests.
   test('every page states the party-size rule the card charges, and makes no confirmation promise', () => {
     for (const d of DESTINATIONS) {
-      const { text } = render(d.id)
-      expect(text, d.id).toContain('The fare covers the whole vehicle for 1 to 4 guests; the vehicle seats 7, and from 5 guests it is priced per person, never less than the fare for 4.')
+      const { text, details } = render(d.id)
+      expect(details, d.id).toContain('One fare covers the whole vehicle for 1 to 4 guests. It seats 7, and from 5 guests the fare is per person, never less than the fare for 4.')
       expect(text, d.id).not.toMatch(/confirm it before you pay|not per person|standard zone rate/i)
       for (const trip of ['one_way', 'round_trip'] as const) {
         const p = (n: number) => getTransferPrice(d.id, trip, n)
@@ -133,10 +157,18 @@ describe('intro copy', () => {
     }
   })
 
+  test('a reopening still ahead is said above the card, and only then', () => {
+    for (const d of DESTINATIONS) {
+      const { top, intro } = render(d.id)
+      if (intro.reopens) expect(top, d.id).toContain(`This resort reopens ${intro.reopens}.`)
+      else expect(top, d.id).not.toContain('reopens')
+    }
+  })
+
   test('holds for every destination: no stray space before punctuation, no em dash', () => {
     for (const d of DESTINATIONS) {
       const { text } = render(d.id)
-      expect(text, d.id).not.toMatch(/\s[,.]/)
+      expect(text, d.id).not.toMatch(/\s[,.:]/)
       expect(text, d.id).not.toContain('—')
     }
   })

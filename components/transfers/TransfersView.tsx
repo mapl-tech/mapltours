@@ -3,6 +3,7 @@
 import { useMemo, useState, useId, isValidElement, cloneElement, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { HotelDetails, HotelTop, type HotelIntro } from './HotelIntro'
 import Image, { getImageProps } from 'next/image'
 import InView from '../InView'
 import {
@@ -122,10 +123,12 @@ function priceRangeLabel(zone: TransferZone, tripType: TransferTripType): string
  * query string, so a Google Ads final URL can be a real page rather than a
  * redirect. Both guard on getDestination, so an unknown id simply does nothing.
  */
-export default function TransfersView({ initialDestinationId, hotelDirectory = false }: {
+export default function TransfersView({ initialDestinationId, hotelDirectory = false, hotel }: {
   initialDestinationId?: string
   /** /transfers lists every hotel page under the rate card; the hotel pages themselves do not. */
   hotelDirectory?: boolean
+  /** Set on a hotel page: its own top replaces the generic hero, and its details follow the quote card. */
+  hotel?: HotelIntro
 } = {}) {
   const router = useRouter()
   const addQuote = useTransfersCart((s) => s.addQuote)
@@ -534,6 +537,43 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
     </>
   )
 
+  const routesSection = (
+      <section className="xfer-routes-section" aria-label="Popular airport-transfer routes">
+        <div className="container" style={{ maxWidth: 1100 }}>
+          <div className="xfer-routes-head">
+            <Kicker>Most-booked routes</Kicker>
+            <h2 className="xfer-routes-h2">Tap a route to book in two taps.</h2>
+          </div>
+          <div className="xfer-routes-grid">
+            {POPULAR_ROUTES.map((r) => {
+              const q = buildQuote(r.destinationId, 'round_trip', 1)
+              if (!q) return null
+              return (
+                <button
+                  key={r.destinationId}
+                  type="button"
+                  className="xfer-route-tile"
+                  onClick={() => selectRoute(r.destinationId)}
+                  aria-label={`${r.searchPhrase}, round-trip from ${formatPrice(q.priceUsd)}`}
+                >
+                  <div className="xfer-route-tile-top">
+                    <span className="xfer-route-tile-label"><RouteText text={r.label} /></span>
+                    <span className="xfer-route-tile-time">{r.travelTime}</span>
+                  </div>
+                  <div className="xfer-route-tile-bottom">
+                    <span className="xfer-route-tile-from">From</span>
+                    <span className="xfer-route-tile-price">{formatPrice(q.priceUsd)}</span>
+                    <span className="xfer-route-tile-rt">round-trip</span>
+                  </div>
+                  <span className="xfer-route-tile-cta">Book<Arrow /></span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      </section>
+  )
+
   return (
     <div
       className="xfer-page"
@@ -544,7 +584,8 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
         color: 'var(--text-primary)',
       }}
     >
-      {/* ───────────── HERO ───────────── */}
+      {/* ───────────── HERO (a hotel page has its own top) ───────────── */}
+      {hotel ? <HotelTop hotel={hotel} /> : (
       <section className="xfer-hero">
         <div className="container xfer-hero-grid" style={{ maxWidth: 1180 }}>
           {/* Copy */}
@@ -616,42 +657,10 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
           </div>
         </div>
       </section>
+      )}
 
-      {/* ───────────── POPULAR ROUTES (high-intent capture) ───────────── */}
-      <section className="xfer-routes-section" aria-label="Popular airport-transfer routes">
-        <div className="container" style={{ maxWidth: 1100 }}>
-          <div className="xfer-routes-head">
-            <Kicker>Most-booked routes</Kicker>
-            <h2 className="xfer-routes-h2">Tap a route to book in two taps.</h2>
-          </div>
-          <div className="xfer-routes-grid">
-            {POPULAR_ROUTES.map((r) => {
-              const q = buildQuote(r.destinationId, 'round_trip', 1)
-              if (!q) return null
-              return (
-                <button
-                  key={r.destinationId}
-                  type="button"
-                  className="xfer-route-tile"
-                  onClick={() => selectRoute(r.destinationId)}
-                  aria-label={`${r.searchPhrase}, round-trip from ${formatPrice(q.priceUsd)}`}
-                >
-                  <div className="xfer-route-tile-top">
-                    <span className="xfer-route-tile-label"><RouteText text={r.label} /></span>
-                    <span className="xfer-route-tile-time">{r.travelTime}</span>
-                  </div>
-                  <div className="xfer-route-tile-bottom">
-                    <span className="xfer-route-tile-from">From</span>
-                    <span className="xfer-route-tile-price">{formatPrice(q.priceUsd)}</span>
-                    <span className="xfer-route-tile-rt">round-trip</span>
-                  </div>
-                  <span className="xfer-route-tile-cta">Book<Arrow /></span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      </section>
+      {/* ───────────── POPULAR ROUTES (high-intent capture; under the card on a hotel page) ───────────── */}
+      {hotel ? null : routesSection}
 
       {/* ───────────── QUOTE CARD ───────────── */}
       <section id="quote" className="xfer-quote-section" tabIndex={-1} style={{ outline: 'none' }}>
@@ -973,6 +982,9 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
           </div>
         </div>
       </section>
+
+      {hotel ? <HotelDetails hotel={hotel} trustItems={trustItems} /> : null}
+      {hotel ? routesSection : null}
 
       {/* Phones put the quote card first; the trust strip follows it here. */}
       <section className="xfer-trust-mobile" aria-label="What is included">
@@ -1333,8 +1345,8 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
             <div>
               <p className="xfer-sticky-dest">{place ? endName : quote.destinationName}</p>
               <p className="xfer-sticky-meta">
-                {quote.tripType === 'round_trip' ? 'Round-trip' : 'One-way'} ·{' '}
-                Zone {quote.zone} · {quote.passengers} {quote.passengers === 1 ? 'passenger' : 'passengers'}
+                {/* No 'Zone A' here (the rate card's word, nothing to a guest), and 'guest' over 'passenger', the hotel pages' word: both kept this line whole at 360px. */}
+                {quote.tripType === 'round_trip' ? 'Round-trip' : 'One-way'} · {quote.passengers} {quote.passengers === 1 ? 'guest' : 'guests'}
               </p>
             </div>
             <button
@@ -1378,6 +1390,18 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
           align-items: center;
         }
         .xfer-hero-copy { min-width: 0; }
+        /* A hotel page's top and details (HotelTop, HotelDetails): one left edge with the 820px quote card. */
+        .xfer-hero--hotel { padding: 48px 0 24px; }
+        .xfer-crumbs { font-family: var(--font-dm-sans); font-size: 14px; color: var(--text-secondary); margin-bottom: 4px; }
+        .xfer-crumbs a { display: inline-block; padding: 12px 0; color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }
+        .xfer-hero-h1--hotel { font-size: clamp(1.75rem, 3.4vw, 2.5rem); line-height: 1.12; margin-bottom: 12px; }
+        .xfer-hotel-fare { font-family: var(--font-dm-sans); font-size: 17px; line-height: 1.55; color: var(--text-secondary); max-width: 640px; margin: 0; }
+        .xfer-hotel-fare strong { color: var(--text-primary); font-weight: 700; }
+        .xfer-hotel-note { display: inline-block; margin: 12px 0 0; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border-strong); font-family: var(--font-dm-sans); font-size: 14px; font-weight: 600; color: var(--text-primary); }
+        .xfer-hotel-details { padding: 40px 0 16px; }
+        .xfer-hotel-details-h2 { font-family: var(--font-dm-sans); font-size: 20px; font-weight: 700; color: var(--text-primary); margin: 0 0 12px; }
+        .xfer-hotel-facts { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-family: var(--font-dm-sans); font-size: 16px; line-height: 1.55; color: var(--text-secondary); max-width: 720px; }
+        .xfer-trust-strip--hotel { margin-top: 32px; }
         .xfer-hero-h1 {
           font-family: var(--font-dm-sans);
           font-weight: 700;
@@ -2220,6 +2244,13 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
           .xfer-routes-content { padding: 56px 0; }
           .xfer-hero-sub { margin-bottom: 0; }
           .xfer-quote-section { padding-top: 16px; }
+          .xfer-page > .xfer-hotel-details { order: 2; }
+          .xfer-hero--hotel { padding: 16px 0 0; }
+          /* Beats the phone size the generic hero heading gets, wherever that rule sits: two lines, not three. */
+          .xfer-hero-h1.xfer-hero-h1--hotel { font-size: 1.75rem; line-height: 1.15; }
+          .xfer-hotel-fare { font-size: 16px; }
+          .xfer-hotel-details { padding: 24px 0 8px; }
+          .xfer-trust-strip--hotel { display: none; }
           .xfer-hero-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; }
           /* .xfer-hero-image mobile aspect-ratio + order:-1 are in globals.css */
           .xfer-trust-strip { gap: 16px; }

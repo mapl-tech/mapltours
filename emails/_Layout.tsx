@@ -42,10 +42,13 @@ interface MaplLayoutProps {
    *  screen readers (role article, roledescription email). Emails that do
    *  not pass it render exactly as before. */
   title?: string
+  /** Opt-in: extra rules for the head, such as hover and keyboard-focus
+   *  states. Emails that do not pass it render exactly as before. */
+  headStyles?: string
   children: React.ReactNode
 }
 
-export function MaplLayout({ preheader, title, children }: MaplLayoutProps) {
+export function MaplLayout({ preheader, title, headStyles, children }: MaplLayoutProps) {
   const card = (
     <Container style={container} className="mapl-card">
       {/* Gold letterhead accent */}
@@ -57,7 +60,7 @@ export function MaplLayout({ preheader, title, children }: MaplLayoutProps) {
           On a light card the plate is invisible. 128x59 is its real ratio
           (the old 47 squashed it in Outlook and shifted the page 12px when
           it loaded). */}
-      <Section style={brandBand} className="mapl-pad">
+      <Section style={brandBand} className="mapl-pad mapl-brand">
         <Img
           src={`${siteUrl()}/mapl-logo-email-plate.png`}
           alt="MAPL Tours Jamaica"
@@ -76,7 +79,7 @@ export function MaplLayout({ preheader, title, children }: MaplLayoutProps) {
 
       {/* Footer */}
       <Hr style={hr} />
-      <Section style={footerPad} className="mapl-pad">
+      <Section style={footerPad} className="mapl-pad mapl-foot">
         <Text style={footerLine}>
           MAPL Tours Jamaica · Montego Bay · Falmouth · Ocho&nbsp;Rios · Negril
         </Text>
@@ -123,6 +126,7 @@ export function MaplLayout({ preheader, title, children }: MaplLayoutProps) {
             .mapl-cta-block { display: block !important; text-align: center !important; }
           }
         `}</style>
+        {headStyles && <style>{headStyles}</style>}
       </Head>
       <Preview>{preheader}</Preview>
       <Body style={body}>

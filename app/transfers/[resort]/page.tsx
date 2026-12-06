@@ -1,15 +1,13 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import Link from 'next/link'
 import TransfersView from '@/components/transfers/TransfersView'
+import { hotelIntroFor } from '@/lib/hotel-intro'
 import { HERO } from '@/lib/images'
 import {
   DESTINATIONS,
-  ZONES,
   getTransferPrice,
   resortSlug,
   destinationFromSlug,
-  reopensAhead,
 } from '@/lib/airport-transfers'
 
 const SITE_URL = 'https://mapltours.com'
@@ -80,7 +78,6 @@ export default function ResortTransferPage({ params }: { params: { resort: strin
 
   const oneWay = getTransferPrice(dest.id, 'one_way')
   const roundTrip = getTransferPrice(dest.id, 'round_trip')
-  const zone = ZONES[dest.zone]
 
   // The price a visitor sees here is the same function the quote calculator
   // and the checkout use, so the ad's number, this page's number and the
@@ -114,40 +111,9 @@ export default function ResortTransferPage({ params }: { params: { resort: strin
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      {/* The site header is fixed, so the first section clears it (var(--nav-h)), as every other page does. */}
-      <section className="mx-auto max-w-5xl px-4 pb-2 sm:px-6" style={{ paddingTop: 'calc(var(--nav-h) + 2.5rem)' }}>
-        <nav aria-label="Breadcrumb" className="mb-4 text-sm opacity-70">
-          <Link href="/transfers" className="underline underline-offset-2">
-            Airport transfers
-          </Link>
-          <span aria-hidden="true"> / </span>
-          <span>{dest.name}</span>
-        </nav>
-
-        <h1 className="text-3xl font-semibold sm:text-4xl">
-          Montego Bay to {dest.name}
-        </h1>
-
-        <p className="mt-3 max-w-2xl text-base opacity-80">
-          Private transfer from Sangster International (MBJ) to {dest.name} in {dest.parish}
-          {oneWay ? <>, from <strong>${oneWay}</strong> per vehicle one way</> : null}
-          {roundTrip ? <> and <strong>${roundTrip}</strong> round trip</> : null}. The fare covers
-          the whole vehicle for 1 to 4 guests; the vehicle seats 7, and from 5 guests it is priced
-          per person, never less than the fare for 4. Your fare is locked at checkout. We track
-          your flight, so a late landing is still met at arrivals with a name sign.
-          {/* No "we confirm it before you pay" for an estimated rate (owner, Nov 24 2026): the guest
-              pays at checkout, and an estimate is the operator's to confirm in the admin, not the guest's. */}
-          {reopensAhead(dest.reopens) ? ` Note: this resort reopens ${reopensAhead(dest.reopens)}.` : ''}
-        </p>
-
-        <p className="mt-2 text-sm opacity-60">
-          Zone {dest.zone}
-          {zone?.label ? ` - ${zone.label}` : ''}
-        </p>
-      </section>
-
-      {/* The quote calculator, with this resort already chosen. */}
-      <TransfersView initialDestinationId={dest.id} />
+      {/* The hotel's own top (one heading, its fares, any reopening), then the quote calculator with this resort
+          already chosen, then the details: components/transfers/TransfersView (HotelTop, HotelDetails). */}
+      <TransfersView initialDestinationId={dest.id} hotel={hotelIntroFor(dest)} />
     </>
   )
 }
