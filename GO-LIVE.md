@@ -431,6 +431,7 @@ and daily is the fastest it can reach Wise.
 | `WISE_PROFILE_ID` | server | Wise business profile id (MAPL TECH INC.: 154050700) |
 | `WISE_ENV` | server | `production` (default) or `sandbox` |
 | `WISE_PAYOUT_RECIPIENTS` | server | JSON, name as bookings store it to Wise recipient id; names on one id share a payment |
+| `WISE_PAYOUT_DEFAULT_PAYEE` | server | Optional: a name in `WISE_PAYOUT_RECIPIENTS` paid for any ride whose driver is not listed (Collin since Dec 6 2026). Unset: such a ride is held and reported |
 | `WISE_TOUR_PAYEE` | server | the name tours are paid to (one of the names above); unset, tours are reported, never paid |
 | `PAYOUT_FROM` | server | required to pay: `YYYY-MM-DD`, the first ride or tour day the job pays |
 | `WISE_BALANCE_ID` | server | optional: the USD balance to pay from |

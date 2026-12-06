@@ -214,6 +214,7 @@ beforeEach(() => {
   process.env.OPERATIONS_EMAIL = 'office@example.com'
   delete process.env.WISE_PAYOUTS_ENABLED
   delete process.env.WISE_PAYOUT_RECIPIENTS
+  delete process.env.WISE_PAYOUT_DEFAULT_PAYEE
   vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
@@ -461,6 +462,25 @@ describe('no question needed, and the cases around it', () => {
     await planThenCommit({ kind: 'driver', driverId: ANN })
     expect(office()).toEqual([])
   })
+
+  test('with a default payee every driver is paid, so no note and no alert (owner, Dec 6 2026)', async () => {
+    process.env.WISE_PAYOUTS_ENABLED = '1'
+    process.env.WISE_PAYOUT_RECIPIENTS = JSON.stringify({ Collin: 1 })
+    process.env.WISE_PAYOUT_DEFAULT_PAYEE = 'Collin'
+    const plan = await post({ mode: 'plan', bookingId: B, change: { kind: 'driver', driverId: ANN } })
+    expect(JSON.stringify(plan.json.plan.words.notes)).not.toMatch(/set up for payment/)
+    const r = await post({ mode: 'commit', bookingId: B, change: { kind: 'driver', driverId: ANN }, planKey: plan.json.plan.key })
+    expect(r.json.ok).toBe(true)
+    expect(office()).toEqual([])
+  })
+
+  test('a default payee that is not on the list does not count: the alert still goes', async () => {
+    process.env.WISE_PAYOUTS_ENABLED = '1'
+    process.env.WISE_PAYOUT_RECIPIENTS = JSON.stringify({ 'Devon Brown': 1 })
+    process.env.WISE_PAYOUT_DEFAULT_PAYEE = 'Collin'
+    await planThenCommit({ kind: 'driver', driverId: ANN })
+    expect(office().map((m) => m.subject)).toEqual(['New driver not set up for payment: Ann Lee'])
+  })
 })
 
 describe('the day-of email going out as the change is saved', () => {
@@ -529,6 +549,15 @@ describe('the saved drivers, for a fleet manager', () => {
     process.env.WISE_PAYOUT_RECIPIENTS = JSON.stringify({ 'Devon Brown': 1 })
     await call(rosterPOST, 'POST', { name: 'Sam Hill', whatsapp: '+1 876 555 0110', vehicle: 'Toyota Hiace', colour: 'white', plate: 'PS 0001' })
     expect(office().map((m) => m.subject)).toEqual(['Driver not set up for payment: Sam Hill'])
+  })
+
+  test('with a default payee a new driver is paid from the start: no alert (owner, Dec 6 2026)', async () => {
+    process.env.WISE_PAYOUTS_ENABLED = '1'
+    process.env.WISE_PAYOUT_RECIPIENTS = JSON.stringify({ 'Devon Brown': 1 })
+    process.env.WISE_PAYOUT_DEFAULT_PAYEE = 'Devon Brown'
+    const r = await call(rosterPOST, 'POST', { name: 'Sam Hill', whatsapp: '+1 876 555 0110', vehicle: 'Toyota Hiace', colour: 'white', plate: 'PS 0001' })
+    expect(r.status).toBe(200)
+    expect(office()).toEqual([])
   })
 
   test('a fleet manager row cannot be edited or retired here; a regular one can', async () => {

@@ -63,7 +63,7 @@ const SECRET = 'cron-secret-for-tests'
 const NOW = Date.parse('2026-11-01T14:30:00Z')
 const bearer = { authorization: `Bearer ${SECRET}` }
 const req = (path = '/api/payouts', headers: Record<string, string> = {}) => new NextRequest(`https://mapltours.com${path}`, { headers })
-const ENV = ['CRON_SECRET', 'WISE_API_TOKEN', 'WISE_PROFILE_ID', 'WISE_ENV', 'WISE_PAYOUT_RECIPIENTS', 'WISE_PAYOUTS_ENABLED', 'WISE_BALANCE_ID', 'WISE_TOUR_PAYEE', 'PAYOUT_FROM', 'PAYOUT_LEAD_BUSINESS_DAYS', 'PAYOUT_TRANSIT_BUSINESS_DAYS']
+const ENV = ['CRON_SECRET', 'WISE_API_TOKEN', 'WISE_PROFILE_ID', 'WISE_ENV', 'WISE_PAYOUT_RECIPIENTS', 'WISE_PAYOUTS_ENABLED', 'WISE_BALANCE_ID', 'WISE_TOUR_PAYEE', 'WISE_PAYOUT_DEFAULT_PAYEE', 'PAYOUT_FROM', 'PAYOUT_LEAD_BUSINESS_DAYS', 'PAYOUT_TRANSIT_BUSINESS_DAYS']
 
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW, toFake: ['Date'] })
@@ -113,6 +113,16 @@ describe('/api/payouts', () => {
     expect(state.wise.calls).toEqual([])
     expect(state.store.writes).toEqual([])
     expect(state.notified).toBe(0)
+  })
+
+  test('WISE_PAYOUT_DEFAULT_PAYEE: a ride whose driver is not listed is planned to the default payee (owner, Dec 6 2026)', async () => {
+    state.store = memStore([ride({ subtotal: 147, driver: 'Margret Daye' })], NOW)
+    const before = await (await GET(req('/api/payouts?dry=1', bearer))).json()
+    expect(before.plan.payees[0]).toMatchObject({ payee: 'Margret Daye', outcome: 'no_recipient' })
+    process.env.WISE_PAYOUT_DEFAULT_PAYEE = 'Collin'
+    const after = await (await GET(req('/api/payouts?dry=1', bearer))).json()
+    expect(after.plan.payees[0]).toMatchObject({ payee: 'Margret Daye', amountUsd: 147, outcome: 'planned' })
+    expect(after).toMatchObject({ no_recipient: 0, planned: 1 })
   })
 
   test('?dry=1 answers the plan: payee, amount, booking references, no guest details', async () => {

@@ -130,6 +130,8 @@ export interface PayoutRunConfig {
   balanceId: number | null
   recipients: Record<string, number>
   tourPayee: string | null
+  /** WISE_PAYOUT_DEFAULT_PAYEE: paid for any ride whose driver is not in `recipients`; null or unset reports it. */
+  defaultPayee?: string | null
   /** PAYOUT_FROM; null plans nothing (a dry run without it). */
   fromDay: string | null
   limits: PayoutLimits
@@ -354,6 +356,7 @@ export async function runDriverPayouts(deps: PayoutRunDeps): Promise<PayoutRepor
     ledger: freshLedger,
     recipients: config.recipients,
     tourPayee: config.tourPayee,
+    defaultPayee: config.defaultPayee ?? null,
     holds,
     fromDay: config.fromDay,
     nowMs,

@@ -90,6 +90,7 @@ async function handle(request: NextRequest) {
         balanceId: config?.balanceId ?? null,
         recipients: config?.recipients ?? settings.recipients,
         tourPayee: config?.tourPayee ?? settings.tourPayee,
+        defaultPayee: config?.defaultPayee ?? settings.defaultPayee,
         fromDay: config?.fromDay ?? settings.fromDay,
         limits: config?.limits ?? settings.limits,
       },

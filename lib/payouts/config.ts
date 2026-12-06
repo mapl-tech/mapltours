@@ -7,7 +7,11 @@
  *   WISE_BALANCE_ID         optional: the US-dollar balance to pay from (Wise picks it when unset)
  *   WISE_PAYOUT_RECIPIENTS  JSON, name as stored on bookings -> Wise recipient id,
  *                           e.g. {"Collin": 123456789, "Devon Brown": 123456789}. Names
- *                           on one id share a payment. A name not listed is reported, never paid.
+ *                           on one id share a payment. A name not listed is reported, never paid,
+ *                           unless WISE_PAYOUT_DEFAULT_PAYEE is set.
+ *   WISE_PAYOUT_DEFAULT_PAYEE  optional: one of WISE_PAYOUT_RECIPIENTS (e.g. Collin), paid for any ride whose
+ *                           driver is not listed (owner, Dec 6 2026: "All payments go to Collin for the Jamaica
+ *                           site"). Unset: such a ride is reported, never paid. Tours keep WISE_TOUR_PAYEE.
  *   WISE_TOUR_PAYEE         the name tours are paid to, one of WISE_PAYOUT_RECIPIENTS (e.g. Collin).
  *                           Unset: tours are reported, never paid.
  *   PAYOUT_FROM             required to send: 'YYYY-MM-DD', the first ride or tour day the job pays.
@@ -35,6 +39,7 @@ export interface PayoutConfig {
   balanceId: number | null
   recipients: Record<string, number>
   tourPayee: string | null
+  defaultPayee: string | null
   fromDay: string
   limits: PayoutLimits
 }
@@ -43,6 +48,7 @@ export interface PayoutConfig {
 export interface PayoutPlanSettings {
   recipients: Record<string, number>
   tourPayee: string | null
+  defaultPayee: string | null
   fromDay: string | null
   limits: PayoutLimits
 }
@@ -99,6 +105,10 @@ export function readPayoutConfig(env: Env = process.env): { config: PayoutConfig
   if (tourPayee && parsed && !Object.keys(recipients).some((n) => n.trim().toLowerCase() === tourPayee.toLowerCase())) {
     problems.push('WISE_TOUR_PAYEE is not one of the names in WISE_PAYOUT_RECIPIENTS')
   }
+  const defaultPayee = (env.WISE_PAYOUT_DEFAULT_PAYEE ?? '').trim() || null
+  if (defaultPayee && parsed && !Object.keys(recipients).some((n) => n.trim().toLowerCase() === defaultPayee.toLowerCase())) {
+    problems.push('WISE_PAYOUT_DEFAULT_PAYEE is not one of the names in WISE_PAYOUT_RECIPIENTS')
+  }
 
   const fromRaw = (env.PAYOUT_FROM ?? '').trim()
   const fromDay = isYmd(fromRaw) ? fromRaw : null
@@ -129,10 +139,10 @@ export function readPayoutConfig(env: Env = process.env): { config: PayoutConfig
     else limits.transitBusinessDays = n
   }
 
-  const settings: PayoutPlanSettings = { recipients, tourPayee, fromDay, limits }
+  const settings: PayoutPlanSettings = { recipients, tourPayee, defaultPayee, fromDay, limits }
   const config =
     problems.length === 0
-      ? { token, env: wiseEnv as WiseEnv, profileId: profileId as number, balanceId, recipients, tourPayee, fromDay: fromDay as string, limits }
+      ? { token, env: wiseEnv as WiseEnv, profileId: profileId as number, balanceId, recipients, tourPayee, defaultPayee, fromDay: fromDay as string, limits }
       : null
   return { config, problems, settings }
 }

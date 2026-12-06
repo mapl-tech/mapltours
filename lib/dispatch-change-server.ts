@@ -8,7 +8,8 @@ import { bookingDriverColumns, bookingHasDriver, type Driver } from '@/lib/drive
 import { clockWords, guestSendProblem, legAt, legsOf, type Leg } from '@/lib/driver-update'
 import { sendDriverUpdate } from '@/lib/driver-update-send'
 import { parseRecipients, payoutsEnabled } from '@/lib/payouts/config'
-import { nameKey, type DriverAccess } from '@/lib/driver-access'
+import { driverRecipient } from '@/lib/payouts/plan'
+import { type DriverAccess } from '@/lib/driver-access'
 import { DRIVER_ROLE_COLS } from '@/lib/driver-access-server'
 import {
   bookingAfter, legPlan, planChange, planKey, storedWallClock, timeChangeProblem, legIsAhead,
@@ -111,12 +112,17 @@ async function savedDriverOnBooking(svc: Svc, b: Bk): Promise<Driver | null> {
 
 const shown = (d: Driver): ShownDriver => ({ name: d.name, vehicle: `${d.colour} ${d.vehicle}`, plate: d.plate })
 
-/** Is this name one the payout job can pay (lib/payouts/plan's key)? Null when payouts are off or the map cannot be read. */
+/**
+ * Can the payout job pay rides under this name? Its own rule (lib/payouts/plan driverRecipient): the name's line in
+ * WISE_PAYOUT_RECIPIENTS, else the default payee's (WISE_PAYOUT_DEFAULT_PAYEE; owner, Dec 6 2026: "All payments go
+ * to Collin for the Jamaica site"), so with a default set no driver is ever "not set up for payment". Null when
+ * payouts are off or the map cannot be read.
+ */
 export function payeeKnown(name: string, env: Record<string, string | undefined> = process.env): boolean | null {
   if (!payoutsEnabled(env)) return null
   const map = parseRecipients(env.WISE_PAYOUT_RECIPIENTS)
   if (map === null) return null
-  return Object.keys(map).some((n) => nameKey(n) === nameKey(name))
+  return driverRecipient(name, map, env.WISE_PAYOUT_DEFAULT_PAYEE) != null
 }
 
 interface Prepared {

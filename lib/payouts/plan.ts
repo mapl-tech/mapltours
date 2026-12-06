@@ -187,6 +187,12 @@ export interface PlanInput {
   recipients: Readonly<Record<string, number>>
   /** Who tours are paid to, a name in `recipients`; null when not set. */
   tourPayee: string | null
+  /**
+   * WISE_PAYOUT_DEFAULT_PAYEE: a name in `recipients` paid for any ride whose driver has no line of their own
+   * (owner, Dec 6 2026: "All payments go to Collin for the Jamaica site"). Null or unset: such a ride is reported,
+   * never paid. Tours keep their own payee.
+   */
+  defaultPayee?: string | null
   /** Recipient id to the reason its payouts are held (an open problem in the ledger). */
   holds: ReadonlyMap<number, string>
   /** No part whose day is before this is ever paid; null pays nothing. */
@@ -250,6 +256,25 @@ export function tourPartOf(b: PayoutBooking): Part {
 
 const key = (name: string) => name.trim().toLowerCase()
 
+/**
+ * The Wise recipient a driver's rides are paid to: the driver's own line in `recipients` (names compared trimmed
+ * and ignoring case), else the default payee's line, else null (reported, never paid). A ride with no driver name
+ * is never paid. The payout job and the driver portal's "not set up for payment" check
+ * (lib/dispatch-change-server payeeKnown) both read this, so they cannot disagree.
+ */
+export function driverRecipient(
+  name: string | null | undefined,
+  recipients: Readonly<Record<string, number>>,
+  defaultPayee?: string | null,
+): number | null {
+  if (!name || !key(name)) return null
+  const byKey = new Map(Object.entries(recipients).map(([n, id]) => [key(n), id]))
+  const own = byKey.get(key(name))
+  if (own != null) return own
+  const fallback = defaultPayee?.trim()
+  return fallback ? byKey.get(key(fallback)) ?? null : null
+}
+
 function emptySkips(): Record<SkipReason, number> {
   return { not_paid: 0, refund_requested: 0, refunded: 0, no_payee: 0, no_date: 0, before_start: 0, not_due: 0, paid_by_hand: 0, in_ledger: 0, zero_amount: 0 }
 }
@@ -291,7 +316,10 @@ export function planPayouts(input: PlanInput): PayoutPlan {
       // Anything already sent for this half comes off it; all of it sent means it is paid.
       const pre = prepaidFor(dispatch, p.part)
       if (!pre.invalid && pre.usd >= round2(p.amountUsd)) { skipped.paid_by_hand++; continue }
-      const recipientId = name === NO_TOUR_PAYEE ? null : recipientByKey.get(key(name)) ?? null
+      // A ride is paid to its driver's own line, else to the default payee (driverRecipient); a tour to its payee.
+      const recipientId = isRide
+        ? driverRecipient(name, input.recipients, input.defaultPayee)
+        : name === NO_TOUR_PAYEE ? null : recipientByKey.get(key(name)) ?? null
       // Names on one recipient share a payout; a name with none is reported on its own.
       const gk = recipientId != null ? `r:${recipientId}` : `n:${key(name)}`
       const g = groups.get(gk) ?? { recipientId, names: [], lines: [], problems: [] }

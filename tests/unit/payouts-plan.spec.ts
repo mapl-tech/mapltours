@@ -3,6 +3,7 @@ import {
   DEFAULT_LIMITS,
   NO_TOUR_PAYEE,
   dayLabel,
+  driverRecipient,
   planPayouts,
   prepaidFor,
   ridePartsOf,
@@ -321,6 +322,40 @@ describe('payees', () => {
     expect(p.payees[0]).toMatchObject({ payee: 'New Driver', recipientId: null, status: 'no_recipient' })
   })
 
+  // Owner, Dec 6 2026: "All payments go to Collin for the Jamaica site" (WISE_PAYOUT_DEFAULT_PAYEE=Collin).
+  test("with a default payee, a driver who has no line of their own is paid to the default's account, in its payment", () => {
+    const p = plan({ defaultPayee: 'Collin', bookings: [oneWay('2026-11-19'), oneWay('2026-11-18', { driver: 'Margret Daye', subtotal: 54 })] })
+    expect(p.payees.map((d) => [d.payee, d.recipientId, d.totalUsd, d.status])).toEqual([['Collin and Margret Daye', 900001, 105, 'ready']])
+    expect(p.payees[0].lines.map((l) => l.name)).toEqual(['Margret Daye', 'Collin'])
+  })
+
+  test('a driver with a line of their own keeps it, whatever the default', () => {
+    const p = plan({ defaultPayee: 'Collin', bookings: [oneWay('2026-11-19', { driver: 'Marcus Reid', subtotal: 40 })] })
+    expect(p.payees.map((d) => [d.payee, d.recipientId, d.status])).toEqual([['Marcus Reid', 900002, 'ready']])
+  })
+
+  test('the default never reaches past a ride with a driver: not a tour with no payee, not a ride with no driver, not a default off the list', () => {
+    const offList = plan({ defaultPayee: 'Nobody', bookings: [oneWay('2026-11-19', { driver: 'New Driver' })] })
+    expect(offList.payees[0]).toMatchObject({ payee: 'New Driver', recipientId: null, status: 'no_recipient' })
+    const tourNoPayee = plan({ defaultPayee: 'Collin', tourPayee: null, bookings: [tour({ dates: ['2026-11-19'] })] })
+    expect(tourNoPayee.payees[0]).toMatchObject({ payee: NO_TOUR_PAYEE, recipientId: null, status: 'no_recipient' })
+    const noDriver = plan({ defaultPayee: 'Collin', bookings: [oneWay('2026-11-19', { driver: '  ' }), oneWay('2026-11-19', { driver: null })] })
+    expect(noDriver.payees).toEqual([])
+    expect(noDriver.skipped.no_payee).toBe(2)
+  })
+
+  test('driverRecipient: the own line first, then the default, ignoring case and spaces; no name, no recipient', () => {
+    const r = { Collin: 1, 'Marcus Reid': 2 }
+    expect(driverRecipient(' marcus reid ', r, 'Collin')).toBe(2)
+    expect(driverRecipient('Margret Daye', r, ' collin ')).toBe(1)
+    expect(driverRecipient('Margret Daye', r, null)).toBeNull()
+    expect(driverRecipient('Margret Daye', r, undefined)).toBeNull()
+    expect(driverRecipient('Margret Daye', r, 'Nobody')).toBeNull()
+    expect(driverRecipient('Margret Daye', r, '  ')).toBeNull()
+    expect(driverRecipient('  ', r, 'Collin')).toBeNull()
+    expect(driverRecipient(null, r, 'Collin')).toBeNull()
+  })
+
   test('held: an open problem on the account, over the payee limit, or over the run limit', () => {
     const held = plan({ bookings: [oneWay('2026-11-19')], holds: new Map([[900001, 'an earlier payout needs a look in Wise']]) })
     expect(held.payees[0]).toMatchObject({ status: 'held', reasons: ['an earlier payout needs a look in Wise'] })
@@ -364,6 +399,15 @@ describe('configuration', () => {
     expect(good.problems).toEqual([])
     expect(good.config).toMatchObject({ env: 'production', profileId: 154050700, balanceId: null, recipients: { Collin: 1 }, tourPayee: 'collin', fromDay: '2026-12-01' })
     expect(good.config?.limits).toMatchObject({ maxFeeUsd: 30, transitBusinessDays: 2 })
+  })
+
+  test('a default payee must be one of the names, and the settings carry it (owner, Dec 6 2026)', () => {
+    expect(readPayoutConfig({ ...ok, WISE_PAYOUT_DEFAULT_PAYEE: 'Someone' }).problems).toEqual(['WISE_PAYOUT_DEFAULT_PAYEE is not one of the names in WISE_PAYOUT_RECIPIENTS'])
+    const r = readPayoutConfig({ ...ok, WISE_PAYOUT_DEFAULT_PAYEE: ' collin ' })
+    expect(r.problems).toEqual([])
+    expect(r.config?.defaultPayee).toBe('collin')
+    expect(r.settings.defaultPayee).toBe('collin')
+    for (const v of [undefined, '', '  ']) expect(readPayoutConfig({ ...ok, WISE_PAYOUT_DEFAULT_PAYEE: v }).config?.defaultPayee).toBeNull()
   })
 
   test('a start date is required to send, and must be a real date', () => {

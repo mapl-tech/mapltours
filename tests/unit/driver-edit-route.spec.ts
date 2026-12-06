@@ -259,6 +259,7 @@ beforeEach(() => {
   process.env.OPERATIONS_EMAIL = 'office@example.com'
   delete process.env.WISE_PAYOUTS_ENABLED
   delete process.env.WISE_PAYOUT_RECIPIENTS
+  delete process.env.WISE_PAYOUT_DEFAULT_PAYEE
   vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   vi.spyOn(console, 'log').mockImplementation(() => {})
@@ -558,6 +559,16 @@ describe('a renamed driver and the payout job', () => {
     expect(commit.status).toBe(200)
     expect(office().map((m) => m.subject)).toContain('Driver not set up for payment: Devin Brown')
     expect(toGuest('kim@example.com')[0].subject).toBe('Your driver today: updated details (MAPL-BBBB5678)')
+  })
+
+  test('with a default payee the new name is paid: no payment note, no alert (owner, Dec 6 2026)', async () => {
+    process.env.WISE_PAYOUTS_ENABLED = '1'
+    process.env.WISE_PAYOUT_RECIPIENTS = JSON.stringify({ 'Devon Brown': 1, 'Lee Grant': 1, 'Ann Lee': 1 })
+    process.env.WISE_PAYOUT_DEFAULT_PAYEE = 'Lee Grant'
+    const { plan, commit } = await planThenCommit(fleetPATCH, { id: DEVON, ...fields(devon()), name: 'Devin Brown' }, 'send')
+    expect(JSON.stringify(plan.json.plan.words.notes)).not.toMatch(/set up for payment/)
+    expect(commit.status).toBe(200)
+    expect(office().map((m) => m.subject)).not.toContain('Driver not set up for payment: Devin Brown')
   })
 })
 
