@@ -20,6 +20,7 @@ const state = vi.hoisted(() => {
     notified: 0,
     sent: [] as string[],
     paidEmails: [] as string[],
+    balanceWarnings: [] as { shortUsd: number; error: string | null }[],
     row: { booking_type: 'transfer', status: 'paid' } as Record<string, string>,
     pem: keys.publicKey.export({ type: 'spki', format: 'pem' }).toString(),
     privateKey: keys.privateKey,
@@ -48,6 +49,7 @@ vi.mock('@/lib/wise/client', async (orig) => ({ ...(await orig<typeof import('@/
 vi.mock('@/lib/payouts/notify', async (orig) => ({
   ...(await orig<typeof import('@/lib/payouts/notify')>()),
   notifyPayoutRun: async () => { state.notified++ },
+  notifyBalance: async (c: { shortUsd: number; error: string | null }) => { state.balanceWarnings.push(c) },
   sendOpsMessage: async (m: { body: string }) => { state.sent.push(m.body); return true },
 }))
 vi.mock('@/lib/payouts/webhook', async (orig) => {
@@ -72,6 +74,7 @@ beforeEach(() => {
   state.notified = 0
   state.sent = []
   state.paidEmails = []
+  state.balanceWarnings = []
   state.row = { booking_type: 'transfer', status: 'paid' }
   process.env.CRON_SECRET = SECRET
   process.env.WISE_API_TOKEN = 'test-token'
@@ -123,6 +126,34 @@ describe('/api/payouts', () => {
     const after = await (await GET(req('/api/payouts?dry=1', bearer))).json()
     expect(after.plan.payees[0]).toMatchObject({ payee: 'Margret Daye', amountUsd: 147, outcome: 'planned' })
     expect(after).toMatchObject({ no_recipient: 0, planned: 1 })
+  })
+
+  test('the low-balance check: a dry run says what is due and never asks Wise (owner, Dec 7 2026)', async () => {
+    const j = await (await GET(req('/api/payouts?dry=1', bearer))).json()
+    expect(j.balance).toEqual({ balance_usd: null, upcoming_usd: 147, short_usd: 0, short_from: null, through_day: '2026-11-04' })
+    expect(state.wise.balanceReads).toBe(0)
+    expect(state.balanceWarnings).toEqual([])
+  })
+
+  test('the low-balance check: after a live run that could not pay, the inbox is told how much to add', async () => {
+    process.env.WISE_PAYOUTS_ENABLED = '1'
+    state.wise.balance = 100
+    const j = await (await POST(req('/api/payouts', bearer))).json()
+    expect(j).toMatchObject({ mode: 'live', funded: 0, failed: 1 })
+    expect(j.balance).toEqual({ balance_usd: 100, upcoming_usd: 147, short_usd: 47, short_from: '2026-11-01', through_day: '2026-11-04' })
+    expect(state.balanceWarnings.map((c) => c.shortUsd)).toEqual([47])
+    // The check only reads: the payment steps are the run's own.
+    expect(state.wise.balanceReads).toBe(1)
+  })
+
+  test('the low-balance check: after a live run that paid everything, nothing is due and Wise is not asked again', async () => {
+    process.env.WISE_PAYOUTS_ENABLED = '1'
+    state.store = memStore([ride({ subtotal: 147, arrival: '2026-11-04T10:00:00+00:00', departure: '2026-11-04T18:00:00+00:00' })], NOW)
+    const j = await (await POST(req('/api/payouts', bearer))).json()
+    expect(j).toMatchObject({ mode: 'live', funded: 1, paid_usd: 147 })
+    expect(j.balance).toMatchObject({ upcoming_usd: 0, short_usd: 0 })
+    expect(state.wise.balanceReads).toBe(0)
+    expect(state.balanceWarnings).toEqual([])
   })
 
   test('?dry=1 answers the plan: payee, amount, booking references, no guest details', async () => {

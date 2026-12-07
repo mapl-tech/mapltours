@@ -6,7 +6,8 @@ import { wiseClient } from '@/lib/wise/client'
 import { readPayoutConfig, payoutsEnabled } from '@/lib/payouts/config'
 import { runDriverPayouts, payoutCounts, PayoutRunError } from '@/lib/payouts/run'
 import { supabasePayoutStore } from '@/lib/payouts/store'
-import { notifyPayoutRun } from '@/lib/payouts/notify'
+import { notifyPayoutRun, notifyBalance } from '@/lib/payouts/notify'
+import { checkUpcomingBalance, balanceCounts, type BalanceCheck } from '@/lib/payouts/balance'
 import { notifyDriverPaid, notifyTourPaid } from '@/lib/email/driver-paid'
 import type { PayPart } from '@/lib/payouts/plan'
 import type { Bk } from '@/lib/dispatch'
@@ -37,6 +38,9 @@ import type { Bk } from '@/lib/dispatch'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
+
+/** The balance check starts only this soon after the run began: its reads, Wise and the email must end within Netlify's 10 s. */
+const BALANCE_CHECK_START_BY_MS = 4000
 
 function authorized(request: NextRequest, secret: string): boolean {
   const m = /^Bearer\s+(.+)$/i.exec(request.headers.get('authorization') ?? '')
@@ -82,18 +86,20 @@ async function handle(request: NextRequest) {
     return notifyDriverPaid(svc, b as Bk, step, part, { timeoutMs: 2500, idempotencyKey: `driver-paid/${bookingId}/${step}` })
   }
   try {
+    const store = supabasePayoutStore(svc, nowMs)
+    const runConfig = {
+      profileId: config?.profileId ?? 0,
+      balanceId: config?.balanceId ?? null,
+      recipients: config?.recipients ?? settings.recipients,
+      tourPayee: config?.tourPayee ?? settings.tourPayee,
+      defaultPayee: config?.defaultPayee ?? settings.defaultPayee,
+      fromDay: config?.fromDay ?? settings.fromDay,
+      limits: config?.limits ?? settings.limits,
+    }
     const report = await runDriverPayouts({
-      store: supabasePayoutStore(svc, nowMs),
+      store,
       wise: send && config ? wiseClient({ token: config.token, env: config.env }) : null,
-      config: {
-        profileId: config?.profileId ?? 0,
-        balanceId: config?.balanceId ?? null,
-        recipients: config?.recipients ?? settings.recipients,
-        tourPayee: config?.tourPayee ?? settings.tourPayee,
-        defaultPayee: config?.defaultPayee ?? settings.defaultPayee,
-        fromDay: config?.fromDay ?? settings.fromDay,
-        limits: config?.limits ?? settings.limits,
-      },
+      config: runConfig,
       send,
       nowMs,
       notify: send ? (r) => notifyPayoutRun(r, nowMs) : undefined,
@@ -102,8 +108,30 @@ async function handle(request: NextRequest) {
     const counts = payoutCounts(report)
     console.log('[payouts]', JSON.stringify(counts))
     if (counts.needs_review > 0 || counts.failed > 0) console.error('[payouts] payouts that did not go; the operations inbox has the details')
+
+    // The low-balance warning (lib/payouts/balance; owner, Dec 7 2026). Only after the run has paid, stamped and
+    // emailed, so it can never change what the run pays, and only while there is time left in the function: a run
+    // that took long is checked again by tomorrow's. It only reads: the Wise client here is asked for the balance
+    // alone, with a short timeout, and a failure is logged, never fatal to this answer.
+    let balance: BalanceCheck | null = null
+    if (Date.now() - nowMs < BALANCE_CHECK_START_BY_MS) {
+      try {
+        balance = await checkUpcomingBalance({
+          store,
+          config: runConfig,
+          nowMs,
+          wise: send && config ? wiseClient({ token: config.token, env: config.env, timeoutMs: 2500 }) : null,
+          notify: send ? notifyBalance : undefined,
+        })
+        console.log('[payouts] balance', JSON.stringify(balanceCounts(balance)))
+      } catch (err) {
+        console.error('[payouts] balance check failed', err instanceof Error ? err.message : 'unknown')
+      }
+    } else {
+      console.log('[payouts] balance check skipped: the run used the time')
+    }
     return NextResponse.json(
-      { ...counts, enabled, ...(askedDry ? { plan: report, config_problems: problems } : {}) },
+      { ...counts, enabled, ...(balance ? { balance: balanceCounts(balance) } : {}), ...(askedDry ? { plan: report, config_problems: problems } : {}) },
       { headers: NO_STORE_HEADERS },
     )
   } catch (err) {

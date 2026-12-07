@@ -167,6 +167,40 @@ export interface WiseRecipientApi {
   deactivateRecipient(accountId: number): Promise<void>
 }
 
+/** A balance on the business profile: its id, its currency and what is available in it now. */
+export interface WiseBalance {
+  id: number
+  currency: string
+  /** Wise's `amount`: available now (money already set aside for a transfer in flight is not in it). */
+  amount: number
+}
+
+/**
+ * Reading the profile's balances, for the low-balance warning (lib/payouts/balance). Read only, and kept apart from
+ * WiseApi so the payout run's own calls and fakes are untouched.
+ */
+export interface WiseBalanceApi {
+  /** GET /2026Q4/profiles/{profileId}/balances?types=STANDARD (answered on the live API, Dec 7 2026). */
+  getBalances(profileId: number): Promise<WiseBalance[]>
+}
+
+/** Each balance Wise listed with a whole-number id, a currency and a numeric amount; anything else is left out. */
+export function parseBalances(j: unknown): WiseBalance[] {
+  if (!Array.isArray(j)) return []
+  const out: WiseBalance[] = []
+  for (const b of j) {
+    if (!b || typeof b !== 'object') continue
+    const o = b as Record<string, unknown>
+    const id = Number(o.id)
+    const currency = typeof o.currency === 'string' ? o.currency : ''
+    const raw = o.amount && typeof o.amount === 'object' ? (o.amount as Record<string, unknown>).value : undefined
+    const amount = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : NaN
+    if (!Number.isSafeInteger(id) || id <= 0 || !currency || !Number.isFinite(amount)) continue
+    out.push({ id, currency, amount })
+  }
+  return out
+}
+
 export interface WiseClientOptions {
   token: string
   env: WiseEnv
@@ -275,7 +309,7 @@ export function parseRequirements(j: unknown): WiseRequirementField[] {
   return out
 }
 
-export function wiseClient(opts: WiseClientOptions): WiseApi & WiseRecipientApi {
+export function wiseClient(opts: WiseClientOptions): WiseApi & WiseRecipientApi & WiseBalanceApi {
   const host = WISE_HOSTS[opts.env]
   const doFetch = opts.fetch ?? fetch
   const timeoutMs = opts.timeoutMs ?? 8000
@@ -375,6 +409,9 @@ export function wiseClient(opts: WiseClientOptions): WiseApi & WiseRecipientApi 
     },
     async deactivateRecipient(accountId) {
       await call('DELETE', `/${v}/accounts/${accountId}`)
+    },
+    async getBalances(profileId) {
+      return parseBalances(await call('GET', `/${v}/profiles/${profileId}/balances?types=STANDARD`))
     },
   }
 }

@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto'
 import { PART_STAMP, type PayPart, type PayoutBooking } from '@/lib/payouts/plan'
 import type { ClaimInput, PayoutItem, PayoutPatch, PayoutRow, PayoutStore } from '@/lib/payouts/run'
 import type { PayoutEventStore } from '@/lib/payouts/store'
-import { WiseApiError, type WiseApi, type WiseQuoteInput, type WiseRecipient, type WiseRequirementField, type WiseTransfer, type WiseTransferInput } from '@/lib/wise/client'
+import { WiseApiError, type WiseApi, type WiseBalanceApi, type WiseQuoteInput, type WiseRecipient, type WiseRequirementField, type WiseTransfer, type WiseTransferInput } from '@/lib/wise/client'
 
 let seq = 0
 /** A booking id that is a real UUID and sorts by creation. */
@@ -179,8 +179,10 @@ export function memStore(bookings: PayoutBooking[], nowMs = Date.parse('2026-11-
 
 type Step = 'recipient' | 'quote' | 'requirements' | 'transfer' | 'fund' | 'get' | 'cancel'
 
-export interface FakeWise extends WiseApi {
+export interface FakeWise extends WiseApi, WiseBalanceApi {
   calls: string[]
+  /** Balance reads by the low-balance warning (kept out of `calls`, which records the payment steps). */
+  balanceReads: number
   transfers: Map<number, WiseTransfer & { ctid: string; funded: boolean }>
   quotes: WiseQuoteInput[]
   transferInputs: WiseTransferInput[]
@@ -203,6 +205,7 @@ export function fakeWise(): FakeWise {
   let nextTransfer = 50_000_001
   const w: FakeWise = {
     calls: [],
+    balanceReads: 0,
     transfers: new Map(),
     quotes: [],
     transferInputs: [],
@@ -213,6 +216,10 @@ export function fakeWise(): FakeWise {
     requirements: [{ key: 'reference', required: false, minLength: null, maxLength: 35, validationRegexp: null, valuesAllowed: null }],
     estimate: null,
     fail: {},
+    async getBalances() {
+      w.balanceReads++
+      return [{ id: 181053068, currency: 'USD', amount: w.balance }, { id: 180698449, currency: 'CAD', amount: 0 }]
+    },
     async getRecipient(accountId) {
       w.calls.push('recipient')
       const f = w.fail.recipient?.shift()
