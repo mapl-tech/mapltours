@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { isNotFoundError } from 'next/dist/client/components/not-found'
 import { DESTINATIONS, ZONES, getTransferPrice, type TransferZone } from '../../lib/airport-transfers'
 import { TRANSFER_FAQS } from '../../lib/airport-transfers-content'
-import { ADMIN_CHARGE_RATE, CANCELLATION_SUMMARY, CANCELLATION_WINDOW_HOURS } from '../../lib/refund-pricing'
+import { ADMIN_CHARGE_RATE, CANCELLATION_WINDOW_HOURS } from '../../lib/refund-pricing'
 import { zoneOfDestination } from '../../lib/tour-zone-of'
 import {
   TRANSFER_TOWNS,
@@ -19,6 +19,8 @@ import {
   townOf,
   townParishes,
   townPath,
+  townUsualFare,
+  shortHotelName,
   zoneDrive,
 } from '../../lib/transfer-towns'
 import { hotelIntroFor } from '../../lib/hotel-intro'
@@ -186,20 +188,59 @@ describe('the town page', () => {
     const hotels = townHotels(town)
     const f = townFares(town)
     const same = f.oneWay.min === f.oneWay.max && f.roundTrip.min === f.roundTrip.max
-    // A town where every hotel costs the same says it once above the list; anywhere else each row carries its own.
-    if (same) expect(text).toContain(`Every hotel here: $${f.oneWay.min} one way, $${f.roundTrip.min} round trip.`)
-    else expect(text).not.toContain('Every hotel here')
+    // The top leads with the fare most hotels pay and says how many; where they all pay it, it says so.
+    const usual = townUsualFare(town)
+    expect(text).toContain(usual.every ? 'Every hotel here' : `Most hotels here (${usual.count} of ${usual.of})`)
+    expect(text).toContain(`$${usual.oneWayUsd} one way $${usual.roundTripUsd} round trip`)
+    if (!usual.every) expect(text).toContain(`Every hotel's own fare is in the list (${fareWords(f.oneWay)} one way).`)
+    // Each hotel links its page; where fares differ, the row carries them and reads them out in full.
     for (const h of hotels) {
-      expect(html, h.id).toContain(`href="/transfers/${h.id}"`)
-      if (!same) expect(text, h.id).toContain(`$${h.oneWayUsd} one way, $${h.roundTripUsd} round trip`)
+      const row = html.match(new RegExp(`<a [^>]*href="/transfers/${h.id}"[^>]*>([\\s\\S]*?)</a>`))?.[1]
+      expect(row, h.id).toBeDefined()
+      const rowText = strip(row!)
+      expect(rowText, h.id).toContain(h.shortName)
+      if (same) expect(rowText, h.id).not.toContain('$')
+      else expect(rowText, h.id).toContain(`$${h.oneWayUsd} one way, / $${h.roundTripUsd} round trip`)
     }
-    expect(text).toContain(`$${f.oneWay.min}`)
+  })
+
+  test('hotel names drop only the town\'s own suffix, and stay distinct', () => {
+    for (const t of TRANSFER_TOWNS) {
+      const named = townHotels(t).filter((h) => !h.other)
+      expect(new Set(named.map((h) => h.shortName)).size, t.slug).toBe(named.length)
+      for (const h of named) {
+        for (const w of t.suffixes) {
+          expect(h.shortName.endsWith(`, ${w}`) || h.shortName.endsWith(` (${w})`), h.id).toBe(false)
+        }
+        expect(h.name.startsWith(h.shortName), h.id).toBe(true)
+        expect(h.shortName.length, h.id).toBeGreaterThan(3)
+      }
+      expect(townHotels(t).at(-1)?.shortName).toBe('Any other hotel or villa')
+    }
+    expect(shortHotelName('Banana Shout Resort, Negril', townBySlug('negril')!)).toBe('Banana Shout Resort')
+    expect(shortHotelName('Princess Grand Jamaica, Green Island', townBySlug('negril')!)).toBe('Princess Grand Jamaica, Green Island')
+    expect(shortHotelName('Riu Palace Aquarelle (Falmouth)', townBySlug('falmouth')!)).toBe('Riu Palace Aquarelle')
+    expect(shortHotelName('Azul Beach Resort Negril', townBySlug('negril')!)).toBe('Azul Beach Resort Negril')
+  })
+
+  test('the fare the top leads with is the one most hotels pay', () => {
+    for (const t of TRANSFER_TOWNS) {
+      const named = townHotels(t).filter((h) => !h.other)
+      const u = townUsualFare(t)
+      const paying = named.filter((h) => h.oneWayUsd === u.oneWayUsd && h.roundTripUsd === u.roundTripUsd).length
+      expect(paying, t.slug).toBe(u.count)
+      expect(u.of, t.slug).toBe(named.length)
+      // No other fare is paid by more hotels.
+      for (const h of named) {
+        expect(named.filter((x) => x.oneWayUsd === h.oneWayUsd && x.roundTripUsd === h.roundTripUsd).length, h.id).toBeLessThanOrEqual(u.count)
+      }
+    }
+    expect(townUsualFare(townBySlug('negril')!).every).toBe(true)
   })
 
   test('the cancellation line is the rate the refunds use, never typed', () => {
     const { text } = render('negril')
     expect(text).toContain(`${Math.round((1 - ADMIN_CHARGE_RATE) * 100)}% back if you cancel within ${CANCELLATION_WINDOW_HOURS} hours of booking`)
-    expect(text).toContain(CANCELLATION_SUMMARY.lead)
   })
 
   test.each(TRANSFER_TOWNS.map((t) => [t.slug]))('%s: the answers on the page are the ones in its structured data', (slug) => {
@@ -233,7 +274,7 @@ describe('the town page', () => {
   })
 
   test('no fare is typed in the page or the list: every one comes from the card', () => {
-    for (const f of ['app/transfers/to/[town]/page.tsx', 'components/transfers/TownHotelList.tsx', 'lib/transfer-towns.ts']) {
+    for (const f of ['app/transfers/to/[town]/page.tsx', 'components/transfers/TownHotelList.tsx', 'components/transfers/TownMap.tsx', 'lib/transfer-towns.ts']) {
       const src = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')
       expect(src, f).not.toMatch(/\$\d/)
     }

@@ -33,17 +33,20 @@ export interface TransferTown {
   title: string
   /** Which rate-card hotels belong to it. */
   area: TourZone | 'south_coast'
+  /** The town's own name as hotel names end with it (", Negril", " (Falmouth)"): dropped from the names on its own
+   *  page, where it says nothing. A suffix that tells the guest something (", Green Island", "(Whitehouse)") stays. */
+  suffixes: string[]
 }
 
 /** West to east, the order the tour areas and the rate card read in; the south coast last. */
 export const TRANSFER_TOWNS: TransferTown[] = [
-  { slug: 'negril', name: 'Negril', heading: 'Montego Bay airport to Negril', title: 'Montego Bay Airport to Negril Transfers', area: 'negril' },
-  { slug: 'lucea', name: 'Lucea & Hanover', heading: 'Montego Bay airport to Lucea & Hanover', title: 'Montego Bay Airport to Lucea Transfers', area: 'lucea' },
-  { slug: 'montego-bay', name: 'Montego Bay & Rose Hall', heading: 'Montego Bay airport to Montego Bay & Rose Hall hotels', title: 'Montego Bay Airport to Rose Hall & Montego Bay Hotels', area: 'montego_bay' },
-  { slug: 'falmouth', name: 'Falmouth & Trelawny', heading: 'Montego Bay airport to Falmouth & Trelawny', title: 'Montego Bay Airport to Falmouth Transfers', area: 'trelawny' },
-  { slug: 'runaway-bay', name: 'Runaway Bay', heading: 'Montego Bay airport to Runaway Bay', title: 'Montego Bay Airport to Runaway Bay Transfers', area: 'runaway_bay' },
-  { slug: 'ocho-rios', name: 'Ocho Rios', heading: 'Montego Bay airport to Ocho Rios', title: 'Montego Bay Airport to Ocho Rios Transfers', area: 'ocho_rios' },
-  { slug: 'south-coast', name: 'Treasure Beach & the South Coast', heading: 'Montego Bay airport to Treasure Beach & the South Coast', title: 'Montego Bay Airport to Treasure Beach Transfers', area: 'south_coast' },
+  { slug: 'negril', name: 'Negril', heading: 'Montego Bay airport to Negril', title: 'Montego Bay Airport to Negril Transfers', area: 'negril', suffixes: ['Negril'] },
+  { slug: 'lucea', name: 'Lucea & Hanover', heading: 'Montego Bay airport to Lucea & Hanover', title: 'Montego Bay Airport to Lucea Transfers', area: 'lucea', suffixes: ['Lucea', 'Hanover'] },
+  { slug: 'montego-bay', name: 'Montego Bay & Rose Hall', heading: 'Montego Bay airport to Rose Hall & Montego Bay', title: 'Montego Bay Airport to Rose Hall & Montego Bay Hotels', area: 'montego_bay', suffixes: ['Montego Bay'] },
+  { slug: 'falmouth', name: 'Falmouth & Trelawny', heading: 'Montego Bay airport to Falmouth & Trelawny', title: 'Montego Bay Airport to Falmouth Transfers', area: 'trelawny', suffixes: ['Falmouth'] },
+  { slug: 'runaway-bay', name: 'Runaway Bay', heading: 'Montego Bay airport to Runaway Bay', title: 'Montego Bay Airport to Runaway Bay Transfers', area: 'runaway_bay', suffixes: ['Runaway Bay'] },
+  { slug: 'ocho-rios', name: 'Ocho Rios', heading: 'Montego Bay airport to Ocho Rios', title: 'Montego Bay Airport to Ocho Rios Transfers', area: 'ocho_rios', suffixes: ['Ocho Rios'] },
+  { slug: 'south-coast', name: 'Treasure Beach & the South Coast', heading: 'Montego Bay airport to Treasure Beach & the South Coast', title: 'Montego Bay Airport to Treasure Beach Transfers', area: 'south_coast', suffixes: ['Treasure Beach'] },
 ]
 
 export const townPath = (town: Pick<TransferTown, 'slug'>) => `/transfers/to/${town.slug}`
@@ -78,7 +81,10 @@ export function townParishes(town: TransferTown): string[] {
 
 export interface TownHotel {
   id: string
+  /** The rate card's name ("Banana Shout Resort, Negril"): structured data, search, llms.txt. */
   name: string
+  /** As the town's own page shows it ("Banana Shout Resort"; "Any other hotel or villa"). */
+  shortName: string
   oneWayUsd: number
   roundTripUsd: number
   /** A reopening still ahead ("Q1 2027"), else null. */
@@ -94,13 +100,49 @@ export function townHotels(town: TransferTown, now: Date = new Date()): TownHote
       const oneWayUsd = getTransferPrice(d.id, 'one_way')
       const roundTripUsd = getTransferPrice(d.id, 'round_trip')
       if (oneWayUsd == null || roundTripUsd == null) return null
-      return { id: d.id, name: d.name, oneWayUsd, roundTripUsd, reopens: reopensAhead(d.reopens, now) ?? null, other: isOtherRow(d) }
+      const other = isOtherRow(d)
+      return { id: d.id, name: d.name, shortName: other ? 'Any other hotel or villa' : shortHotelName(d.name, town), oneWayUsd, roundTripUsd, reopens: reopensAhead(d.reopens, now) ?? null, other }
     })
     .filter((h): h is TownHotel => h !== null)
     .sort((a, b) => Number(a.other) - Number(b.other) || a.name.localeCompare(b.name, 'en'))
 }
 
+/** A hotel's name without its town's own suffix: "Banana Shout Resort, Negril" reads "Banana Shout Resort" on the
+ *  Negril page. Only the town's own words go; anything else after the comma stays. */
+export function shortHotelName(name: string, town: Pick<TransferTown, 'suffixes'>): string {
+  for (const w of town.suffixes) {
+    for (const tail of [`, ${w}`, ` (${w})`]) {
+      if (name.endsWith(tail) && name.length > tail.length) return name.slice(0, -tail.length).trim()
+    }
+  }
+  return name
+}
+
 export interface FareRange { min: number; max: number }
+
+/** The fare most of the town's hotels charge, and how many: the price a town page leads with. */
+export function townUsualFare(town: TransferTown): { oneWayUsd: number; roundTripUsd: number; count: number; of: number; every: boolean } {
+  const named = townHotels(town).filter((h) => !h.other)
+  const tally = new Map<string, { oneWayUsd: number; roundTripUsd: number; count: number }>()
+  for (const h of named) {
+    const key = `${h.oneWayUsd}/${h.roundTripUsd}`
+    const t = tally.get(key) ?? { oneWayUsd: h.oneWayUsd, roundTripUsd: h.roundTripUsd, count: 0 }
+    t.count++
+    tally.set(key, t)
+  }
+  // The commonest fare; a tie goes to the dearer one, so the headline never undersells the bill.
+  const best = Array.from(tally.values()).sort((a, b) => b.count - a.count || b.oneWayUsd - a.oneWayUsd)[0]
+  return { ...best, of: named.length, every: best.count === named.length }
+}
+
+/** The drive most of the town's hotels are, short, for the map: "75 to 90 min", "under 20 min". */
+export function townDriveShort(town: TransferTown): string {
+  const count = new Map<TransferZone, number>()
+  for (const d of destinationsIn(town)) count.set(d.zone, (count.get(d.zone) ?? 0) + 1)
+  const main = Array.from(count.keys()).reduce((a, b) => ((count.get(b) ?? 0) > (count.get(a) ?? 0) ? b : a))
+  const d = zoneDrive(main)
+  return d.min == null ? `under ${d.max} min` : `${d.min} to ${d.max} min`
+}
 
 /** The lowest and highest fare across the town's hotels. */
 export function townFares(town: TransferTown): { oneWay: FareRange; roundTrip: FareRange; hotels: number } {

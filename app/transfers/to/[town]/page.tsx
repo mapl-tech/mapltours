@@ -3,34 +3,40 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import Footer from '@/components/Footer'
 import TownHotelList from '@/components/transfers/TownHotelList'
+import TownMap from '@/components/transfers/TownMap'
 import Arrow from '@/components/ui/Arrow'
 import { HERO } from '@/lib/images'
-import { RIDE_FACTS } from '@/lib/airport-transfers-content'
-import { ADMIN_CHARGE_RATE, CANCELLATION_SUMMARY, CANCELLATION_WINDOW_HOURS } from '@/lib/refund-pricing'
+import { ADMIN_CHARGE_RATE, CANCELLATION_WINDOW_HOURS } from '@/lib/refund-pricing'
 import {
   TRANSFER_TOWNS,
-  fareWords,
   faqsFor,
+  fareWords,
   townBySlug,
   townDrive,
+  townDriveShort,
   townFares,
   townFareSentence,
   townHotels,
   townInWords,
   townParishes,
   townPath,
+  townUsualFare,
   type TransferTown,
 } from '@/lib/transfer-towns'
 
 const SITE_URL = 'https://mapltours.com'
 
 /**
- * Montego Bay airport to a town: every hotel we drive to there, with its fares, and the answers a traveller (or an
- * AI assistant answering one) looks for: what it costs, how long the drive is, what the fare covers.
- *
- * Owner, Dec 8 2026 ("Town pages", for ChatGPT referrals). Every figure is the rate card's (lib/transfer-towns), every
- * hotel links to its own page, and that page's quote card books it: nothing here prices or takes a payment.
- * Styles: the .town-* block in app/globals.css.
+ * Montego Bay airport to a town (owner, Dec 8 2026: "Town pages", then "the towns pages look boring long and not award
+ * winning and intuitive"). Built short and answer-first:
+ *   1. The top: the route as the heading, the fare most hotels pay as large numerals with what it covers, one filled
+ *      action ("Find your hotel"), three reassurances, and a map that draws the road from the airport (TownMap).
+ *   2. "Where are you staying?": a search and the town's hotels, each a link to its own booking page.
+ *   3. How the ride goes, in three steps.
+ *   4. The questions, folded (the first open), with the same words in the FAQPage structured data.
+ *   5. The other towns.
+ * Every figure is the rate card's (lib/transfer-towns); nothing here prices or takes a payment.
+ * Styles: the .town-* and .tm blocks in app/globals.css.
  */
 export const dynamicParams = false
 
@@ -62,18 +68,39 @@ export function generateMetadata({ params }: { params: { town: string } }): Meta
   }
 }
 
+/* Small drawn icons (the site types no icon glyphs). Decorative: the words beside them carry the meaning. */
+const Check = () => (
+  <svg className="town-chip-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    <path d="M5 12.5l4.2 4.2L19 7" />
+  </svg>
+)
+const STEP_ICONS = [
+  <svg key="plane" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2c.8 0 1.4.7 1.4 1.5V9l7.6 4.4v2l-7.6-2.2v4.9l2.2 1.6V21L12 20.2 8.4 21v-1.3l2.2-1.6v-4.9L3 15.4v-2L10.6 9V3.5C10.6 2.7 11.2 2 12 2z" /></svg>,
+  <svg key="sign" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="11" rx="2" /><path d="M7 8h10M7 11.5h6M12 15v5" /></svg>,
+  <svg key="van" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M2.5 16.5V8a2 2 0 0 1 2-2h9.5l4.5 4.5h1a2 2 0 0 1 2 2v4h-1.6M6.2 16.5h8.6" /><circle cx="8" cy="17" r="1.9" /><circle cx="17" cy="17" r="1.9" /><path d="M14 6v4.5h4.5" /></svg>,
+]
+
 export default function TownTransferPage({ params }: { params: { town: string } }) {
   const town = townBySlug(params.town)
   if (!town) notFound()
 
   const hotels = townHotels(town)
   const fares = townFares(town)
+  const usual = townUsualFare(town)
   const drive = townDrive(town)
+  const driveShort = townDriveShort(town)
   const parishes = townParishes(town)
   const sameFare = fares.oneWay.min === fares.oneWay.max && fares.roundTrip.min === fares.roundTrip.max
   const faqs = faqsFor(town)
   const others = TRANSFER_TOWNS.filter((t) => t.slug !== town.slug)
   const url = `${SITE_URL}${townPath(town)}`
+  const refundPct = Math.round((1 - ADMIN_CHARGE_RATE) * 100)
+
+  const steps = [
+    { title: 'We watch your flight', body: 'Land late and your driver is still there. No charge for the wait.' },
+    { title: 'Your driver meets you', body: 'Just outside arrivals, holding a sign with your name.' },
+    { title: 'Straight to your hotel', body: `A private vehicle for your party alone, ${drive.words}.` },
+  ]
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -129,52 +156,73 @@ export default function TownTransferPage({ params }: { params: { town: string } 
     <div className="town-page">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
-      <section className="town-top">
-        <div className="container town-wrap">
-          <nav aria-label="Breadcrumb" className="town-crumbs">
-            <Link href="/transfers">Airport transfers</Link>
-            <span aria-hidden="true"> / </span>
-            <span aria-current="page">{town.name}</span>
-          </nav>
-          <h1 className="town-h1">{town.heading}</h1>
-          <p className="town-fare">
-            Private transfer from Sangster (MBJ): <strong>{fareWords(fares.oneWay)}</strong> one way or{' '}
-            <strong>{fareWords(fares.roundTrip)}</strong> round trip for the whole vehicle, 1 to 4 guests
-            {sameFare ? '' : ', depending on the hotel'}.
-          </p>
-          <dl className="town-glance">
-            <div>
-              <dt>Drive from MBJ</dt>
-              <dd>{drive.words.charAt(0).toUpperCase() + drive.words.slice(1)}</dd>
-            </div>
-            <div>
-              <dt>Your flight</dt>
-              <dd>Tracked, and met with a name sign</dd>
-            </div>
-            <div>
-              <dt>If plans change</dt>
-              <dd>{Math.round((1 - ADMIN_CHARGE_RATE) * 100)}% back if you cancel within {CANCELLATION_WINDOW_HOURS} hours of booking</dd>
-            </div>
-          </dl>
-        </div>
-      </section>
+      <section className="town-hero">
+        <div className="container town-wrap town-hero-grid">
+          <div className="town-hero-head">
+            <nav aria-label="Breadcrumb" className="town-crumbs">
+              <Link href="/transfers">Airport transfers</Link>
+              <span aria-hidden="true"> / </span>
+              <span aria-current="page">{town.name}</span>
+            </nav>
+            <h1 className="town-h1">{town.heading}</h1>
+          </div>
 
-      <section className="town-hotels" aria-labelledby="town-hotels-h">
-        <div className="container town-wrap">
-          <h2 id="town-hotels-h" className="town-h2">Choose your hotel</h2>
-          <p className="town-lede">Tap your hotel to book it. Your fare is locked when you pay.</p>
-          <TownHotelList hotels={hotels} townName={town.name} search={hotels.length > 10} sameFare={sameFare} />
-        </div>
-      </section>
+          <div className="town-price">
+            <p className="town-price-who">
+              {usual.every ? 'Every hotel here' : `Most hotels here (${usual.count} of ${usual.of})`}
+            </p>
+            <div className="town-price-row">
+              <p className="town-price-fare">
+                <span className="town-amt">${usual.oneWayUsd}</span> <span className="town-unit">one way</span>
+              </p>
+              <p className="town-price-fare">
+                <span className="town-amt">${usual.roundTripUsd}</span> <span className="town-unit">round trip</span>
+              </p>
+            </div>
+            <p className="town-price-note">
+              For the whole vehicle, 1 to 4 guests. All-in, and locked when you pay.
+              {usual.every ? '' : ` Every hotel's own fare is in the list (${fareWords(fares.oneWay)} one way).`}
+            </p>
+            <a href="#hotels" className="town-cta">
+              Find your hotel
+              <Arrow dir="down" />
+            </a>
+          </div>
 
-      <section className="town-facts" aria-labelledby="town-facts-h">
-        <div className="container town-wrap">
-          <h2 id="town-facts-h" className="town-h2">How the fare works</h2>
-          <ul className="town-facts-list">
-            <li>{RIDE_FACTS.party}</li>
-            <li>{RIDE_FACTS.locked}</li>
-            <li>{CANCELLATION_SUMMARY.lead}</li>
+          <div className="town-hero-map">
+            <TownMap town={town} drive={driveShort} />
+          </div>
+
+          <ul className="town-chips" aria-label="Every ride includes">
+            <li><Check />Flight tracked</li>
+            <li><Check />Met at arrivals with your name</li>
+            <li><Check />{refundPct}% back if you cancel within {CANCELLATION_WINDOW_HOURS} hours of booking</li>
           </ul>
+        </div>
+      </section>
+
+      <section className="town-hotels" id="hotels" aria-labelledby="town-hotels-h">
+        <div className="container town-wrap">
+          <h2 id="town-hotels-h" className="town-h2">Where are you staying?</h2>
+          <p className="town-lede">Pick your hotel to book the ride on its own page.</p>
+          <TownHotelList hotels={hotels} townName={town.name} search={hotels.length > 10} sameFare={sameFare} labelledBy="town-hotels-h" />
+        </div>
+      </section>
+
+      <section className="town-steps" aria-labelledby="town-steps-h">
+        <div className="container town-wrap">
+          <h2 id="town-steps-h" className="town-h2">How the ride goes</h2>
+          <ol className="town-steps-list">
+            {steps.map((s, i) => (
+              <li key={s.title} className="town-step">
+                <span className="town-step-icon">{STEP_ICONS[i]}</span>
+                <span className="town-step-text">
+                  <span className="town-step-title">{s.title}</span>
+                  <span className="town-step-body">{s.body}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
 
@@ -182,11 +230,11 @@ export default function TownTransferPage({ params }: { params: { town: string } 
         <div className="container town-wrap">
           <h2 id="town-faq-h" className="town-h2">Questions about the ride to {townInWords(town)}</h2>
           <div className="town-faq-list">
-            {faqs.map((f) => (
-              <div key={f.q} className="town-faq-item">
-                <h3>{f.q}</h3>
+            {faqs.map((f, i) => (
+              <details key={f.q} className="town-faq-item" open={i === 0}>
+                <summary><h3>{f.q}</h3></summary>
                 <p>{f.a}</p>
-              </div>
+              </details>
             ))}
           </div>
         </div>
@@ -200,7 +248,7 @@ export default function TownTransferPage({ params }: { params: { town: string } 
               <li key={t.slug}>
                 <Link href={townPath(t)} prefetch={false} className="town-other">
                   <span className="town-other-name">{t.name}</span>{' '}
-                  <span className="town-other-fare">from ${townFares(t).oneWay.min} one way</span>
+                  <span className="town-other-meta">from ${townFares(t).oneWay.min}, {townDriveShort(t)}</span>
                   <Arrow className="town-row-arrow" />
                 </Link>
               </li>
