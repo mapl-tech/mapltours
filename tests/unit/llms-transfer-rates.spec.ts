@@ -26,7 +26,7 @@ describe('llms.txt transfer rates', () => {
       const ow = getTransferPrice(dest.id, 'one_way')
       const rt = getTransferPrice(dest.id, 'round_trip')
       if (ow === null || rt === null) continue
-      expect(body).toContain(`- ${dest.name}: $${ow} one-way / $${rt} round-trip`)
+      expect(body).toContain(`- [${dest.name}](https://mapltours.com/transfers/${dest.id}): $${ow} one-way / $${rt} round-trip`)
     }
   })
 
@@ -42,7 +42,7 @@ describe('llms.txt transfer rates', () => {
       const rt = getTransferPrice(dest.id, 'round_trip')
       if (ow === null || rt === null) continue
       expect(body).toContain(
-        `- ${dest.name}: $${ow} one-way / $${rt} round-trip (reopening ${dest.reopens})`,
+        `- [${dest.name}](https://mapltours.com/transfers/${dest.id}): $${ow} one-way / $${rt} round-trip (reopening ${dest.reopens})`,
       )
     }
   })

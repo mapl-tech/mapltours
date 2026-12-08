@@ -40,6 +40,7 @@ import PlaceFinder from './PlaceFinder'
 import { pricedAsLine, type PlaceOnRide } from '@/lib/unlisted-place'
 import FareTables from './FareTables'
 import HotelDirectory from './HotelDirectory'
+import type { TownLink } from '@/lib/transfer-towns'
 import Arrow, { RouteText } from '@/components/ui/Arrow'
 import {
   TRANSFER_REVIEWS as REVIEWS,
@@ -123,10 +124,12 @@ function priceRangeLabel(zone: TransferZone, tripType: TransferTripType): string
  * query string, so a Google Ads final URL can be a real page rather than a
  * redirect. Both guard on getDestination, so an unknown id simply does nothing.
  */
-export default function TransfersView({ initialDestinationId, hotelDirectory = false, hotel }: {
+export default function TransfersView({ initialDestinationId, hotelDirectory = false, towns, hotel }: {
   initialDestinationId?: string
   /** /transfers lists every hotel page under the rate card; the hotel pages themselves do not. */
   hotelDirectory?: boolean
+  /** The town pages, listed above the hotels in that directory (worked out on the server: lib/transfer-towns). */
+  towns?: TownLink[]
   /** Set on a hotel page: its own top replaces the generic hero, and its details follow the quote card. */
   hotel?: HotelIntro
 } = {}) {
@@ -1294,7 +1297,7 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
       <FareTables onPick={selectRoute} />
 
       {/* ───────────── EVERY HOTEL PAGE, as links (/transfers only) ───────────── */}
-      {hotelDirectory && <HotelDirectory />}
+      {hotelDirectory && <HotelDirectory towns={towns} />}
 
       {/* ───────────── FINAL CTA ───────────── */}
       <section className="xfer-final-cta">
@@ -1401,6 +1404,7 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
         .xfer-hotel-details { padding: 40px 0 16px; }
         .xfer-hotel-details-h2 { font-family: var(--font-dm-sans); font-size: 20px; font-weight: 700; color: var(--text-primary); margin: 0 0 12px; }
         .xfer-hotel-facts { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-family: var(--font-dm-sans); font-size: 16px; line-height: 1.55; color: var(--text-secondary); max-width: 720px; }
+        .xfer-hotel-facts a { display: inline-block; padding: 10px 0; color: var(--text-primary); font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
         .xfer-trust-strip--hotel { margin-top: 32px; }
         .xfer-hero-h1 {
           font-family: var(--font-dm-sans);

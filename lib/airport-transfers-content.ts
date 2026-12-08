@@ -46,6 +46,16 @@ export interface TransferReview {
  * their permission.
  */
 export const TRANSFER_REVIEWS: TransferReview[] = []
+/**
+ * What every ride's fare covers, in the two sentences the hotel pages (components/transfers/HotelIntro) and the town
+ * pages (app/transfers/to/[town]) print under their heading. One copy, so the two can never say different things.
+ * The party-size rule is the rate card's (getTransferPrice), held to it in tests/unit/transfer-resort-page.spec.tsx.
+ */
+export const RIDE_FACTS = {
+  party: 'One fare covers the whole vehicle for 1 to 4 guests. It seats 7, and from 5 guests the fare is per person, never less than the fare for 4.',
+  locked: 'Your fare is locked at checkout. We track your flight, so a late landing is still met at arrivals with a name sign.',
+} as const
+
 export interface TransferFaq {
   q: string
   a: string

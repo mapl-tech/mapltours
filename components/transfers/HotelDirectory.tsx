@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { groupDestinationsByZone } from '@/lib/airport-transfers'
+import type { TownLink } from '@/lib/transfer-towns'
 
 /**
  * Every hotel ride page on /transfers, by area, as plain links.
@@ -20,7 +21,11 @@ import { groupDestinationsByZone } from '@/lib/airport-transfers'
  * Names and areas come from the catalogue, the same as the rate card. The
  * "Other hotel or villa" entry closes each area.
  */
-export default function HotelDirectory() {
+export default function HotelDirectory({ towns = [] }: {
+  /** The town pages (/transfers/to/<town>), worked out on the server by app/transfers/page (lib/transfer-towns
+   *  townLinks), so this client bundle never loads the town rules. */
+  towns?: TownLink[]
+}) {
   const groups = groupDestinationsByZone().map(({ zone, items }) => ({
     zone,
     items: [...items].sort((a, b) => {
@@ -40,6 +45,22 @@ export default function HotelDirectory() {
         <p className="xfer-hotels-intro">
           Pick your area, then your hotel. Each one has its own page with its fare from Sangster (MBJ).
         </p>
+        {towns.length ? (
+          <nav className="xfer-towns" aria-labelledby="hotel-towns">
+            <h3 id="hotel-towns" className="xfer-towns-h">By town</h3>
+            <ul className="xfer-towns-list">
+              {towns.map((t) => (
+                <li key={t.href}>
+                  <Link href={t.href} prefetch={false}>
+                    <span className="xfer-towns-name">{t.name}</span>{' '}
+                    <span className="xfer-towns-from">from ${t.fromUsd}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ) : null}
+        {towns.length ? <h3 className="xfer-towns-h xfer-towns-h--areas">Every hotel, by area</h3> : null}
         <div className="xfer-hotels-groups">
           {groups.map(({ zone, items }) => (
             <details key={zone.code} className="xfer-hotels-group">

@@ -9,6 +9,7 @@ import {
   ROUND_TRIP_DISCOUNT,
   type TransferZone,
 } from '@/lib/airport-transfers'
+import { TRANSFER_TOWNS, fareWords, townDrive, townFares, townHotels, townPath } from '@/lib/transfer-towns'
 import { BLOG_POSTS } from '@/lib/blog'
 import { agentPaymentsEnabled } from '@/lib/agent/payments-flag'
 import { ADMIN_CHARGE_PERCENT } from '@/lib/refund-pricing'
@@ -68,7 +69,7 @@ export function GET() {
         .sort((a, b) => a.dest.name.localeCompare(b.dest.name))
         .map(
           (p) =>
-            `- ${p.dest.name}: $${p.ow} one-way / $${p.rt} round-trip${
+            `- [${p.dest.name}](${baseUrl}/transfers/${p.dest.id}): $${p.ow} one-way / $${p.rt} round-trip${
               reopensAhead(p.dest.reopens) ? ` (reopening ${reopensAhead(p.dest.reopens)})` : ''
             }`,
         )
@@ -76,6 +77,13 @@ export function GET() {
       return `### ${ZONES[z].label} (${ZONES[z].duration})\n\n${rows}`
     })
     .join('\n\n')
+
+  // One line per town page (lib/transfer-towns): its hotels, its fares and its drive, all from the rate card.
+  const townLines = TRANSFER_TOWNS.map((t) => {
+    const f = townFares(t)
+    const named = townHotels(t).filter((h) => !h.other).length
+    return `- [${t.heading}](${baseUrl}${townPath(t)}): ${named} hotels and any other hotel or villa there, ${fareWords(f.oneWay)} one-way / ${fareWords(f.roundTrip)} round-trip per vehicle for 1 to 4 passengers; the drive is ${townDrive(t).words}.`
+  }).join('\n')
 
   // A tour priced by where the traveller is picked up gets every area's price,
   // the exact figure checkout charges from there, never one area's as all.
@@ -144,9 +152,15 @@ Tagline: "Discover Jamaica Beyond the Resort."
 - [Careers](${baseUrl}/careers): How to work with us; no open roles today.
 - [Press](${baseUrl}/press): Press and media inquiries.
 
+## Airport transfers by town
+
+Each town page lists every hotel we drive to there with its exact fare and links to the hotel's own booking page.
+
+${townLines}
+
 ## Airport transfer rates from MBJ
 
-Every fare below is the full all-in price in USD per vehicle for 1 to 4 passengers, prepaid online with nothing added at checkout. A round trip costs ${roundTripPct}% less than two one-ways booked separately. Every transfer includes meet and greet just outside arrivals with a name sign, live flight tracking, and a day-of email with the driver's name, vehicle, plate, and WhatsApp. For example: a private transfer from MBJ to ${exampleTransfer.dest.name} costs $${exampleTransfer.ow} one-way or $${exampleTransfer.rt} round-trip for up to 4 passengers. Book at [Airport transfers](${baseUrl}/transfers). Parties of 5 to 7 ride in the same vehicle and are priced per person, bookable online; Kingston, Port Antonio, and parties of 8 or more are quoted individually through [Contact](${baseUrl}/contact). A property marked "reopening" is closed for renovation until the date shown; transfers there are bookable for stays from that date.
+Every fare below is the full all-in price in USD per vehicle for 1 to 4 passengers, prepaid online with nothing added at checkout. A round trip costs ${roundTripPct}% less than two one-ways booked separately. Every transfer includes meet and greet just outside arrivals with a name sign, live flight tracking, and a day-of email with the driver's name, vehicle, plate, and WhatsApp. For example: a private transfer from MBJ to ${exampleTransfer.dest.name} costs $${exampleTransfer.ow} one-way or $${exampleTransfer.rt} round-trip for up to 4 passengers. Each hotel's name below links to its own page, where the ride is booked; all of them are also on [Airport transfers](${baseUrl}/transfers). Parties of 5 to 7 ride in the same vehicle and are priced per person, bookable online; Kingston, Port Antonio, and parties of 8 or more are quoted individually through [Contact](${baseUrl}/contact). A property marked "reopening" is closed for renovation until the date shown; transfers there are bookable for stays from that date.
 
 ${transferRateSections}
 

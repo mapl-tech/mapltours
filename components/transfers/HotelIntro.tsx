@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { RIDE_FACTS } from '@/lib/airport-transfers-content'
 
 /**
  * A hotel page's own top and details (app/transfers/[resort]). Owner, Dec 5 2026: "there might be too many words at
@@ -16,6 +17,8 @@ export interface HotelIntro {
   roundTripUsd: number | null
   /** A reopening still ahead ("Q1 2027"), else null. */
   reopens: string | null
+  /** The town page listing this hotel beside its neighbours (/transfers/to/<town>), else null. */
+  town: { name: string; href: string } | null
 }
 
 const usd = (n: number) => `$${Math.round(n)}`
@@ -53,9 +56,12 @@ export function HotelDetails({ hotel, trustItems }: { hotel: HotelIntro; trustIt
       <div className="container" style={{ maxWidth: 820 }}>
         <h2 id="xfer-hotel-details-h" className="xfer-hotel-details-h2">The ride to {hotel.name}</h2>
         <ul className="xfer-hotel-facts">
-          <li>One fare covers the whole vehicle for 1 to 4 guests. It seats 7, and from 5 guests the fare is per person, never less than the fare for 4.</li>
-          <li>Your fare is locked at checkout. We track your flight, so a late landing is still met at arrivals with a name sign.</li>
+          <li>{RIDE_FACTS.party}</li>
+          <li>{RIDE_FACTS.locked}</li>
           <li>{hotel.name} is in {hotel.parish}: {hotel.zoneLine}.</li>
+          {hotel.town ? (
+            <li><Link href={hotel.town.href} prefetch={false}>Every hotel we drive to in {hotel.town.name}, with its fare</Link></li>
+          ) : null}
         </ul>
         <div className="xfer-trust-strip xfer-trust-strip--hotel">{trustItems}</div>
       </div>

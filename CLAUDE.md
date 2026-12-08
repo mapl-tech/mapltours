@@ -507,6 +507,21 @@ Owner, Dec 5 2026: "On the individual transfers page, there might be too many wo
 
 Tests: `transfer-resort-page.spec.tsx` (every hotel: the page hands the card exactly its intro, the fare sentence, the party-size rule, the reopening only when ahead, no stray punctuation or em dash).
 
+### Airport transfers by town (Dec 8 2026)
+
+ChatGPT Business showed 886 mentions of the site and 57 clicks in 28 days, its top topics "travel routes, schedules and fares". Travellers ask how to get from Montego Bay airport to a town and what it costs; the site had a page per hotel and none per town. Owner, Dec 8 2026, in the question dialog: "Town pages (Recommended), Link hotel pages in llms.txt, Prepare the ChatGPT app, Ask guests for Google reviews, Use sentinel to make everything 100/100 and award winning. There can be no mistakes".
+
+- **Seven pages,** `/transfers/to/<town>` (`app/transfers/to/[town]/page.tsx`, static, `dynamicParams` false; `/transfers/to` alone redirects to /transfers): negril, lucea, montego-bay, falmouth, runaway-bay, ocho-rios, south-coast. A town is the tour pickup area (`zoneOfDestination`, the resolver checkout uses) plus the south coast (zone E in St. Elizabeth or Westmoreland). GoldenEye and the St. Mary row are in no town on purpose; `transfer-towns.spec.tsx` fails when a new hotel lands in none, so each is placed deliberately.
+- **Nothing is typed.** Fares are `getTransferPrice` (checkout's own), the drive is the rate card's zone range (`ZONES[zone].duration`; a town with hotels in a farther zone says "to most hotels, up to N minutes to the farthest"), the cancellation line is computed from `ADMIN_CHARGE_RATE`, and the shared ride sentences are `RIDE_FACTS` (lib/airport-transfers-content), which the hotel pages print too. All of it is in `lib/transfer-towns.ts`.
+- **A town page books nothing.** Every hotel row links to `/transfers/<hotel>`, whose quote card books it. Checkout, Stripe and the webhook never see a town.
+- **The list** (`components/transfers/TownHotelList.tsx`): whole-row links, A to Z, the town's "Other hotel or villa" last; a search box from 11 hotels (accent-insensitive, live count, Clear); a long list shows 12 rows and "Show all N hotels", which hands focus to the first revealed row; every row is in the server's HTML, and without JavaScript every row shows. Where every hotel costs the same (Negril), the fare is said once above the list and the rows carry names only.
+- **The ways in:** /transfers's directory has a "By town" row (`townLinks()`, worked out on the server and passed through TransfersView, so the client bundle never loads the town rules); every hotel page in a town links "Every hotel we drive to in <town>, with its fare"; the sitemap; llms.txt's "Airport transfers by town" section, and every hotel row in llms.txt is now a link to its page.
+- **Structured data:** one `@graph` per page: TaxiService (AggregateOffer, an Offer per hotel with its url, PreOrder for a reopening), FAQPage (the seven questions on the page, word for word), BreadcrumbList.
+- **Styles:** the `.town-*` block in `globals.css` (`--town-edge` is the field edge, 3.97:1) and `.xfer-towns`. `html:has(.town-page)` carries a scroll padding so keyboard focus always clears the fixed header.
+- **Measured Dec 8 2026:** axe 0 in Chromium and WebKit at 320/360/390/768/1440; targets 44px and 8px apart; contrast 7.76:1 minimum; layout viewport equal to the device width; 0 of 80 focus stops under the header; text spacing clips nothing. Sentinel 83, 86, adjudicated 84; both gates clear. What holds it there is honest: no town photography and no reviews yet.
+
+Tests: `transfer-towns.spec.tsx` (membership, fares and drives against the card, the search, every page's rows, FAQ and structured data, no typed fare, the house rules, the links in), and the town and hotel cases in `hotel-directory`, `transfer-resort-page` and `llms-transfer-rates`.
+
 ### Sign-in emails through Resend, branded (Dec 5 to 6 2026)
 
 Supabase had no mail server of its own, so its built-in mailer refused every address outside the Supabase team, two an hour: guests' sign-up confirmations, password resets and email claims most likely never arrived. Owner, Dec 5 2026 (question dialog): "Yes, set it up", then "Yes, brand them" and "the emails are good".

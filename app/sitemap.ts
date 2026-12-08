@@ -2,6 +2,7 @@ import { MetadataRoute } from 'next'
 import { experiences, slugify } from '@/lib/experiences'
 import { BLOG_POSTS } from '@/lib/blog'
 import { DESTINATIONS } from '@/lib/airport-transfers'
+import { TRANSFER_TOWNS, townPath } from '@/lib/transfer-towns'
 
 /**
  * lastmod is given only where it is a real date: a blog post's own
@@ -58,5 +59,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.7,
   }))
 
-  return [...staticPages, ...experiencePages, ...blogPages, ...transferPages]
+  // One URL per town (Dec 8 2026): every hotel there with its fare, the drive and the answers travellers ask.
+  // /transfers links every one of them (HotelDirectory's "By town"), and each hotel page links its own town.
+  const townPages = TRANSFER_TOWNS.map((t) => ({
+    url: `${baseUrl}${townPath(t)}`,
+    changeFrequency: 'monthly' as const,
+    priority: 0.75,
+  }))
+
+  return [...staticPages, ...experiencePages, ...blogPages, ...townPages, ...transferPages]
 }

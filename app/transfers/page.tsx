@@ -3,6 +3,7 @@ import TransfersView from '@/components/transfers/TransfersView'
 import { ZONES, DESTINATIONS, getTransferPrice, zoneFromPrice, reopensAhead, cheapestFare } from '@/lib/airport-transfers'
 import { TRANSFER_FAQS } from '@/lib/airport-transfers-content'
 import { HERO } from '@/lib/images'
+import { townLinks } from '@/lib/transfer-towns'
 
 const SITE_URL = 'https://mapltours.com'
 const PAGE_URL = `${SITE_URL}/transfers`
@@ -263,7 +264,7 @@ export default function TransfersPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbs) }}
       />
-      <TransfersView hotelDirectory />
+      <TransfersView hotelDirectory towns={townLinks()} />
     </>
   )
 }
