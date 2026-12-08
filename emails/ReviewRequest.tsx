@@ -24,8 +24,10 @@ export interface ReviewRequestProps {
   tripLabel: string
   /** Already formatted by the caller. e.g. "15 to 25 August" */
   tripDates: string
-  /** Tripadvisor write-a-review deep link. */
+  /** Google write-a-review link (the Business Profile's own): the button. */
   reviewUrl: string
+  /** Tripadvisor write-a-review deep link: the second place, offered in one line under the button. */
+  tripadvisorUrl?: string
   supportEmail: string
   /**
    * A travel party member's copy (lib/travel-party): the same letter, sent to
@@ -85,7 +87,8 @@ function transferWords(label: string, dates: string, legs: TransferLegs) {
 }
 
 /**
- * Sent once, the day after a trip finishes, asking for a Tripadvisor review.
+ * Sent once, the day after a trip finishes, asking for a review: on Google (the button), or on Tripadvisor for a
+ * guest who would rather (one line under it). Google since Dec 8 2026 (owner); Tripadvisor before.
  *
  * SHAPE: a quiet letter. One headline, three short paragraphs, one button, and
  * a single tinted block for the private route. No recap card, because a
@@ -96,7 +99,7 @@ function transferWords(label: string, dates: string, legs: TransferLegs) {
  *
  * COMPLIANCE, built into the copy rather than bolted on:
  *
- * 1. Tripadvisor prohibits incentivised reviews. Nothing is offered in return,
+ * 1. Google and Tripadvisor both prohibit incentivised reviews. Nothing is offered in return,
  *    and the email says so out loud ("nothing in it for you, no discount and
  *    no prize draw"), which is also the artefact to show if the listing is
  *    ever queried. No deadline, no reminder sequence, no second ask.
@@ -138,6 +141,7 @@ export default function ReviewRequest({
   tripLabel,
   tripDates,
   reviewUrl,
+  tripadvisorUrl,
   supportEmail,
   party,
 }: ReviewRequestProps) {
@@ -171,7 +175,7 @@ export default function ReviewRequest({
   )}`
 
   return (
-    <MaplLayout preheader="Two minutes on Tripadvisor, if you have them. And a real reply line if anything fell short.">
+    <MaplLayout preheader="Two minutes on Google, if you have them. And a real reply line if anything fell short.">
       <Text style={s.sectionLabel}>One thing</Text>
 
       <Heading as="h1" style={heroTight} className="mapl-h1">
@@ -190,18 +194,27 @@ export default function ReviewRequest({
 
       <Section style={s.ctaWrap}>
         <Button href={reviewUrl} style={reviewCta}>
-          Write a review on Tripadvisor
+          Write a review on Google
         </Button>
       </Section>
 
       <Text style={micro}>
-        About two minutes to write. Tripadvisor will ask you to sign in or make
-        an account first, which is the slow part, not the writing. If the button
-        doesn&rsquo;t work,{' '}
+        About two minutes to write. Google asks you to be signed in, and a Gmail
+        account works. If the button doesn&rsquo;t work,{' '}
         <Link href={reviewUrl} style={inlineLink}>
           this link
         </Link>{' '}
         goes to the same place.
+        {tripadvisorUrl ? (
+          <>
+            {/* The link sits mid-sentence, so the plain-text copy never ends a URL with a full stop. */}
+            {' '}Prefer Tripadvisor?{' '}
+            <Link href={tripadvisorUrl} style={inlineLink}>
+              Write it there
+            </Link>{' '}
+            instead.
+          </>
+        ) : null}
       </Text>
 
       <Hr style={divider} />

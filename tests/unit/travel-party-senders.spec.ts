@@ -172,7 +172,7 @@ describe('the review request', () => {
       const text = await render(e.react, { plainText: true })
       expect(text.toLowerCase()).toContain('thanks for riding with us.')
       expect(text.toLowerCase()).not.toContain('with us, ana')
-      expect(text).toContain('Write a review on Tripadvisor')
+      expect(text).toContain('Write a review on Google')
       expect(text).toContain('Ana added your email to their MAPL Tours Jamaica booking, so we email you about this trip, and once after it to ask for a review. We use your address for nothing else.')
       expect(text).toContain('Stop these emails')
       expect(String((e.headers as Record<string, string>)['List-Unsubscribe'])).toContain('/api/travel-party/stop?p=')

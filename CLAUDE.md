@@ -520,6 +520,8 @@ ChatGPT Business showed 886 mentions of the site and 57 clicks in 28 days, its t
 - **Styles:** the `.town-*` block in `globals.css` (`--town-edge` is the field edge, 3.97:1) and `.xfer-towns`. `html:has(.town-page)` carries a scroll padding so keyboard focus always clears the fixed header.
 - **Measured Dec 8 2026:** axe 0 in Chromium and WebKit at 320/360/390/768/1440; targets 44px and 8px apart; contrast 7.76:1 minimum; layout viewport equal to the device width; 0 of 80 focus stops under the header; text spacing clips nothing. Sentinel 83, 86, adjudicated 84; both gates clear. What holds it there is honest: no town photography and no reviews yet.
 
+- **Review requests ask for Google first** (owner, Dec 8 2026, "Ship it", after a preview to contact@): the day-after email's button is `GOOGLE_REVIEW_URL` (https://g.page/r/CatyEFUEv0xHEAE/review, the Business Profile's own link; the Places API does not find the business by name), with one line under it for Tripadvisor ("Prefer Tripadvisor? Write it there instead."). The rest of the letter is unchanged; nothing is offered for a review and everyone is asked, which Google's rules require as Tripadvisor's do (`review-request-email.spec.tsx`).
+
 Tests: `transfer-towns.spec.tsx` (membership, fares and drives against the card, the search, every page's rows, FAQ and structured data, no typed fare, the house rules, the links in), and the town and hotel cases in `hotel-directory`, `transfer-resort-page` and `llms-transfer-rates`.
 
 ### Sign-in emails through Resend, branded (Dec 5 to 6 2026)

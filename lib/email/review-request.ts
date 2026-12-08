@@ -36,7 +36,15 @@ import {
  * call or webhook is touched on this path.
  */
 
-/** Where the guest is sent to write the review. */
+/**
+ * Where the guest is sent to write the review. Google first (owner, Dec 8 2026: "Ask guests for Google reviews",
+ * then the Business Profile's own review link): a Gmail login is all it takes, where Tripadvisor asks for an account
+ * first. The link opens Google's write-a-review form for the business's place (it redirects to
+ * search.google.com/local/writereview?placeid=ChIJI7-OkbLZYUwRq3IQVQS_TEc, checked Dec 8 2026).
+ */
+export const GOOGLE_REVIEW_URL = 'https://g.page/r/CatyEFUEv0xHEAE/review'
+
+/** Offered as the other place to write it, for a guest who would rather use Tripadvisor. */
 export const TRIPADVISOR_REVIEW_URL =
   'https://www.tripadvisor.ca/UserReviewEdit-g147311-d34605425-MAPL_Tours_Jamaica-Montego_Bay_Saint_James_Parish_Jamaica.html'
 
@@ -87,7 +95,8 @@ export async function sendReviewRequest(
     legs,
     tripLabel,
     tripDates,
-    reviewUrl: TRIPADVISOR_REVIEW_URL,
+    reviewUrl: GOOGLE_REVIEW_URL,
+    tripadvisorUrl: TRIPADVISOR_REVIEW_URL,
     supportEmail: SUPPORT_EMAIL,
   }
   const res = await sendEmail({

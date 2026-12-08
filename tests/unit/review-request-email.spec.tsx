@@ -8,7 +8,7 @@ import ReviewRequest from '../../emails/ReviewRequest'
  * Two things these lock down. The wording must match what the guest actually
  * bought, because asking a transfer customer about a tour they never took
  * tells them we do not know who they are. And the compliance posture must
- * hold: Tripadvisor prohibits incentivised reviews, and routing people by
+ * hold: Google and Tripadvisor prohibit incentivised reviews, and routing people by
  * sentiment ("if you enjoyed it, review us") is review gating, which is the
  * same violation with better manners.
  */
@@ -16,7 +16,8 @@ import ReviewRequest from '../../emails/ReviewRequest'
 const base = {
   bookingRef: 'MAPL-7F3A21C4',
   firstName: 'Sanjay',
-  reviewUrl: 'https://www.tripadvisor.ca/UserReviewEdit-g147311-d34605425',
+  reviewUrl: 'https://g.page/r/CatyEFUEv0xHEAE/review',
+  tripadvisorUrl: 'https://www.tripadvisor.ca/UserReviewEdit-g147311-d34605425',
   supportEmail: 'contact@mapltours.com',
 }
 
@@ -192,9 +193,22 @@ describe('compliance holds', () => {
     }
   })
 
-  test('links to Tripadvisor and prefills the complaint subject with the booking ref', async () => {
-    const html = await transfer()
-    expect(html).toContain('tripadvisor.ca')
+  test('the button is Google, Tripadvisor is the one other door, and the complaint subject carries the booking ref', async () => {
+    const html = decode(await transfer())
+    // The button and its fallback link both go to Google's review form; Tripadvisor is offered once, after them.
+    expect(html.match(/href="https:\/\/g\.page\/r\/CatyEFUEv0xHEAE\/review"/g)).toHaveLength(2)
+    expect(html).toContain('Write a review on Google')
+    expect(html.match(/tripadvisor\.ca/g)).toHaveLength(1)
+    expect(html).toContain('Prefer Tripadvisor?')
+    expect(html.indexOf('Write a review on Google')).toBeLessThan(html.indexOf('Prefer Tripadvisor?'))
     expect(html).toContain('MAPL-7F3A21C4%3A%20something%20fell%20short')
+  })
+
+  test('without a Tripadvisor link the letter offers Google alone', async () => {
+    const html = decode(await render(ReviewRequest({
+      ...base, tripadvisorUrl: undefined, isTransfer: true, tripLabel: 'Azul Beach Resort Negril', tripDates: '15 to 25 August',
+    })))
+    expect(html).not.toContain('Tripadvisor')
+    expect(html).toContain('Write a review on Google')
   })
 })
