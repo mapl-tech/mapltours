@@ -5,8 +5,8 @@ import { OWN_RATING, TRANSFER_CARD_QUOTE, TRANSFER_REVIEWS, type TransferReview 
  * Proof beside the booking decision (owner, Dec 12 2026): one line under the
  * Book button and three quotes right below the card. The words and the rules
  * for them live in lib/airport-transfers-content. Styles: the `.drv-` block in
- * globals.css. Above the heading, our own Google rating; under it, whose
- * reviews these are.
+ * globals.css. Above the heading, our own Google rating. The line under Book
+ * is where Collin is introduced as leading our drivers; the quotes name him.
  */
 
 /** One short quote under the Book button, where the decision is made. */
@@ -47,9 +47,8 @@ export default function DriverReviews({ action }: { action?: { label: string; on
             </span>
           </p>
           <h2 id="drv-title" className="drv-title">
-            Customers highly recommend <em>our driver.</em>
+            Customers <em>highly recommend us.</em>
           </h2>
-          <p className="drv-sub">Google reviews of Collin, our lead driver</p>
         </header>
         <ul className="drv-list">
           {TRANSFER_REVIEWS.map((r) => (

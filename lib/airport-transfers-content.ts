@@ -33,7 +33,10 @@ export interface TransferReview {
 }
 
 /**
- * What travellers wrote about Collin, who leads our drivers, on Google.
+ * What travellers wrote about Collin, who leads our drivers, on Google. The
+ * section is headed "Customers highly recommend us." (owner, Dec 12 2026);
+ * these were written about his own business, so the line under Book keeps
+ * saying who he is, and they come down if he stops leading our rides.
  *
  * The owner copied these from Collin's public Google listing on Dec 12 2026.
  * The rules, each held by tests/unit/driver-reviews.spec.tsx:

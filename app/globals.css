@@ -3186,7 +3186,6 @@ a.pf-stat:hover { background: var(--surface); }
 }
 .drv-rating strong { color: var(--text-primary); font-weight: 700; font-variant-numeric: tabular-nums; }
 .drv-stars { color: var(--gold); font-size: 18px; line-height: 1; letter-spacing: 2px; }
-.drv-sub { margin: 16px 0 0; font-family: var(--font-dm-sans); font-size: 14px; font-weight: 600; line-height: 1.5; color: var(--text-tertiary); }
 .drv-title {
   margin: 10px 0 0; font-family: var(--font-dm-sans); font-weight: 700;
   font-size: clamp(1.75rem, 3vw, 2.4rem); line-height: 1.15; letter-spacing: -0.02em;

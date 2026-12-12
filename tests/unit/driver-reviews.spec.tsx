@@ -1,9 +1,9 @@
 /**
  * The Google reviews of Collin on the transfers pages (owner, Dec 12 2026).
  * The rules in lib/airport-transfers-content, held here: every quote is word
- * for word what the reviewer wrote, the only rating is MAPL's own and named,
- * no stars go on a quote, the reviews are said to be of the lead driver,
- * nothing links out and nothing is marked up as a review.
+ * for word what the reviewer wrote, the only rating is MAPL's own, no stars go
+ * on a quote, Collin is introduced at the Book button, nothing links out and
+ * nothing is marked up as a review.
  */
 import { describe, test, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -58,16 +58,15 @@ describe('on the page', () => {
     expect(line).toContain('<span class="drv-stars" aria-hidden="true">★★★★★</span>')
   })
 
-  test('whose reviews they are is said above them and at the button, and nothing links out', () => {
-    expect(html).toContain('<p class="drv-sub">Google reviews of Collin, our lead driver</p>')
+  test('Collin is introduced at the Book button, the lead quote names him, and nothing links out', () => {
     expect(html).toContain('Collin, who leads our drivers</figcaption>')
+    expect(TRANSFER_REVIEWS[0].quote).toContain('Collin')
     expect(html).not.toMatch(/<a[\s>]|google\.com|share\.google/)
   })
 
-  test('the title is about the reviews, not the driver', () => {
+  test('the title is the owner’s, about us', () => {
     const title = html.match(/<h2[^>]*>([\s\S]*?)<\/h2>/)?.[1] ?? ''
-    expect(title.replace(/<[^>]+>/g, '').trim()).toBe('Customers highly recommend our driver.')
-    expect(title).not.toContain('Collin')
+    expect(title.replace(/<[^>]+>/g, '').trim()).toBe('Customers highly recommend us.')
   })
 
   test('the next step sits under the proof: Book with the fare once there is one, else back to the card', () => {
