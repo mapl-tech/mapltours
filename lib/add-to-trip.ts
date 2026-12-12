@@ -10,7 +10,8 @@ import type { TourZone } from './tour-zones'
 /**
  * 'asking': the price depends on where the guest is staying and the site does
  * not know it yet, so the "Where are you staying?" sheet is open and the add
- * finishes when an area is chosen (its result goes to `onLater`).
+ * finishes when an area is chosen, whether or not anyone is listening. A
+ * caller that wants to know how it went passes `onLater`.
  */
 export type AddResult = 'added' | 'swapped' | 'blocked' | 'already' | 'asking'
 
@@ -19,7 +20,11 @@ type AddOpts = {
   checkout: boolean
   replayed?: boolean
   onUndo?: () => void
-  /** The result of an add finished after the guest chose their area. */
+  /**
+   * Told the result of an add that finished after the guest chose their area.
+   * Only a report: the add happens without it (the tour cards and the phone
+   * rail pass none).
+   */
   onLater?: (result: AddResult) => void
 }
 
@@ -41,7 +46,17 @@ function areaGate(exp: Experience, resume: () => AddResult, opts: AddOpts): AddR
     useAreaAsk.getState().open({
       exp,
       from: 'add',
-      then: () => { opts.onLater?.(resume()) },
+      // The add runs first; only then does a caller that asked to hear
+      // (`onLater`) hear how it went. This was `opts.onLater?.(resume())`,
+      // and an optional call never evaluates its argument when there is no
+      // function to call: the tour cards and the phone rail pass no
+      // `onLater`, so from Nov 30 2026 until this was fixed a guest who
+      // tapped + there and chose where they were staying got no tour and
+      // not a word.
+      then: () => {
+        const result = resume()
+        opts.onLater?.(result)
+      },
     })
     return 'asking'
   }

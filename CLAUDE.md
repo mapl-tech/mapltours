@@ -622,7 +622,8 @@ Pieces:
 - Styles: the `.area-sheet` and `.stay-line` blocks.
 
 Rules, enforced in code:
-- **Asked once, at the moment it matters.** `addTourToTrip` and `addPackageToTrip` return `'asking'` for a tour priced by area when no area is known. They open "Where are you staying?": six areas, each with this tour's price from there. One tap remembers the area and finishes the add (`onLater` reports the result).
+- **Asked once, at the moment it matters.** `addTourToTrip` and `addPackageToTrip` return `'asking'` for a tour priced by area when no area is known. They open "Where are you staying?": six areas, each with this tour's price from there. One tap remembers the area and finishes the add (`onLater` only reports the result).
+  - **The add never depends on `onLater`.** The tour cards (`ExpCard`) and the phone rail (`MobileShort`) pass none. `areaGate` wrote the resume as `opts.onLater?.(resume())`, and an optional call never evaluates its argument when there is no function, so from Nov 30 2026 until the fix shipped (found and fixed Dec 10 2026) a guest who chose an area there got no tour and not a word. It is now `const result = resume(); opts.onLater?.(result)`: the add runs first, the caller hears after.
   - Never asked when a page opens.
   - Never the phone's location.
   - Never for a tour with one price everywhere.
@@ -640,7 +641,7 @@ Rules, enforced in code:
 - **Events:** `tour_area_add`, `tour_area_change` and `tour_area_explore` (GA4, through the consent gate).
 
 Tests:
-- `stay-area.spec.ts`: the prices, the question, the cart, checkout's shown zone, every area's pickup list against the server's resolver, the order.
+- `stay-area.spec.ts`: the prices, the question, the cart, checkout's shown zone, every area's pickup list against the server's resolver, the order, and the add finishing for a caller that passes no `onLater` (a tour, a swap in the day's place, a not-sold area, a ready-made day; four deliberate breakages of `areaGate` were each caught on Dec 10 2026).
 - The stored-area cases in `cart-stored-shapes.spec.ts`.
 
 - The rate-card-only hotels of every area through the real route (`checkout-paths.spec.ts`): priced from that area, charged exactly, stored as chosen.

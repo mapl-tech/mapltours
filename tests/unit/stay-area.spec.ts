@@ -3,7 +3,7 @@ import { useCartStore } from '../../lib/cart'
 import { useTripNotice } from '../../lib/trip-notice'
 import { addTourToTrip, addPackageToTrip } from '../../lib/add-to-trip'
 import { experiences, singleExperiences, packageExperiences, isZonePriced, zonesSold, tourPrice } from '../../lib/experiences'
-import { TOUR_ZONES } from '../../lib/tour-zones'
+import { TOUR_ZONES, type TourZone } from '../../lib/tour-zones'
 import { zoneOfPickup } from '../../lib/tour-zone-of'
 import { DESTINATIONS } from '../../lib/airport-transfers'
 import { areaPickups, isAreaPickup } from '../../lib/area-pickups'
@@ -26,6 +26,22 @@ const rafting = byId(3)
 const ricks = byId(14)
 const flat = singleExperiences.find((e) => !isZonePriced(e.pricing))!
 const fits = { allowed: true }
+// A tour that cannot join the day in the cart: its add books it in that day's place.
+const replaces = { allowed: false }
+// The catalogue's package priced by area (the both-falls day). Asserted where it is used, never skipped.
+const zonedDay = packageExperiences.find((p) => isZonePriced(p.pricing))!
+
+/**
+ * What a tap on one of the sheet's area rows does (components/AreaSheet's
+ * `choose`, minus the <dialog> element): remember the area, close the
+ * question, then let the add the guest started finish.
+ */
+function chooseArea(zone: TourZone) {
+  const ask = useAreaAsk.getState().ask!
+  s().setStayArea(zone)
+  useAreaAsk.getState().close()
+  ask.then?.(zone)
+}
 
 beforeEach(() => {
   s().clearCart()
@@ -98,6 +114,102 @@ describe('asking where the guest is staying', () => {
     expect(useTripNotice.getState().notice?.text).toMatch(/^Added for /)
   })
 
+  test('the add runs first, and the caller hears once, after it, with the cart already changed', () => {
+    const heard: { result: string; ids: number[] }[] = []
+    addTourToTrip(dunns, fits, {
+      placement: 'reel',
+      checkout: false,
+      onLater: (r) => heard.push({ result: r, ids: s().items.map((i) => i.id) }),
+    })
+    chooseArea('montego_bay')
+    expect(heard).toEqual([{ result: 'added', ids: [dunns.id] }])
+  })
+
+  // ExpCard (the home and explore grids) and MobileShort (the phone rail) pass
+  // no onLater, because they have nothing to do afterwards. The first version
+  // wrote the resume as `opts.onLater?.(resume())`, and an optional call never
+  // evaluates its argument when there is no function: from Nov 30 2026 until
+  // it was fixed, a guest who tapped + on a tour card, said where they were
+  // staying, and got no tour and not a word. The add must never depend on
+  // someone listening for how it went.
+  describe('with no one listening (the tour cards and the phone rail)', () => {
+    test('choosing an area finishes the add, with the notice a card add shows', () => {
+      expect(addTourToTrip(dunns, fits, { placement: 'page', checkout: true })).toBe('asking')
+      expect(s().items).toEqual([])
+      chooseArea('montego_bay')
+      expect(s().items.map((i) => i.id)).toEqual([dunns.id])
+      const notice = useTripNotice.getState().notice
+      expect(notice?.text).toMatch(/^Added for .+\. You can change the day at checkout\.$/)
+      expect(notice).toMatchObject({ checkout: true, placement: 'page' })
+      expect(typeof notice?.undo).toBe('function')
+    })
+
+    test('Undo takes the tour out and calls back, so the card can take focus', () => {
+      let undone = 0
+      addTourToTrip(dunns, fits, { placement: 'page', checkout: true, onUndo: () => { undone += 1 } })
+      chooseArea('montego_bay')
+      useTripNotice.getState().notice!.undo!()
+      expect(s().items).toEqual([])
+      expect(undone).toBe(1)
+    })
+
+    test("a card that books in the day's place does so after the area too, and says so", () => {
+      s().addItem(flat)
+      expect(addTourToTrip(dunns, replaces, { placement: 'page', checkout: true })).toBe('asking')
+      expect(s().items.map((i) => i.id)).toEqual([flat.id])
+      chooseArea('montego_bay')
+      expect(s().items.map((i) => i.id)).toEqual([dunns.id])
+      expect(useTripNotice.getState().notice?.text).toBe(`Booked in place of ${flat.title}.`)
+    })
+
+    test('an area the tour is not booked online from: nothing is added, and the notice says where to write', () => {
+      addTourToTrip(ricks, fits, { placement: 'page', checkout: true })
+      chooseArea('ocho_rios')
+      expect(s().items).toEqual([])
+      expect(useTripNotice.getState().notice?.text).toBe(notSoldFromLine(ricks.title, 'ocho_rios'))
+    })
+
+    test('a ready-made day is added too', () => {
+      expect(zonedDay).toBeDefined()
+      const zone = zonesSold(zonedDay.pricing)[0]
+      expect(addPackageToTrip(zonedDay, { placement: 'page', checkout: true })).toBe('asking')
+      expect(s().items).toEqual([])
+      chooseArea(zone)
+      expect(s().items.map((i) => i.id)).toEqual([zonedDay.id])
+      expect(useTripNotice.getState().notice?.text).toMatch(/^Added for /)
+    })
+
+    test('a ready-made day booked after the area replaces the tours in the cart, and says so', () => {
+      s().addItem(flat)
+      addPackageToTrip(zonedDay, { placement: 'page', checkout: true })
+      chooseArea(zonesSold(zonedDay.pricing)[0])
+      expect(s().items.map((i) => i.id)).toEqual([zonedDay.id])
+      expect(useTripNotice.getState().notice?.text).toBe(`Booked in place of ${flat.title}.`)
+    })
+  })
+
+  test('an area the tour is not booked online from: the caller who is listening hears "blocked"', () => {
+    const later: string[] = []
+    addTourToTrip(ricks, fits, { placement: 'reel', checkout: false, onLater: (r) => later.push(r) })
+    chooseArea('ocho_rios')
+    expect(later).toEqual(['blocked'])
+    expect(s().items).toEqual([])
+  })
+
+  test('an answer given twice adds the tour once', () => {
+    const later: string[] = []
+    addTourToTrip(dunns, fits, { placement: 'page', checkout: true, onLater: (r) => later.push(r) })
+    const ask = useAreaAsk.getState().ask!
+    s().setStayArea('montego_bay')
+    useAreaAsk.getState().close()
+    ask.then!('montego_bay')
+    ask.then!('montego_bay')
+    expect(s().items.map((i) => i.id)).toEqual([dunns.id])
+    // The first answer added it; the second must not add it again (what the listener hears for it is not the point).
+    expect(later[0]).toBe('added')
+    expect(later.filter((r) => r === 'added')).toHaveLength(1)
+  })
+
   test('closing the question adds nothing', () => {
     addTourToTrip(dunns, fits, { placement: 'reel', checkout: false })
     useAreaAsk.getState().close()
@@ -123,9 +235,9 @@ describe('asking where the guest is staying', () => {
   })
 
   test('the same for a ready-made day priced by area', () => {
-    const zoned = packageExperiences.find((p) => isZonePriced(p.pricing))
-    if (!zoned) return
-    expect(addPackageToTrip(zoned, { placement: 'page', checkout: true })).toBe('asking')
+    // Never skipped: a catalogue with no such day would otherwise pass this silently.
+    expect(zonedDay).toBeDefined()
+    expect(addPackageToTrip(zonedDay, { placement: 'page', checkout: true })).toBe('asking')
     expect(s().items).toEqual([])
   })
 })
