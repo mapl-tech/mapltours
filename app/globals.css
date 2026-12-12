@@ -3972,16 +3972,16 @@ html:has(.town-page) { scroll-padding-top: calc(var(--nav-h) + 16px); scroll-pad
 /* The panel takes focus on open so the trap has somewhere to start; it is a
    region, not a control, so the global ring is wrong on it. */
 .cpop-panel:focus, .cpop-panel:focus-visible { outline: none !important; }
-/* The photo is the Martha Brae raft (see the component). Until it arrives
-   the strip is the photo's own mean colour, darkened, so the offer never
-   sits on an empty box. 45% keeps the captain's head in a 135px strip (a 13
-   in Safari with its toolbars). */
+/* The photo is the raft village (see the component). Until it arrives the
+   strip is the photo's own mean colour, darkened, so the offer never sits on
+   an empty box. 45% keeps the rafts and umbrellas in the strip, down to the
+   80px one. */
 .cpop-photo {
   position: relative;
   flex: 0 0 auto;
   height: 200px;
   overflow: hidden;
-  background: #34392e;
+  background: #313838;
 }
 .cpop-photo img {
   display: block; width: 100%; height: 100%;
@@ -3995,16 +3995,14 @@ html:has(.town-page) { scroll-padding-top: calc(var(--nav-h) + 16px); scroll-pad
    instead of snapping in mid-entrance. */
 .cpop-photo img[data-loaded] { opacity: 1; }
 /* The offer's shade is anchored to its own corner and the rest of the photo
-   is only lightly dimmed, so the river and the flowers keep their colour.
-   White on the photo pixels behind the glyphs, measured at 320 to 390 wide
-   in Chromium and WebKit with the drift at both ends: 5.0:1 at the single
-   worst pixel under "off", 5.2:1 under "5%". The phone cut keeps the captain
-   right of the offer, so the words never sit on him, even in the 80px
-   strip. */
+   is only lightly dimmed, so the river and the umbrellas keep their colour.
+   White on the photo behind the words' boxes, measured at 320 to 430 wide in
+   Chromium and WebKit with the drift at both ends: 5.0:1 at the single worst
+   pixel (under "5%" at 360x640), 5.3:1 under "off". */
 .cpop-photo::after {
   content: '';
   position: absolute; inset: 0;
-  background: radial-gradient(240px 120px at 0% 100%, rgba(17,17,16,0.62) 0%, rgba(17,17,16,0.5) 50%, rgba(17,17,16,0) 100%), linear-gradient(180deg, rgba(17,17,16,0.10) 0%, rgba(17,17,16,0) 32%, rgba(17,17,16,0.12) 62%, rgba(17,17,16,0.45) 100%);
+  background: radial-gradient(240px 120px at 0% 100%, rgba(17,17,16,0.72) 0%, rgba(17,17,16,0.62) 50%, rgba(17,17,16,0) 100%), linear-gradient(180deg, rgba(17,17,16,0.10) 0%, rgba(17,17,16,0) 32%, rgba(17,17,16,0.12) 62%, rgba(17,17,16,0.45) 100%);
 }
 .cpop-offer {
   position: absolute; left: 20px; bottom: 14px; z-index: 1;
@@ -4190,9 +4188,6 @@ html:has(.town-page) { scroll-padding-top: calc(var(--nav-h) + 16px); scroll-pad
   .cpop-panel:has(.cpop-error) .cpop-photo { height: clamp(64px, calc(92vh - 532px), 200px); height: clamp(64px, calc(92dvh - 532px), 200px); }
 }
 @media (max-width: 719px) and (max-height: 600px) {
-  /* The strip is 80px here; aimed higher so it shows the captain's head and
-     shoulders rather than his knees. */
-  .cpop-photo img { object-position: center 28%; transform-origin: 50% 28%; }
   .cpop-offer { bottom: 10px; }
   .cpop-offer b { font-size: 40px; }
   .cpop-body { padding: 16px 20px 12px; }
@@ -4242,8 +4237,8 @@ html:has(.town-page) { scroll-padding-top: calc(var(--nav-h) + 16px); scroll-pad
     flex-direction: row;
   }
   .cpop-photo { flex: 0 0 300px; height: auto; min-height: 460px; }
-  /* 64px type on the raft's sunlit bamboo: 6.6:1 at the worst pixel behind
-     "5%", 8.7:1 behind "off" (1440x900 and 1024x540). */
+  /* 64px type on the river: 6.4:1 at the worst pixel behind "5%", 7.8:1
+     behind "off" (768x1024, 1440x900 and 1024x540). */
   .cpop-photo::after { background: radial-gradient(320px 200px at 0% 100%, rgba(17,17,16,0.55) 0%, rgba(17,17,16,0.4) 50%, rgba(17,17,16,0) 100%), linear-gradient(180deg, rgba(17,17,16,0.12) 0%, rgba(17,17,16,0) 30%, rgba(17,17,16,0.12) 60%, rgba(17,17,16,0.55) 100%); }
   .cpop-offer { left: 24px; bottom: 22px; }
   .cpop-offer b { font-size: 64px; }
