@@ -17,6 +17,7 @@ const ORIGINALS: Record<string, string> = {
   'Viv Nal': 'I booked bamboo rafting with Collin he was very professional and friendly he came to collect me from my hotel and was very punctual. The tour took a few hours and was very relaxing and I would recommend Collin to anyone looking to come to Montego Bay',
   'Tina F': 'Colin was an excellent private driver, he took us to all the destinations. We wanted to see we hired him for five days. He even took us in the mountains and other surprised destinations he is very knowledgeable about Jamaica. Definitely',
   'Diaz D': '10/10 service I personally highly recommend Collin’s service. Collin the guy who owns it everybody knows him you’ll be driving and almost everybody’s beeping just to say hi to him. He told us about how the Donkeys protect the crop and the',
+  'Silvia C': 'What an amazing guy! Had a wonderful day and he was THE BEST tour guide. HIGHLY RECOMMEND HIM.',
 }
 
 const ALL = [TRANSFER_CARD_QUOTE, ...TRANSFER_REVIEWS]
@@ -50,12 +51,24 @@ describe('the quotes', () => {
 describe('on the page', () => {
   test('the one rating is MAPL’s own, with no date and nothing from Collin’s listing', () => {
     expect(OWN_RATING).toEqual({ score: 5, business: 'MAPL Tours Jamaica' })
-    const line = html.match(/<p class="drv-rating">([\s\S]*?)<\/p>/)?.[1].replace(/<!-- -->/g, '') ?? ''
-    expect(line).toContain('<span><strong>5/5</strong> on Google</span>')
-    expect(html).not.toMatch(/4\.3|December|ratings/)
-    // The stars sit on our rating line only, never on a quote.
-    expect(html.match(/★/g)).toHaveLength(5)
-    expect(line).toContain('<span class="drv-stars" aria-hidden="true">★★★★★</span>')
+    const rating = html.match(/<p class="drv-rating">([\s\S]*?)<\/p>/)?.[1].replace(/<!-- -->/g, '') ?? ''
+    expect(rating).toContain('<span aria-hidden="true">5/5</span><span class="visually-hidden">5 out of 5</span>')
+    expect(rating).toContain('<span class="drv-rating-text">on Google</span>')
+    // The words on the page, without the drawings (their path numbers are not words).
+    expect(html.replace(/<svg[\s\S]*?<\/svg>/g, '')).not.toMatch(/4\.3|December|ratings/)
+    // Stars on our rating only, never on a quote.
+    expect(html.match(/d="M12 2\.6/g)).toHaveLength(5)
+    expect(rating.match(/d="M12 2\.6/g)).toHaveLength(5)
+  })
+
+  test('the band pages through every quote, and nothing moves on its own', () => {
+    const cards = Array.from(html.matchAll(/<strong class="drv-name">([^<]+)<\/strong>/g), (m) => m[1])
+    expect(cards).toEqual(TRANSFER_REVIEWS.map((r) => r.name))
+    expect(html.match(/<span class="drv-src">Google review<\/span>/g)).toHaveLength(TRANSFER_REVIEWS.length)
+    expect(html).toContain('aria-label="Previous reviews"')
+    expect(html).toContain('aria-label="Next reviews"')
+    expect(html).toContain('<p class="drv-eyebrow">Guest reviews</p>')
+    expect(readFileSync('components/transfers/DriverReviews.tsx', 'utf8')).not.toContain('setInterval')
   })
 
   test('Collin is introduced at the Book button, the lead quote names him, and nothing links out', () => {
@@ -71,13 +84,13 @@ describe('on the page', () => {
 
   test('the next step sits under the proof: Book with the fare once there is one, else back to the card', () => {
     const booked = renderToStaticMarkup(<DriverReviews action={{ label: 'Book for $44.00', onClick: () => {} }} />)
-    expect(booked).toMatch(/<button type="button" class="btn-primary drv-back">Book for \$44\.00/)
+    expect(booked).toMatch(/<button type="button" class="drv-back">Book for \$44\.00/)
     expect(html).not.toContain('drv-back')
     // Phones have the sticky Book bar for this, so the button is not shown twice there.
     expect(readFileSync('app/globals.css', 'utf8')).toMatch(/@media \(max-width: 600px\) \{[^}]*\n  \.drv-action \{ display: none; \}/)
     const view = readFileSync('components/transfers/TransfersView.tsx', 'utf8')
     expect(view).toContain('? { label: `Book for ${formatUsd(quote.priceUsd)}`, onClick: handleBook }')
-    expect(view).toContain(": { label: 'Get my price', onClick: () => scrollToQuote(true) }")
+    expect(view).toContain(": { label: 'Get my price', onClick: () => scrollToQuote(true), arrow: 'up' }")
   })
 
   test('no transfers page marks them up as reviews', () => {
@@ -86,7 +99,7 @@ describe('on the page', () => {
     }
   })
 
-  test('the line sits under the Book button and the three under the card, before why-us, phones included', () => {
+  test('the line sits under the Book button and the band under the card, before why-us, phones included', () => {
     const view = readFileSync('components/transfers/TransfersView.tsx', 'utf8')
     const cancel = view.indexOf('Flexible cancellation within 48 hours of booking.')
     const line = view.indexOf('<DriverQuoteLine />')

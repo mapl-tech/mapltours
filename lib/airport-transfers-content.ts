@@ -67,7 +67,7 @@ export const TRANSFER_CARD_QUOTE: TransferReview & { note: string } = {
   note: 'on Google, after a rafting trip with Collin, who leads our drivers',
 }
 
-/** The three under the booking card. The first is shown largest: the fullest recommendation. */
+/** The band under the booking card, the fullest recommendation first. */
 export const TRANSFER_REVIEWS: TransferReview[] = [
   {
     quote: 'Collin is exceptional! Highly recommend using him for any tours or transportation needs. He’s an honest person and very knowledgeable.',
@@ -83,6 +83,11 @@ export const TRANSFER_REVIEWS: TransferReview[] = [
     quote: '10/10 service I personally highly recommend Collin’s service… almost everybody’s beeping just to say hi to him.',
     name: 'Diaz D',
     emphasis: '10/10 service',
+  },
+  {
+    quote: 'What an amazing guy! Had a wonderful day and he was THE BEST tour guide. HIGHLY RECOMMEND HIM.',
+    name: 'Silvia C',
+    emphasis: 'HIGHLY RECOMMEND HIM',
   },
 ]
 /**

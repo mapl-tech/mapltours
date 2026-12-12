@@ -3167,8 +3167,8 @@ a.pf-stat:hover { background: var(--surface); }
 }
 
 /* ── Travellers on Collin (components/transfers/DriverReviews) ─────────────
-   Proof beside the booking decision: one line under the Book button, three
-   quotes right below the card. Dec 12 2026, the owner's ask. */
+   Proof beside the booking decision: one line under the Book button, and a band
+   of reviews right below the card. Dec 12 2026, the owner's ask. */
 .drv-line {
   margin: 16px 0 0; padding-top: 16px; border-top: 1px solid var(--border);
   text-align: center; font-family: var(--font-dm-sans);
@@ -3177,68 +3177,259 @@ a.pf-stat:hover { background: var(--surface); }
 .drv-line blockquote p { margin: 0; font-size: 16px; font-weight: 500; line-height: 1.5; color: var(--text-primary); text-wrap: balance; }
 .drv-line figcaption { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--text-tertiary); text-wrap: balance; }
 .drv-line figcaption strong { color: var(--text-primary); font-weight: 700; }
-.drv { padding: 72px 20px; background: #fff; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
-.drv-inner { max-width: 1040px; }
-.drv-head { text-align: center; max-width: 640px; margin: 0 auto 32px; }
-.drv-rating {
-  display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: 8px; margin: 0;
-  font-family: var(--font-dm-sans); font-size: 16px; line-height: 1.5; color: var(--text-secondary);
+/* The band, as on the Dominican Republic site, in this site's colours (owner,
+   Dec 12 2026: "brand it for this site"): the logo's black and gold, with a
+   little of the flag's green. Gold-warm is 10:1 on the band. */
+.drv {
+  --drv-accent: var(--gold-warm);
+  position: relative; padding: 56px 0 64px; color: #fff; font-family: var(--font-dm-sans);
+  background:
+    radial-gradient(70% 55% at 50% 0%, rgba(29, 122, 80, 0.3), rgba(29, 122, 80, 0) 72%),
+    linear-gradient(180deg, #191815 0%, #0F0F0D 74%);
 }
-.drv-rating strong { color: var(--text-primary); font-weight: 700; font-variant-numeric: tabular-nums; }
-.drv-stars { color: var(--gold); font-size: 18px; line-height: 1; letter-spacing: 2px; }
-.drv-title {
-  margin: 10px 0 0; font-family: var(--font-dm-sans); font-weight: 700;
-  font-size: clamp(1.75rem, 3vw, 2.4rem); line-height: 1.15; letter-spacing: -0.02em;
-  color: var(--text-primary); text-wrap: balance;
+/* The site's focus ring is for light pages; on the band it would vanish. */
+.drv :focus-visible { outline-color: var(--gold-warm) !important; }
+.drv-inner { max-width: 1180px; }
+.drv-head { max-width: 760px; margin: 0 auto 32px; text-align: center; }
+.drv-eyebrow { margin: 0 0 12px; font-size: 13px; font-weight: 700; line-height: 1.4; letter-spacing: 0.16em; text-transform: uppercase; color: var(--drv-accent); }
+.drv-title { margin: 0; font-size: clamp(1.875rem, 1.25rem + 2.2vw, 3rem); font-weight: 700; line-height: 1.1; letter-spacing: -0.025em; color: #fff; text-wrap: balance; }
+.drv-accent { color: var(--drv-accent); }
+.drv-rating { display: flex; flex-direction: column; align-items: center; margin: 28px 0 0; }
+.drv-seal { display: inline-grid; grid-template-columns: auto auto auto; grid-template-areas: "ll score lr" "ll stars lr"; align-items: center; justify-items: center; column-gap: 8px; }
+.drv-laurel { width: 32px; height: 70px; color: var(--drv-accent); }
+.drv-laurel--left { grid-area: ll; }
+.drv-laurel--right { grid-area: lr; transform: scaleX(-1); }
+.drv-score { grid-area: score; font-size: 44px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; color: #fff; font-variant-numeric: tabular-nums; }
+.drv-stars { grid-area: stars; display: inline-flex; gap: 2px; margin-top: 8px; color: var(--drv-accent); }
+.drv-stars svg { width: 18px; height: 18px; }
+.drv-rating-text { margin-top: 12px; font-size: 16px; line-height: 1.5; color: rgba(255, 255, 255, 0.8); }
+
+/* Under the cards on a phone or tablet: the line and count on the left, the two arrows together on the right. */
+.drv-stage { display: grid; grid-template-columns: minmax(0, 1fr) 48px 48px; grid-template-areas: "rail rail rail" "ctrl prev next"; align-items: center; column-gap: 12px; row-gap: 24px; }
+/* The rail runs to the screen's edges, the next card peeking in; its cards line up with the page. */
+.drv-rail {
+  --drv-gap: 16px;
+  grid-area: rail; container: drv-rail / inline-size; display: flex; gap: var(--drv-gap); list-style: none;
+  margin: 0 calc(-1 * max(16px, env(safe-area-inset-right, 0px))) 0 calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+  padding: 4px max(16px, env(safe-area-inset-right, 0px)) 4px max(16px, env(safe-area-inset-left, 0px));
+  scroll-padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none;
+  transition: opacity 170ms ease;
 }
-.drv-title em { font-style: italic; font-weight: 500; }
-.drv-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-/* Wide screens: the pickup quote leads, larger, with the other two beside it. */
-@media (min-width: 900px) {
-  .drv-list { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; }
-  .drv-list li:first-child { grid-row: span 2; }
-  .drv-list li:first-child .drv-card { justify-content: center; padding: 40px; }
-  .drv-list li:first-child blockquote p { font-size: clamp(1.4rem, 2.2vw, 1.75rem); line-height: 1.45; text-wrap: pretty; }
-  .drv-list li:first-child .drv-mark { font-size: 72px; height: 40px; }
-  .drv-list li:first-child figcaption { margin-top: 0; padding-top: 24px; }
+.drv-rail::-webkit-scrollbar { display: none; }
+.drv-rail[data-wrap] { opacity: 0; }
+.drv-rail:focus-visible { outline-offset: -3px; border-radius: 24px; }
+/* position: relative keeps each card's hidden screen-reader words inside the rail's clip. */
+.drv-card { position: relative; flex: 0 0 min(86%, 360px); display: flex; scroll-snap-align: start; }
+/* Measured (DriverReviews sizeRow): every closed card as tall as the tallest closed one; an open card grows alone. */
+.drv-stage[data-sized] .drv-rail { align-items: flex-start; }
+.drv-stage[data-sized] .drv-card { height: var(--drv-row); }
+.drv-stage[data-sized] .drv-card[data-open] { height: auto; }
+@container drv-rail (min-width: 600px) { .drv-card { flex-basis: calc((100% - var(--drv-gap)) / 2); } }
+@container drv-rail (min-width: 940px) { .drv-card { flex-basis: calc((100% - 2 * var(--drv-gap)) / 3); } }
+.drv-figure { display: flex; flex-direction: column; width: 100%; margin: 0; padding: 24px; border: 1px solid var(--ink-card-gold-edge); border-radius: var(--r-xl); background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07); }
+.drv-mark { flex: none; width: 32px; height: 24px; margin-bottom: 16px; color: var(--drv-accent); }
+/* The quote grows to fill the card, so every card's reviewer line sits at the same height. */
+.drv-body { flex: 1 0 auto; display: flex; flex-direction: column; align-items: flex-start; padding-bottom: 24px; }
+.drv-quote { margin: 0; }
+/* Five lines, so the cards share a typical review's height; the rest opens in place (Read more). */
+.drv-quote p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; overflow: hidden; margin: 0; font-size: 17px; line-height: 1.65; color: rgba(255, 255, 255, 0.84); text-wrap: pretty; }
+.drv-card[data-open] .drv-quote p { display: block; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; }
+.drv-quote strong { font-weight: 700; color: #fff; }
+.drv-more { display: inline-flex; align-items: center; min-height: 44px; margin: 4px 0 -12px; padding: 0; border: 0; background: none; color: var(--drv-accent); font-family: var(--font-dm-sans); font-size: 13px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; cursor: pointer; }
+@media (hover: hover) { .drv-more:hover { color: #fff; } }
+.drv-who { display: flex; align-items: center; gap: 16px; padding-top: 24px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.drv-avatar { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: linear-gradient(140deg, var(--gold-warm) 0%, var(--gold) 100%); color: var(--gold-ink); font-size: 19px; font-weight: 700; line-height: 1; }
+.drv-id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.drv-name { font-size: 16px; font-weight: 700; line-height: 1.3; color: #fff; }
+.drv-src { font-size: 14px; line-height: 1.4; color: rgba(255, 255, 255, 0.74); }
+
+.drv-arrow { display: inline-grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 1.5px solid rgba(214, 187, 99, 0.72); border-radius: 50%; background: rgba(255, 255, 255, 0.04); color: #fff; cursor: pointer; transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease; }
+.drv-arrow svg { width: 22px; height: 22px; }
+.drv-arrow--prev { grid-area: prev; }
+.drv-arrow--next { grid-area: next; }
+.drv-arrow:focus-visible { border-radius: 50%; }
+@media (hover: hover) { .drv-arrow:hover { border-color: var(--gold-warm); background: var(--gold-warm); color: var(--gold-ink); } }
+.drv-ctrl { grid-area: ctrl; display: flex; align-items: center; justify-content: flex-start; gap: 16px; min-width: 0; }
+.drv-track { position: relative; flex: 0 1 200px; height: 3px; overflow: hidden; border-radius: 3px; background: rgba(255, 255, 255, 0.18); }
+.drv-thumb { position: absolute; top: 0; bottom: 0; left: 0; width: 25%; border-radius: 3px; background: var(--drv-accent); }
+.drv-count { flex: none; margin: 0; min-width: 6.5em; font-size: 14px; font-weight: 600; line-height: 1.4; letter-spacing: 0.04em; color: rgba(255, 255, 255, 0.8); font-variant-numeric: tabular-nums; }
+
+/* The page's own booking action, after the proof. */
+.drv-action { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 40px; text-align: center; }
+.drv-back { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 32px; border: 0; border-radius: 9999px; background: var(--gold); color: var(--gold-ink); font-family: var(--font-dm-sans); font-size: 16px; font-weight: 700; cursor: pointer; transition: background-color 160ms ease; }
+@media (hover: hover) { .drv-back:hover { background: var(--gold-warm); } }
+.drv-back:focus-visible { border-radius: 9999px; outline-offset: 3px; }
+.drv-note { margin: 0; font-size: 14px; line-height: 1.5; color: rgba(255, 255, 255, 0.76); }
+
+@media (min-width: 768px) {
+  .drv { padding: 80px 0 88px; }
+  .drv-head { margin-bottom: 48px; }
+  .drv-rail { --drv-gap: 24px; margin: 0 calc(-1 * max(24px, env(safe-area-inset-right, 0px))) 0 calc(-1 * max(24px, env(safe-area-inset-left, 0px))); padding: 4px max(24px, env(safe-area-inset-right, 0px)) 4px max(24px, env(safe-area-inset-left, 0px)); scroll-padding-inline: max(24px, env(safe-area-inset-left, 0px)) max(24px, env(safe-area-inset-right, 0px)); }
+  .drv-score { font-size: 52px; }
+  .drv-laurel { width: 36px; height: 78px; }
+  .drv-seal { column-gap: 16px; }
+  .drv-figure { padding: 32px; }
 }
-.drv-card {
-  height: 100%; margin: 0; display: flex; flex-direction: column; padding: 24px 24px 20px;
-  background: var(--bg-warm); border: 1px solid var(--border); border-radius: var(--r-lg);
-  font-family: var(--font-dm-sans);
+@media (min-width: 1024px) {
+  .drv { padding: 88px 0 96px; }
+  .drv-stage { grid-template-columns: 56px minmax(0, 1fr) 56px; grid-template-areas: "prev rail next" ". ctrl ."; column-gap: 24px; row-gap: 32px; }
+  .drv-ctrl { justify-content: center; }
+  .drv-rail { margin: 0; padding: 4px 0; scroll-padding-inline: 0; }
+  .drv-rail:focus-visible { outline-offset: 4px; }
+  .drv-arrow { width: 56px; height: 56px; }
+  .drv-stage[data-sized] .drv-arrow { align-self: start; margin-top: var(--drv-arrow-top, 0px); }
+  .drv-score { font-size: 56px; }
+  .drv-laurel { width: 40px; height: 87px; }
 }
-.drv-mark { display: block; height: 24px; font-size: 48px; line-height: 1; color: var(--gold); }
-.drv-card blockquote { margin: 0; }
-.drv-card blockquote p { margin: 0; font-size: 16px; line-height: 1.6; color: var(--text-secondary); }
-.drv-card blockquote strong { font-weight: 700; color: var(--text-primary); }
-.drv-action { margin: 24px 0 0; text-align: center; }
-.drv-note { margin: 12px 0 0; font-family: var(--font-dm-sans); font-size: 14px; line-height: 1.5; color: var(--text-tertiary); }
-/* The site's primary button, sized like the card's Book. */
-.drv-back { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 32px; font-size: 15px; font-weight: 600; }
-.drv-back:focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 3px; }
-.drv-card figcaption { margin-top: auto; padding-top: 16px; display: flex; flex-wrap: wrap; column-gap: 8px; font-size: 14px; line-height: 1.5; }
-.drv-card figcaption strong { color: var(--text-primary); font-weight: 700; }
-.drv-card figcaption span { color: var(--text-tertiary); }
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    /* A small rise as each card scrolls in: movement only, so the words are never faded. */
-    .drv-card { animation: drvRise linear both; animation-timeline: view(); animation-range: entry 0% entry 40%; }
-  }
-}
-@keyframes drvRise { from { transform: translateY(16px); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .drv-rail, .drv-arrow, .drv-back { transition: none; } }
 @media (max-width: 900px) {
   /* Phones order .xfer-page by hand (TransfersView): after the trust strip, before the routes. */
   .xfer-page > .xfer-proof { order: 3; }
-  .drv { padding: 40px 0; }
-  .drv-head { margin-bottom: 24px; }
-  .drv-card { position: relative; padding: 16px 20px; }
-  .drv-mark { position: absolute; top: 8px; right: 16px; }
-  .drv-card blockquote { padding-right: 24px; }
-  .drv-card figcaption { padding-top: 12px; }
 }
 @media (max-width: 600px) {
   /* Phones already carry the sticky Book bar (TransfersView), which does this. */
   .drv-action { display: none; }
+}
+
+/* ── Our fare beside an airport taxi (TransfersView, .xfer-cmp) ─────────── */
+.xfer-cmp {
+  max-width: 760px; margin: 32px auto 0; overflow: hidden; background: #fff;
+  border: 1px solid var(--border-strong); border-radius: var(--r-xl); box-shadow: var(--shadow-sm);
+  font-family: var(--font-dm-sans);
+}
+.xfer-cmp-head { padding: 22px 24px 14px; }
+.xfer-cmp-title { margin: 0; font-family: var(--font-dm-sans); font-size: 18px; font-weight: 700; letter-spacing: -0.01em; color: var(--text-primary); }
+.xfer-cmp-sub { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--text-secondary); }
+.xfer-cmp-table { width: 100%; border-collapse: collapse; }
+.xfer-cmp-table th, .xfer-cmp-table td { padding: 12px 8px; text-align: right; vertical-align: middle; }
+.xfer-cmp-table tr > :first-child { padding-left: 24px; text-align: left; }
+.xfer-cmp-table tr > :last-child { padding-right: 24px; }
+.xfer-cmp-table thead th, .xfer-cmp-table thead td { padding-top: 0; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.xfer-cmp-table thead th { font-size: 13px; font-weight: 600; color: var(--text-tertiary); white-space: nowrap; }
+.xfer-cmp-table thead th:nth-child(2) { color: var(--emerald); }
+.xfer-cmp-table tbody tr { cursor: pointer; border-top: 1px solid var(--border); transition: background var(--dur-fast) var(--ease-out); }
+.xfer-cmp-table tbody tr:first-child { border-top: 0; }
+@media (hover: hover) { .xfer-cmp-table tbody tr:hover { background: var(--bg-warm); } }
+.xfer-cmp-table tbody tr:focus-within { background: var(--bg-warm); }
+.xfer-cmp-pick { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; font-family: var(--font-dm-sans); text-align: left; }
+.xfer-cmp-area { white-space: nowrap; font-size: 16px; font-weight: 700; line-height: 1.3; color: var(--text-primary); }
+.xfer-cmp-hotel { font-size: 13px; font-weight: 400; line-height: 1.4; color: var(--text-tertiary); }
+.xfer-cmp-ours { font-size: 22px; font-weight: 800; letter-spacing: -0.01em; color: var(--text-primary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.xfer-cmp-taxi { font-size: 14px; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+.xfer-cmp-go { width: 20px; color: var(--text-tertiary); }
+.xfer-cmp-note { margin: 0; padding: 12px 24px 16px; border-top: 1px solid var(--border); font-size: 13px; line-height: 1.5; color: var(--text-tertiary); }
+@media (max-width: 600px) {
+  .xfer-cmp-head { padding: 18px 16px 12px; }
+  .xfer-cmp-table th, .xfer-cmp-table td { padding-inline: 6px; }
+  .xfer-cmp-table tr > :first-child { padding-left: 16px; }
+  .xfer-cmp-table tr > :last-child { padding-right: 12px; }
+  .xfer-cmp-ours { font-size: 20px; }
+  .xfer-cmp-taxi { font-size: 13px; }
+  .xfer-cmp-note { padding: 12px 16px 14px; }
+}
+@media (max-width: 360px) {
+  /* The narrowest phones drop the arrow; the whole row still books. */
+  .xfer-cmp-go, .xfer-cmp-table thead td { display: none; }
+  .xfer-cmp-table th, .xfer-cmp-table td { padding-inline: 4px; }
+  .xfer-cmp-table tr > :first-child { padding-left: 14px; }
+  .xfer-cmp-table tr > .xfer-cmp-taxi, .xfer-cmp-table thead th:last-of-type { padding-right: 14px; }
+  .xfer-cmp-ours { font-size: 18px; }
+}
+
+/* ── Where are you headed? (components/transfers/AreaCarousel) ─────────
+   The area photos as a looping row on the transfer pages (owner, Dec 2026). */
+.areas {
+  --areas-gap: 12px;
+  padding: 72px 0 40px; background: var(--bg-warm);
+  border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+  overflow: hidden;
+}
+@media (min-width: 768px) { .areas { --areas-gap: 16px; } }
+.areas-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 20px; }
+.areas-kicker {
+  margin: 0; font-family: var(--font-dm-sans); font-size: 13px; font-weight: 700;
+  letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold-text);
+}
+.areas-title {
+  margin: 10px 0 0; font-family: var(--font-dm-sans); font-weight: 700;
+  font-size: clamp(1.75rem, 3vw, 2.4rem); line-height: 1.15; letter-spacing: -0.02em; color: var(--text-primary);
+}
+.areas-title em { font-style: italic; font-weight: 500; }
+.areas-sub { margin: 8px 0 0; max-width: 34em; font-family: var(--font-dm-sans); font-size: 16px; line-height: 1.5; color: var(--text-secondary); }
+.areas-controls { display: flex; gap: 8px; margin-left: auto; }
+.areas-btn {
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  border: 1px solid #8A857C; background: #fff; color: var(--text-primary);
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+@media (hover: hover) { .areas-btn:hover { background: var(--text-primary); color: #fff; } }
+.areas-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .areas-pause { display: none; } }
+/* Edge to edge on phones and tablets; on a desktop it keeps to the page's
+   column, fading at both ends, so the same area never shows twice at once. */
+.areas-track {
+  position: relative; /* the lists are measured from here (AreaCarousel) */
+  display: flex; gap: var(--areas-gap); overflow-x: auto; overscroll-behavior-x: contain; overflow-anchor: none;
+  max-width: 1180px; margin: 0 auto; padding: 8px 16px 12px;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+@media (min-width: 768px) { .areas-track { padding-inline: 24px; } }
+@media (min-width: 1181px) {
+  .areas-track {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 72px), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 72px), transparent);
+  }
+}
+.areas-track::-webkit-scrollbar { display: none; }
+.areas-set { display: flex; flex: 0 0 auto; gap: var(--areas-gap); list-style: none; margin: 0; padding: 0; }
+.areas-card {
+  position: relative; display: block; width: min(78vw, 320px); aspect-ratio: 4 / 5; padding: 0;
+  border: 0; border-radius: 20px; overflow: hidden; isolation: isolate; cursor: pointer;
+  background: #22221f; color: #fff; text-align: left; font-family: var(--font-dm-sans);
+  box-shadow: var(--shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.12));
+}
+.areas-card:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.areas-photo { position: absolute; inset: 0; z-index: 0; }
+.areas-photo img { transition: transform 0.6s var(--ease-out); }
+@media (hover: hover) {
+  .areas-card:hover .areas-photo img { transform: scale(1.06); }
+  .areas-card:hover .areas-go { background: var(--gold); }
+}
+/* The words sit on the dark foot of each photo; the top stays clear. */
+.areas-shade {
+  position: absolute; inset: 0; z-index: 1;
+  background: linear-gradient(180deg, rgba(10, 10, 8, 0) 30%, rgba(10, 10, 8, 0.62) 52%, rgba(10, 10, 8, 0.9) 78%, rgba(10, 10, 8, 0.94) 100%);
+}
+.areas-badge {
+  position: absolute; top: 14px; left: 14px; z-index: 2;
+  padding: 6px 12px; border-radius: 999px; background: var(--gold); color: var(--gold-ink);
+  font-size: 13px; font-weight: 700;
+}
+.areas-info { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; padding: 0 16px 16px; }
+.areas-name { font-size: 21px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; text-wrap: balance; }
+.areas-drive { margin-top: 4px; font-size: 14px; line-height: 1.4; color: rgba(255, 255, 255, 0.86); }
+.areas-price { display: flex; align-items: baseline; gap: 6px; margin-top: 8px; font-size: 14px; color: rgba(255, 255, 255, 0.86); }
+.areas-price strong { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; color: #fff; font-variant-numeric: tabular-nums; }
+.areas-go {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin-top: 12px;
+  border-radius: 999px; background: #fff; color: var(--text-primary); font-size: 15px; font-weight: 700;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+/* No scroll-snap: turning it on when the drift stopped made Pause jump the
+   row. The arrows line the cards up themselves (AreaCarousel). */
+.areas-foot { margin: 12px auto 0; font-family: var(--font-dm-sans); font-size: 15px; color: var(--text-secondary); }
+.areas-foot a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text-primary); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 900px) {
+  /* Phones order .xfer-page by hand (TransfersView). */
+  .xfer-page > .xfer-areas { order: 6; }
+  .areas { padding: 48px 0 32px; }
+}
+
+/* ── Fare tabs on a tablet: five equal columns, names on two lines, none stretched alone ── */
+@media (min-width: 768px) and (max-width: 939px) {
+  .fare-tabs .fare-tab { flex: 1 1 0; min-width: 0; padding-inline: 10px; }
+  .fare-tabs .fare-tab-name { white-space: normal; }
 }
 
 /* ── Airport transfers by town (app/transfers/to/[town], components/transfers/TownMap and TownHotelList) ──

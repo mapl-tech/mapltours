@@ -645,10 +645,15 @@ export function cheapestFare(tripType: TransferTripType): number {
  * wrong under a "to Rose Hall" label. Matching on the destination name keeps
  * the figure honest, and derives it from the rate table rather than pinning
  * the display to one hotel id that may not stay the cheapest.
+ *
+ * A hotel still closed (reopening later) does not set the figure: from Dec
+ * 2026 "From $37 to Rose Hall" named only hotels shut until 2027.
  */
-export function areaFromPrice(area: string, tripType: TransferTripType): number {
+export function areaFromPrice(area: string, tripType: TransferTripType, now: Date = new Date()): number {
   const needle = area.toLowerCase()
-  const prices = DESTINATIONS.filter((d) => d.name.toLowerCase().includes(needle))
+  const named = DESTINATIONS.filter((d) => d.name.toLowerCase().includes(needle))
+  const open = named.filter((d) => !reopensAhead(d.reopens, now))
+  const prices = (open.length ? open : named)
     .map((d) => getTransferPrice(d.id, tripType))
     .filter((p): p is number => p !== null)
   return prices.length ? Math.min(...prices) : 0

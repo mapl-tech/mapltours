@@ -1,6 +1,7 @@
 import { describe, test, expect } from 'vitest'
 import {
   areaFromPrice,
+  reopensAhead,
   getTransferPrice,
   getDestination,
   driverCost,
@@ -15,13 +16,15 @@ import {
  */
 
 const AREAS = ['Rose Hall', 'Negril', 'Ocho Rios'] as const
+/** A day the figures below were true; a hotel still closed then does not set a "from" price. */
+const NOW = new Date('2026-12-12T17:00:00Z')
 
 describe('advertised "from" prices', () => {
   for (const area of AREAS) {
-    test(`${area}: no destination is cheaper than the advertised figure`, () => {
-      const advertised = areaFromPrice(area, 'one_way')
+    test(`${area}: no open destination is cheaper than the advertised figure`, () => {
+      const advertised = areaFromPrice(area, 'one_way', NOW)
       const matching = DESTINATIONS.filter((d) =>
-        d.name.toLowerCase().includes(area.toLowerCase()),
+        d.name.toLowerCase().includes(area.toLowerCase()) && !reopensAhead(d.reopens, NOW),
       )
       expect(matching.length).toBeGreaterThan(0)
       for (const d of matching) {
@@ -32,7 +35,7 @@ describe('advertised "from" prices', () => {
     })
 
     test(`${area}: the advertised figure is one we actually sell`, () => {
-      const advertised = areaFromPrice(area, 'one_way')
+      const advertised = areaFromPrice(area, 'one_way', NOW)
       const sold = DESTINATIONS.filter((d) =>
         d.name.toLowerCase().includes(area.toLowerCase()),
       ).map((d) => getTransferPrice(d.id, 'one_way'))
@@ -49,10 +52,11 @@ describe('advertised "from" prices', () => {
     // loaded cost. Moved again 2026-11-21, when Stripe's 2% conversion came
     // out of the card fee (Negril and Ocho Rios $111 to $109; Rose Hall stayed
     // $39 by rounding), and 2026-11-24, when a ride became an even 15% with no
-    // payout allowance (Negril and Ocho Rios $108, Rose Hall $37).
-    expect(areaFromPrice('Rose Hall', 'one_way')).toBe(37)
-    expect(areaFromPrice('Negril', 'one_way')).toBe(108)
-    expect(areaFromPrice('Ocho Rios', 'one_way')).toBe(108)
+    // payout allowance (Negril and Ocho Rios $108, Rose Hall $37). Dec 12
+    // 2026: every $37 Rose Hall hotel is shut until 2027, so $49.
+    expect(areaFromPrice('Rose Hall', 'one_way', NOW)).toBe(49)
+    expect(areaFromPrice('Negril', 'one_way', NOW)).toBe(108)
+    expect(areaFromPrice('Ocho Rios', 'one_way', NOW)).toBe(108)
   })
 
   test('round-trip is dearer than one-way for every area', () => {

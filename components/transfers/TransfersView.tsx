@@ -1,11 +1,11 @@
 'use client'
 
-import { useMemo, useState, useId, isValidElement, cloneElement, useEffect, useRef } from 'react'
+import { useCallback, useMemo, useState, useId, isValidElement, cloneElement, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { HotelDetails, HotelTop, type HotelIntro } from './HotelIntro'
-import Image, { getImageProps } from 'next/image'
-import InView from '../InView'
+import { getImageProps } from 'next/image'
+import AreaCarousel from './AreaCarousel'
 import {
   Plane,
   MapPin,
@@ -13,18 +13,13 @@ import {
   ShieldCheck,
   Mail,
   Check,
-  TrendingUp,
   ArrowUpDown,
   ArrowLeftRight,
 } from 'lucide-react'
 import {
-  DESTINATIONS,
-  ZONES,
   buildQuote,
   type TransferTripType,
-  type TransferZone,
   zoneFromPrice,
-  zonePriceRange,
   getTransferPrice,
   areaFromPrice,
   getDestination,
@@ -33,7 +28,7 @@ import {
 import { useTransfersCart } from '@/lib/transfers-cart'
 import { trackViewItem, trackLead } from '@/lib/analytics'
 import { useI18n } from '@/lib/i18n'
-import { HERO, DESTINATIONS as DESTINATION_IMAGES } from '@/lib/images'
+import { HERO } from '@/lib/images'
 import PlacePicker, { AIRPORT_ID, type PlaceOffer } from './PlacePicker'
 import PlaceFinder from './PlaceFinder'
 import { pricedAsLine, type PlaceOnRide } from '@/lib/unlisted-place'
@@ -63,6 +58,14 @@ const POPULAR_ROUTES: Array<{
   { destinationId: 'royalton-blue-water-trelawny', label: 'MBJ → Falmouth', travelTime: '40m', searchPhrase: 'MBJ to Falmouth resort transfer' },
 ]
 
+/* Our flat fare beside a taxi on three much-booked rides (round trip). The
+   taxi ranges are indicative, as the note under the table says. */
+const COMPARE_ROUTES: Array<{ destinationId: string; area: string; hotel: string; taxi: [number, number] }> = [
+  { destinationId: 'riu-negril', area: 'Negril', hotel: 'Riu Negril', taxi: [240, 400] },
+  { destinationId: 'moon-palace-ocho-rios', area: 'Ocho Rios', hotel: 'Moon Palace Jamaica', taxi: [240, 400] },
+  { destinationId: 'iberostar-rose-hall', area: 'Rose Hall', hotel: 'Iberostar Waves', taxi: [90, 160] },
+]
+
 /* Hero + per-zone imagery, all confirmed-Jamaica Pexels photos already
    used elsewhere on the site. Alt text is descriptive for SEO + a11y. */
 const HERO_IMAGE = {
@@ -80,36 +83,6 @@ const heroImageProps = getImageProps({
 }).props
 // A 1x1 transparent GIF: the source a hidden picture picks, so it fetches nothing.
 const EMPTY_IMAGE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
-
-const ZONE_IMAGES: Record<TransferZone, { src: string; alt: string }> = {
-  A: {
-    src: DESTINATION_IMAGES['Montego Bay'],
-    alt: 'Aerial view of Montego Bay, Jamaica, Zone I airport-transfer destination.',
-  },
-  B: {
-    src: DESTINATION_IMAGES['Falmouth'],
-    alt: 'Traditional red boat flying the Jamaican flag in Falmouth, Zone II airport-transfer area.',
-  },
-  C: {
-    src: DESTINATION_IMAGES['Treasure Beach'],
-    alt: 'Colorful fishing boats along the Jamaican coast, Zone III (Trelawny, Hanover, Lucea) airport transfers.',
-  },
-  D: {
-    src: DESTINATION_IMAGES['Negril'],
-    alt: 'Rockhouse cliffs at sunset in Negril, Jamaica, Zone IV airport-transfer destination.',
-  },
-  E: {
-    src: DESTINATION_IMAGES['Ocho Rios'],
-    alt: 'Turquoise water and wooden pier in Ocho Rios, Jamaica, Zone V airport transfers.',
-  },
-}
-
-/** "$94" when every resort in a zone costs the same, "$94–$106" when they differ. */
-function priceRangeLabel(zone: TransferZone, tripType: TransferTripType): string {
-  const { min, max } = zonePriceRange(zone, tripType)
-  const fmt = (n: number) => `$${n}`
-  return min === max ? fmt(min) : `${fmt(min)}\u2013${fmt(max)}`
-}
 
 // Mercy's branch passed an hourly illustrative activity feed here. This
 // surface renders the real aggregates from /api/transfers/activity instead
@@ -425,6 +398,26 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
     card?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
+  // An area card: back to the booking box with the hotel list open on that
+  // area, once the page has stopped moving (opening it mid-scroll fought the
+  // picker's own scroll into view).
+  const [browse, setBrowse] = useState<string | null>(null)
+  const clearBrowse = useCallback(() => setBrowse(null), [])
+  const browseArea = (query: string) => {
+    const card = document.getElementById('quote')
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    let done = false
+    const open = () => {
+      if (done) return
+      done = true
+      window.removeEventListener('scrollend', open)
+      setBrowse(query)
+    }
+    window.addEventListener('scrollend', open)
+    window.setTimeout(open, reduce ? 50 : 900)
+    card?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+  }
+
   // Prefill the calculator from a popular-route tile, then scroll the user
   // to the booking card. Two taps from cold land to checkout: tile, then
   // "Book for $X →".
@@ -714,6 +707,8 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
                     onChange={onPickupChange}
                     onQueryChange={setHotelQuery}
                     onNotListed={openNotListed}
+                    browse={pickupOffer === 'hotels' ? browse : null}
+                    onBrowsed={clearBrowse}
                   />
                 </Field>
               </div>
@@ -745,6 +740,8 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
                     onChange={onDropoffChange}
                     onQueryChange={setHotelQuery}
                     onNotListed={openNotListed}
+                    browse={dropoffOffer === 'hotels' ? browse : null}
+                    onBrowsed={clearBrowse}
                   />
                 </Field>
               </div>
@@ -993,7 +990,7 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
       <DriverReviews
         action={quote
           ? { label: `Book for ${formatUsd(quote.priceUsd)}`, onClick: handleBook }
-          : { label: 'Get my price', onClick: () => scrollToQuote(true) }}
+          : { label: 'Get my price', onClick: () => scrollToQuote(true), arrow: 'up' }}
       />
 
       {hotel ? routesSection : null}
@@ -1041,15 +1038,42 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
             />
           </div>
 
-          {/* Price-anchor strip, concrete savings on the most-quoted routes */}
-          <div className="xfer-savings-strip" aria-label="Typical price comparison">
-            <div className="xfer-savings-row">
-              <SavingsRow route="MBJ → Riu Negril (round-trip)" mapl={getTransferPrice('riu-negril', 'round_trip') ?? 0} typical="240–400" />
-              <SavingsRow route="MBJ → Moon Palace, Ocho Rios (round-trip)" mapl={getTransferPrice('moon-palace-ocho-rios', 'round_trip') ?? 0} typical="240–400" />
-              <SavingsRow route="MBJ → Hilton Rose Hall (round-trip)" mapl={getTransferPrice('hilton-rose-hall', 'round_trip') ?? 0} typical="90–160" />
+          {/* Our fare beside the taxi queue; a row loads that ride in the booking card. */}
+          <div className="xfer-cmp">
+            <div className="xfer-cmp-head">
+              <h3 className="xfer-cmp-title">Round trip from the airport</h3>
+              <p className="xfer-cmp-sub">One fare per vehicle for up to 4. Tap a ride to book it.</p>
             </div>
-            <p className="xfer-savings-note">
-              Taxi ranges are indicative, based on published airport taxi rates and
+            <table className="xfer-cmp-table">
+              <caption className="visually-hidden">Round trip from the airport: our flat fare and estimated airport taxi fares</caption>
+              <thead>
+                <tr>
+                  <th scope="col">To</th>
+                  <th scope="col">Our fare</th>
+                  <th scope="col">Airport taxi*</th>
+                  <td />
+                </tr>
+              </thead>
+              <tbody>
+                {COMPARE_ROUTES.map((r) => (
+                  // The whole row picks the ride; the button inside is what a keyboard reaches.
+                  <tr key={r.destinationId} onClick={() => selectRoute(r.destinationId)}>
+                    <th scope="row">
+                      <button type="button" className="xfer-cmp-pick">
+                        <span className="xfer-cmp-area">{r.area}</span>
+                        <span className="xfer-cmp-hotel">{r.hotel}</span>
+                        <span className="visually-hidden">, book this ride</span>
+                      </button>
+                    </th>
+                    <td className="xfer-cmp-ours">{formatPrice(getTransferPrice(r.destinationId, 'round_trip') ?? 0)}</td>
+                    <td className="xfer-cmp-taxi">{formatPrice(r.taxi[0])}–<wbr />{formatPrice(r.taxi[1])}</td>
+                    <td className="xfer-cmp-go"><Arrow /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="xfer-cmp-note">
+              *Taxi ranges are indicative, based on published airport taxi rates and
               what guests tell us they were quoted at the MBJ taxi queue. Your quote
               may be higher in peak season.
             </p>
@@ -1057,138 +1081,15 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
         </div>
       </section>
 
-      {/* ───────────── ZONE REFERENCE ───────────── */}
-      <section className="xfer-zones-section">
-        <div className="container" style={{ maxWidth: 1100 }}>
-          <div className="xfer-center-head">
-            <Kicker centered>Zone rates · in USD</Kicker>
-            <h2 className="xfer-section-h2">
-              Priced{' '}
-              <span style={{ fontStyle: 'italic', fontWeight: 500 }}>per vehicle</span>
-              , not per person.
-            </h2>
-            <p className="xfer-section-sub">
-              Flat fares to every major resort in Jamaica served by Sangster
-              International, each covering 1 to 4 guests. The vehicle seats 7;
-              from 5 it is priced per person. Five zones, no surge, no surprises.
-            </p>
-          </div>
-
-          <div className="xfer-zones-grid">
-            {(Object.keys(ZONES) as TransferZone[]).map((code) => {
-              const z = ZONES[code]
-              const img = ZONE_IMAGES[code]
-              return (
-                <article key={code} className="xfer-zone-card">
-                  <div className="xfer-zone-img">
-                    {/* InView, not loading="lazy": Chrome widens its lazy
-                        distance on a slow or unknown connection, and these
-                        photos, four screens down, downloaded with the page. */}
-                    <InView>
-                      <Image
-                        src={img.src}
-                        alt={img.alt}
-                        fill
-                        sizes="(max-width: 900px) 100vw, 360px"
-                        style={{ objectFit: 'cover' }}
-                      />
-                    </InView>
-                    <div className="xfer-zone-img-scrim" aria-hidden />
-                    <span className="xfer-zone-roman">{roman(code)}</span>
-                    {code === 'D' && (
-                      <span className="xfer-zone-badge">Most booked</span>
-                    )}
-                  </div>
-                  <div className="xfer-zone-body">
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'baseline',
-                        marginBottom: 8,
-                      }}
-                    >
-                      <p className="xfer-zone-label">{z.label}</p>
-                      <span className="xfer-zone-duration">{z.duration}</span>
-                    </div>
-                    <div className="xfer-zone-prices">
-                      <div>
-                        <p className="xfer-zone-price-label">One-way</p>
-                        <p className="xfer-zone-price-value">{priceRangeLabel(code, 'one_way')}</p>
-                      </div>
-                      <div>
-                        <p className="xfer-zone-price-label">Round-trip</p>
-                        <p className="xfer-zone-price-value">{priceRangeLabel(code, 'round_trip')}</p>
-                      </div>
-                    </div>
-                    <p className="xfer-zone-destinations">
-                      {DESTINATIONS.filter((d) => d.zone === code)
-                        .slice(0, 4)
-                        .map((d) => d.name.replace(/, .*$/, ''))
-                        .join(' · ')}
-                      {DESTINATIONS.filter((d) => d.zone === code).length > 4 ? ' · and more' : ''}
-                    </p>
-                    <a className="xfer-zone-fares-link" href={`#fares-${code}`}>
-                      All {DESTINATIONS.filter((d) => d.zone === code).length} hotels and fares<Arrow />
-                    </a>
-                  </div>
-                </article>
-              )
-            })}
-          </div>
-
-          <div className="xfer-contact-cta">
-            <div>
-              <p className="xfer-contact-cta-title">Not on the list?</p>
-              <p className="xfer-contact-cta-body">
-                Kingston (KIN), Port Antonio, or groups of eight or more, we&rsquo;ll
-                quote you directly within 24 hours.
-              </p>
-            </div>
-            <Link
-              href="/contact"
-              className="btn-outline"
-              style={{ height: 44, padding: '0 22px', fontSize: 14 }}
-            >
-              Request a custom quote
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* ───────────── OPERATING PROMISE ─────────────
-          The travellers' quotes moved up beside the booking card
-          (DriverReviews). */}
-      <section className="xfer-reviews-section">
-        <div className="container" style={{ maxWidth: 1100 }}>
-          {/* The three statistics that stood here (342 transfers in 30 days,
-              4.9/5 average rating, 98.6% on-time) were invented. What replaces
-              them is the operating promise, which is verifiable from the
-              product itself rather than from numbers nobody measured. */}
-          <div className="xfer-review-stats">
-            <StatBlock
-              icon={<TrendingUp size={16} />}
-              label="One fare for 1 to 4 passengers"
-              value="Seats up to 7"
-            />
-            <StatBlock
-              icon={<Check size={16} />}
-              label="Met at arrivals with a name sign"
-              value="Every transfer"
-            />
-            <StatBlock
-              icon={<Check size={16} />}
-              label="Driver name, plate and WhatsApp"
-              value="Day before travel"
-            />
-          </div>
-        </div>
-      </section>
+      {/* ───────────── WHERE ARE YOU HEADED ─────────────
+          The area photos, as a looping row; a tap opens the booking box on
+          that area (components/transfers/AreaCarousel). */}
+      <AreaCarousel onPick={browseArea} />
 
       {/* ───────────── ROUTE GUIDE (long-tail SEO + conversion content) ───────────── */}
       <section className="xfer-routes-content" aria-label="Route guide, Montego Bay airport transfers">
         <div className="container" style={{ maxWidth: 820 }}>
-          <div className="xfer-center-head" style={{ textAlign: 'left', marginBottom: 32 }}>
+          <div className="xfer-center-head xfer-head-left">
             <Kicker>Route guide</Kicker>
             <h2 className="xfer-section-h2" style={{ marginTop: 8 }}>
               How to get from MBJ to{' '}
@@ -1198,45 +1099,47 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
             </h2>
           </div>
 
-          <RouteSection
-            id="mbj-to-negril"
-            heading="MBJ to Negril private transfer"
-            travel="Roughly 1h 30m along the A1, then the coast road past Lucea."
-            price={getTransferPrice('sandals-negril', 'round_trip') ?? 0}
-            destinationId="sandals-negril"
-            onSelect={selectRoute}
-            body="Sangster International (MBJ) is the airport everyone flying to Negril uses, Norman Manley (KIN) is on the wrong side of the island, three hours further. The drive is straightforward and scenic; the catch is that the Negril taxi queue at MBJ is one of the most-overpriced in the Caribbean during peak season. A pre-booked private transfer locks the price, skips the queue, and gets you to Seven Mile Beach in a private, air-conditioned car."
-          />
+          <div className="xfer-route-list">
+            <RouteSection
+              id="mbj-to-negril"
+              heading="MBJ to Negril private transfer"
+              travel="Roughly 1h 30m along the A1, then the coast road past Lucea."
+              price={getTransferPrice('sandals-negril', 'round_trip') ?? 0}
+              cta="Quote this route"
+              onCta={() => selectRoute('sandals-negril')}
+              body="Sangster International (MBJ) is the airport most travelers flying to Negril use; Norman Manley (KIN) is on the wrong side of the island, three hours further. The drive is straightforward and scenic; the catch is that taxi fares at the MBJ queue climb in peak season. A pre-booked private transfer locks the price, skips the queue, and gets you to Seven Mile Beach in a private, air-conditioned minivan."
+            />
 
-          <RouteSection
-            id="mbj-to-ocho-rios"
-            heading="MBJ to Ocho Rios airport transfer"
-            travel="About 1h 45m on the new north-coast highway."
-            price={getTransferPrice('sandals-ochi', 'round_trip') ?? 0}
-            destinationId="sandals-ochi"
-            onSelect={selectRoute}
-            body="The toll highway between Montego Bay and Ocho Rios cut a chunk off this drive, what used to be three hours on the old coastal road is now closer to 1h 45m. Most resorts in St. Ann (Sandals Ochi, Moon Palace, Bahia Principe) sit within 20 minutes of each other on this same stretch. Round-trip is the way most travelers book; it is 10% cheaper than two one-ways, you keep the same driver, and you skip the cab math twice."
-          />
+            <RouteSection
+              id="mbj-to-ocho-rios"
+              heading="MBJ to Ocho Rios airport transfer"
+              travel="About 1h 45m on the north-coast highway."
+              price={getTransferPrice('sandals-ochi', 'round_trip') ?? 0}
+              cta="Quote this route"
+              onCta={() => selectRoute('sandals-ochi')}
+              body="The north-coast highway carries you straight from Montego Bay to Ocho Rios. Sandals Ochi and Moon Palace sit a few minutes apart at the end of it. Round-trip is the way most travelers book; it is about 10% cheaper than two one-ways, you keep the same driver, and you skip the cab math twice."
+            />
 
-          <RouteSection
-            id="montego-bay-airport-transfer"
-            heading="Montego Bay airport transfer to your hotel"
-            travel="5–25 minutes for any Rose Hall or Ironshore property."
-            price={getTransferPrice('hilton-rose-hall', 'round_trip') ?? 0}
-            destinationId="hilton-rose-hall"
-            onSelect={selectRoute}
-            body="If you’re staying anywhere in the Rose Hall corridor, Iberostar, Hyatt Ziva, Hilton, Half Moon, the Sandals MoBay properties, you’re on the shortest run we drive and the cheapest fare we quote. Solo travelers get the same vehicle at the same price; it is per car, not per passenger."
-          />
+            <RouteSection
+              id="montego-bay-airport-transfer"
+              heading="Montego Bay airport transfer to your hotel"
+              travel="Under 20 minutes from arrivals for most Montego Bay and Rose Hall hotels."
+              price={zoneFromPrice('A', 'round_trip')}
+              cta="Find your hotel"
+              onCta={() => browseArea('Montego Bay')}
+              body="Stay in Montego Bay or Rose Hall and you are on our shortest drives and lowest fares. Solo travelers get the same vehicle at the same price; it is per vehicle, not per passenger."
+            />
 
-          <RouteSection
-            id="mbj-to-falmouth"
-            heading="MBJ to Falmouth resort transfer"
-            travel="About 35–45 minutes east on the highway."
-            price={getTransferPrice('royalton-blue-water-trelawny', 'round_trip') ?? 0}
-            destinationId="royalton-blue-water-trelawny"
-            onSelect={selectRoute}
-            body="Royalton Blue Water and Excellence Oyster Bay both sit just outside Falmouth, in Trelawny. The drive is short and almost entirely highway. If you’re a cruise passenger meeting your ship at the Falmouth Cruise Port, the same flat rate applies, just pick the port as your destination at checkout."
-          />
+            <RouteSection
+              id="mbj-to-falmouth"
+              heading="MBJ to Falmouth resort transfer"
+              travel="About 35–45 minutes east on the highway."
+              price={getTransferPrice('royalton-blue-water-trelawny', 'round_trip') ?? 0}
+              cta="Quote this route"
+              onCta={() => selectRoute('royalton-blue-water-trelawny')}
+              body="Royalton Blue Waters and Excellence Oyster Bay both sit just outside Falmouth, in Trelawny. The drive is short and almost entirely highway. Cruise passengers boarding at the Falmouth Cruise Port pay the same fare: pick Falmouth Cruise Port in the fare box."
+            />
+          </div>
 
           <p className="xfer-routes-content-foot">
             Don’t see your hotel? <Link href="#quote" style={{ color: 'var(--text-primary)', textDecoration: 'underline' }}>Book above</Link>{' '}
@@ -1248,7 +1151,7 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
       {/* ───────────── FAQ (also powers FAQPage schema) ───────────── */}
       <section className="xfer-faq-section">
         <div className="container" style={{ maxWidth: 820 }}>
-          <div className="xfer-center-head" style={{ textAlign: 'left', marginBottom: 32 }}>
+          <div className="xfer-center-head xfer-head-left">
             <Kicker>Good to know</Kicker>
             <h2 className="xfer-section-h2" style={{ marginTop: 8 }}>
               Frequently asked.
@@ -1336,8 +1239,8 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
         ) : (
           <>
             <div>
-              <p className="xfer-sticky-dest">Airport transfer · MBJ</p>
-              <p className="xfer-sticky-meta">From {formatPrice(zoneFromPrice('A', 'one_way'))} · seats up to 7 · flight tracked</p>
+              <p className="xfer-sticky-dest">Airport transfer<span className="xfer-sticky-air"> · MBJ</span></p>
+              <p className="xfer-sticky-meta">From {formatPrice(zoneFromPrice('A', 'one_way'))} · seats up to 7</p>
             </div>
             <button
               type="button"
@@ -1733,6 +1636,7 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
           max-width: 640px;
           margin: 0 auto 40px;
         }
+        .xfer-center-head.xfer-head-left { text-align: left; max-width: none; margin: 0 0 24px; }
         .xfer-section-h2 {
           font-family: var(--font-dm-sans);
           font-weight: 700;
@@ -1755,158 +1659,7 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
           gap: 20px;
         }
 
-        .xfer-zones-section {
-          padding: 72px 20px;
-          background: #fff;
-        }
-        .xfer-zones-grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-          gap: 20px;
-        }
-        .xfer-contact-cta {
-          margin-top: 40px;
-          padding: 22px 28px;
-          border-radius: var(--r-lg);
-          border: 1px solid var(--border);
-          background: var(--bg-warm);
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 20px;
-          flex-wrap: wrap;
-        }
-        .xfer-contact-cta-title {
-          font-family: var(--font-dm-sans);
-          font-weight: 700;
-          font-size: 16px;
-          letter-spacing: -0.01em;
-          color: var(--text-primary);
-          margin-bottom: 4px;
-        }
-        .xfer-contact-cta-body {
-          font-family: var(--font-dm-sans);
-          font-size: 14px;
-          color: var(--text-secondary);
-          max-width: 520px;
-        }
 
-        .xfer-zone-card {
-          background: var(--bg-warm);
-          border: 1px solid var(--border);
-          border-radius: var(--r-xl);
-          overflow: hidden;
-          display: flex;
-          flex-direction: column;
-          transition: transform 0.25s ease, box-shadow 0.25s ease;
-        }
-        .xfer-zone-card:hover {
-          transform: translateY(-4px);
-          box-shadow: var(--shadow-card-hover);
-        }
-        .xfer-zone-img {
-          position: relative;
-          width: 100%;
-          aspect-ratio: 16 / 10;
-          min-height: 180px;
-          flex-shrink: 0;
-          background: var(--surface);
-        }
-        .xfer-zone-img-scrim {
-          position: absolute;
-          inset: 0;
-          background: linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0%, rgba(0, 0, 0, 0.35) 100%);
-        }
-        .xfer-zone-roman {
-          position: absolute;
-          top: 14px;
-          left: 16px;
-          font-family: var(--font-dm-sans);
-          font-weight: 800;
-          font-style: italic;
-          font-size: 30px;
-          color: #fff;
-          text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45);
-          letter-spacing: 0.02em;
-        }
-        .xfer-zone-badge {
-          position: absolute;
-          top: 14px;
-          right: 14px;
-          font-family: var(--font-dm-sans);
-          font-size: 13px;
-          font-weight: 700;
-          letter-spacing: 0.18em;
-          text-transform: uppercase;
-          color: #fff;
-          background: var(--gold-text);
-          padding: 4px 10px;
-          border-radius: 9999px;
-          box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
-        }
-
-        /* Compare savings strip */
-        .xfer-savings-strip {
-          margin-top: 32px;
-          padding: 24px 26px;
-          border-radius: var(--r-xl);
-          background: #fff;
-          border: 1px solid var(--border-strong);
-          box-shadow: var(--shadow-sm);
-        }
-        .xfer-savings-row {
-          display: grid;
-          grid-template-columns: repeat(3, minmax(0, 1fr));
-          gap: 18px;
-        }
-        .xfer-savings-note {
-          margin-top: 18px;
-          font-family: var(--font-dm-sans);
-          font-size: 13px;
-          color: var(--text-tertiary);
-          line-height: 1.55;
-        }
-        .xfer-saving-cell {
-          display: flex;
-          flex-direction: column;
-          gap: 4px;
-        }
-        .xfer-saving-route {
-          font-family: var(--font-dm-sans);
-          font-size: 13px;
-          font-weight: 700;
-          letter-spacing: 0.04em;
-          color: var(--text-tertiary);
-          text-transform: uppercase;
-        }
-        .xfer-saving-prices {
-          display: flex;
-          align-items: baseline;
-          gap: 14px;
-          margin-top: 2px;
-        }
-        .xfer-saving-mapl {
-          font-family: var(--font-dm-sans);
-          font-weight: 800;
-          font-size: 22px;
-          letter-spacing: -0.005em;
-          color: var(--text-primary);
-          font-feature-settings: 'tnum' 1;
-        }
-        .xfer-saving-typical {
-          font-family: var(--font-dm-sans);
-          font-size: 13px;
-          color: var(--text-tertiary);
-        }
-        .xfer-saving-tag {
-          margin-top: 4px;
-          font-family: var(--font-dm-sans);
-          font-size: 13px;
-          font-weight: 700;
-          letter-spacing: 0.06em;
-          color: var(--emerald);
-          text-transform: uppercase;
-        }
 
         /* Route content section */
         .xfer-routes-content {
@@ -1914,33 +1667,45 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
           background: #fff;
           border-top: 1px solid var(--border);
         }
-        .xfer-route-block {
-          padding: 28px 0;
-          border-bottom: 1px solid var(--border);
+        .xfer-route-list { display: flex; flex-direction: column; gap: 12px; }
+        .xfer-route-fold {
+          border: 1px solid var(--border);
+          border-radius: var(--r-lg);
+          background: var(--bg-warm);
+          overflow: hidden;
+          scroll-margin-top: 88px;
         }
-        .xfer-route-block:last-of-type { border-bottom: none; }
-        .xfer-route-block-head {
-          display: flex;
-          justify-content: space-between;
-          align-items: baseline;
-          gap: 16px;
-          flex-wrap: wrap;
-          margin-bottom: 10px;
+        .xfer-route-fold[open] { background: #fff; border-color: var(--border-strong); }
+        .xfer-route-fold summary {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          column-gap: 14px;
+          padding: 16px 22px;
+          cursor: pointer;
+          list-style: none;
         }
+        .xfer-route-fold summary::-webkit-details-marker { display: none; }
+        .xfer-route-fold summary::after {
+          content: '+';
+          grid-column: 2;
+          grid-row: 1 / span 2;
+          align-self: center;
+          font-family: var(--font-dm-sans);
+          font-size: 22px;
+          color: var(--text-tertiary);
+          transition: transform 0.2s ease;
+        }
+        .xfer-route-fold[open] summary::after { transform: rotate(45deg); color: var(--gold); }
+        .xfer-route-fold summary .xfer-route-block-h3 { grid-column: 1; margin: 0; }
+        .xfer-route-fold summary .xfer-route-block-meta { grid-column: 1; margin: 4px 0 0; line-height: 1.5; }
+        .xfer-route-fold summary strong { color: var(--text-primary); font-weight: 700; }
+        .xfer-route-fold-body { padding: 0 22px 12px; }
         .xfer-route-block-h3 {
           font-family: var(--font-dm-sans);
           font-weight: 700;
           font-size: clamp(1.15rem, 2vw, 1.4rem);
           letter-spacing: -0.01em;
           color: var(--text-primary);
-        }
-        .xfer-route-block-price {
-          font-family: var(--font-dm-sans);
-          font-weight: 800;
-          font-size: 22px;
-          letter-spacing: -0.005em;
-          color: var(--text-primary);
-          font-feature-settings: 'tnum' 1;
         }
         .xfer-route-block-meta {
           font-family: var(--font-dm-sans);
@@ -1993,70 +1758,7 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
           color: var(--text-secondary);
           line-height: 1.55;
         }
-        .xfer-zone-body { padding: 22px 24px 24px; }
-        .xfer-zone-label {
-          font-family: var(--font-dm-sans);
-          font-weight: 700;
-          font-size: 18px;
-          letter-spacing: -0.01em;
-          color: var(--text-primary);
-          line-height: 1.2;
-        }
-        .xfer-zone-duration {
-          font-family: var(--font-dm-sans);
-          font-size: 13px;
-          color: var(--text-tertiary);
-          letter-spacing: 0.06em;
-          white-space: nowrap;
-        }
-        .xfer-zone-prices {
-          display: flex;
-          gap: 28px;
-          padding: 14px 0;
-          border-top: 1px solid var(--border);
-          border-bottom: 1px solid var(--border);
-          margin: 14px 0;
-        }
-        .xfer-zone-price-label {
-          font-family: var(--font-dm-sans);
-          font-size: 13px;
-          color: var(--text-tertiary);
-          text-transform: uppercase;
-          letter-spacing: 0.18em;
-          margin-bottom: 4px;
-          font-weight: 600;
-        }
-        .xfer-zone-price-value {
-          font-family: var(--font-dm-sans);
-          font-weight: 800;
-          font-size: 26px;
-          letter-spacing: -0.005em;
-          color: var(--text-primary);
-          line-height: 1;
-          font-feature-settings: 'tnum' 1;
-        }
-        .xfer-zone-destinations {
-          font-family: var(--font-dm-sans);
-          font-size: 13px;
-          color: var(--text-tertiary);
-          line-height: 1.55;
-        }
 
-        .xfer-reviews-section {
-          padding: 72px 20px;
-          background: var(--bg-warm);
-          border-top: 1px solid var(--border);
-          border-bottom: 1px solid var(--border);
-        }
-        .xfer-review-stats {
-          display: grid;
-          grid-template-columns: repeat(3, minmax(0, 1fr));
-          gap: 14px;
-          padding: 22px 24px;
-          border-radius: var(--r-lg);
-          border: 1px solid var(--border);
-          background: #fff;
-        }
 
         .xfer-faq-section { padding: 72px 20px; background: #fff; }
         .xfer-faq-list { display: flex; flex-direction: column; gap: 12px; }
@@ -2146,18 +1848,6 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
         }
 
         .xfer-trust-mobile { display: none; }
-        .xfer-zone-fares-link {
-          display: inline-flex;
-          align-items: center;
-          min-height: 44px;
-          margin-top: 6px;
-          font-family: var(--font-dm-sans);
-          font-size: 14px;
-          font-weight: 600;
-          color: var(--text-primary);
-          text-decoration: underline;
-          text-underline-offset: 3px;
-        }
         @media (max-width: 900px) {
           /* Phones: the quote card is the first thing after the headline.
              Hotjar showed visitors scrolling 3.7 screens of photo, trust
@@ -2169,8 +1859,7 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
           /* 3 is the reviews block, .xfer-proof, ordered in globals.css. */
           .xfer-page > .xfer-routes-section { order: 4; }
           .xfer-page > .xfer-why-section { order: 5; }
-          .xfer-page > .xfer-zones-section { order: 6; }
-          .xfer-page > .xfer-reviews-section { order: 7; }
+          /* 6 is the area row, .xfer-areas, ordered in globals.css. */
           .xfer-page > .xfer-routes-content { order: 8; }
           .xfer-page > .xfer-faq-section { order: 9; }
           .xfer-page > .fare-section { order: 10; }
@@ -2202,12 +1891,23 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
           .xfer-quote-section { padding: 40px 0 32px; }
           .xfer-quote-card { padding: 28px 20px 24px; }
           .xfer-why-section,
-          .xfer-zones-section,
-          .xfer-reviews-section,
           .xfer-faq-section,
           .xfer-final-cta { padding: 56px 0; }
           .xfer-compare-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-          .xfer-review-stats { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+        }
+        @media (max-width: 360px) {
+          /* The narrowest phones: keep the sticky bar's words whole beside its button. */
+          .xfer-sticky-cta { padding: 10px 10px 10px 14px; gap: 8px; }
+          .xfer-sticky-cta .btn-primary { padding: 0 14px !important; }
+        }
+        @media (max-width: 340px) {
+          /* 320px: the airport's name fits its box, and the sticky bar's two
+             lines stay whole, without making any type smaller. */
+          .xfer-quote-card { padding-left: 14px; padding-right: 14px; }
+          .xfer-quote-card .field-input.pp-input { padding-right: 36px; }
+          .xfer-sticky-air { display: none; }
+          .xfer-sticky-cta { gap: 6px; }
+          .xfer-sticky-cta .btn-primary { padding: 0 12px !important; }
         }
         @media (max-width: 600px) {
           .xfer-hero-h1 { font-size: 2.1rem; }
@@ -2216,12 +1916,10 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
           .xfer-pax-note { margin-left: 0; flex-basis: 100%; }
           .xfer-quote-readout { flex-direction: column; align-items: flex-start; }
           .xfer-quote-readout-price-block { text-align: left; }
-          .xfer-zone-prices { gap: 20px; }
           .xfer-sticky-cta { display: flex; }
           .xfer-sticky-cta[data-hidden='true'] { display: none; }
           .xfer-contact-cta { flex-direction: column; align-items: flex-start; }
           .xfer-final-cta { padding-bottom: 120px; }
-          .xfer-savings-row { grid-template-columns: minmax(0, 1fr); gap: 14px; }
           .xfer-routes-section { padding: 28px 0 8px; }
           .xfer-hero-price-strip { font-size: 13px; }
         }
@@ -2690,57 +2388,6 @@ function CompareItem({
   )
 }
 
-function StatBlock({
-  icon,
-  value,
-  label,
-}: {
-  icon: React.ReactNode
-  value: string
-  label: string
-}) {
-  return (
-    <div style={{ textAlign: 'center' }}>
-      <div
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: 40,
-          height: 40,
-          borderRadius: '50%',
-          background: 'var(--bg-warm)',
-          border: '1px solid var(--border)',
-          color: 'var(--gold-text)',
-          marginBottom: 10,
-        }}
-      >
-        {icon}
-      </div>
-      <p
-        style={{
-          fontFamily: 'var(--font-dm-sans)',
-          fontWeight: 800,
-          fontSize: 24,
-          letterSpacing: '-0.015em',
-          color: 'var(--text-primary)',
-          marginBottom: 2,
-        }}
-      >
-        {value}
-      </p>
-      <p
-        style={{
-          fontFamily: 'var(--font-dm-sans)',
-          fontSize: 13,
-          color: 'var(--text-tertiary)',
-        }}
-      >
-        {label}
-      </p>
-    </div>
-  )
-}
 
 function Lock() {
   return (
@@ -2761,9 +2408,6 @@ function Lock() {
   )
 }
 
-function roman(n: 'A' | 'B' | 'C' | 'D' | 'E'): string {
-  return { A: 'I', B: 'II', C: 'III', D: 'IV', E: 'V' }[n]
-}
 
 /**
  * Live social proof from real bookings, via /api/transfers/activity.
@@ -2804,61 +2448,38 @@ function LiveActivityLine() {
   )
 }
 
-function SavingsRow({
-  route,
-  mapl,
-  typical,
-}: {
-  route: string
-  mapl: number
-  typical: string
-}) {
-  const { formatPrice } = useI18n()
-  return (
-    <div className="xfer-saving-cell">
-      <span className="xfer-saving-route"><RouteText text={route} /></span>
-      <span className="xfer-saving-prices">
-        <span className="xfer-saving-mapl">{formatPrice(mapl)}</span>
-        <span className="xfer-saving-typical">taxi quotes ${typical}</span>
-      </span>
-      <span className="xfer-saving-tag">MAPL Tours Jamaica flat rate</span>
-    </div>
-  )
-}
-
 function RouteSection({
   id,
   heading,
   travel,
   price,
-  destinationId,
   body,
-  onSelect,
+  cta,
+  onCta,
 }: {
   id: string
   heading: string
   travel: string
   price: number
-  destinationId: string
   body: string
-  onSelect: (destId: string) => void
+  cta: string
+  onCta: () => void
 }) {
   const { formatPrice } = useI18n()
   return (
-    <article id={id} className="xfer-route-block">
-      <div className="xfer-route-block-head">
+    <details id={id} className="xfer-route-fold">
+      <summary>
         <h3 className="xfer-route-block-h3">{heading}</h3>
-        <span className="xfer-route-block-price">From {formatPrice(price)}</span>
+        <span className="xfer-route-block-meta">
+          <strong>From {formatPrice(price)}</strong> round trip · {travel}
+        </span>
+      </summary>
+      <div className="xfer-route-fold-body">
+        <p className="xfer-route-block-body">{body}</p>
+        <button type="button" className="xfer-route-block-cta" onClick={onCta}>
+          {cta}<Arrow />
+        </button>
       </div>
-      <p className="xfer-route-block-meta">{travel}</p>
-      <p className="xfer-route-block-body">{body}</p>
-      <button
-        type="button"
-        className="xfer-route-block-cta"
-        onClick={() => onSelect(destinationId)}
-      >
-        Quote this route<Arrow />
-      </button>
-    </article>
+    </details>
   )
 }

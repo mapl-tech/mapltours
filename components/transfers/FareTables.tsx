@@ -49,8 +49,8 @@ export default function FareTables({ onPick }: { onPick: (destinationId: string,
   const [query, setQuery] = useState('')
   const [showAll, setShowAll] = useState<Record<string, boolean>>({})
 
-  // The zone cards higher on the page link to #fares-<zone>. The id sits on
-  // the tab, so the browser scrolls to a visible element, and this selects it.
+  // A link to #fares-<zone> lands on that area's tab (the id sits on the tab,
+  // so the browser scrolls to a visible element) and this selects it.
   useEffect(() => {
     const fromHash = () => {
       const m = /^#fares-([A-E])$/.exec(window.location.hash)
