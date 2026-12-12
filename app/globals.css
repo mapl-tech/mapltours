@@ -3180,22 +3180,19 @@ a.pf-stat:hover { background: var(--surface); }
 .drv { padding: 72px 20px; background: #fff; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 .drv-inner { max-width: 1040px; }
 .drv-head { text-align: center; max-width: 640px; margin: 0 auto 32px; }
-.drv-kicker {
-  margin: 0; font-family: var(--font-dm-sans); font-size: 13px; font-weight: 700;
-  letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold-text);
+.drv-rating {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: 8px; margin: 0;
+  font-family: var(--font-dm-sans); font-size: 16px; line-height: 1.5; color: var(--text-secondary);
 }
+.drv-rating strong { color: var(--text-primary); font-weight: 700; font-variant-numeric: tabular-nums; }
+.drv-stars { color: var(--gold); font-size: 18px; line-height: 1; letter-spacing: 2px; }
+.drv-sub { margin: 16px 0 0; font-family: var(--font-dm-sans); font-size: 14px; font-weight: 600; line-height: 1.5; color: var(--text-tertiary); }
 .drv-title {
   margin: 10px 0 0; font-family: var(--font-dm-sans); font-weight: 700;
   font-size: clamp(1.75rem, 3vw, 2.4rem); line-height: 1.15; letter-spacing: -0.02em;
   color: var(--text-primary); text-wrap: balance;
 }
 .drv-title em { font-style: italic; font-weight: 500; }
-.drv-rating {
-  margin: 16px 0 0;
-  font-family: var(--font-dm-sans); font-size: 16px; line-height: 1.5; color: var(--text-secondary); text-wrap: balance;
-}
-.drv-rating strong { color: var(--text-primary); font-weight: 700; font-variant-numeric: tabular-nums; }
-.drv-star { margin-right: 6px; color: var(--gold); font-size: 18px; line-height: 1; }
 .drv-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 /* Wide screens: the pickup quote leads, larger, with the other two beside it. */
 @media (min-width: 900px) {
@@ -3216,6 +3213,7 @@ a.pf-stat:hover { background: var(--surface); }
 .drv-card blockquote p { margin: 0; font-size: 16px; line-height: 1.6; color: var(--text-secondary); }
 .drv-card blockquote strong { font-weight: 700; color: var(--text-primary); }
 .drv-action { margin: 24px 0 0; text-align: center; }
+.drv-note { margin: 12px 0 0; font-family: var(--font-dm-sans); font-size: 14px; line-height: 1.5; color: var(--text-tertiary); }
 /* The site's primary button, sized like the card's Book. */
 .drv-back { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 32px; font-size: 15px; font-weight: 600; }
 .drv-back:focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 3px; }

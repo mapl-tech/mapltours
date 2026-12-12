@@ -42,15 +42,20 @@ export interface TransferReview {
  *   review: this list once held three invented ones, which is unlawful in
  *   MAPL's main markets (FTC Act s5, Canada's Competition Act, the UK DMCC
  *   Act 2024).
- * - No stars on a single quote: only the listing's overall rating is shown,
- *   with its count and the month it was read, because one of the six ratings
- *   is a complaint and the quotes here are chosen ones.
+ * - The one rating shown is MAPL Tours Jamaica's own (OWN_RATING), worded
+ *   "5/5 on Google" by the owner. No rating or stars go on a quote: Collin's
+ *   listing read 4.3 from 6 ratings, so its number stays off the page.
  * - No Review or AggregateRating markup: Google does not allow marking up
  *   reviews copied from another site.
  * - No link to the listing: it shows Collin's phone number, and on Dec 12
  *   2026 the website it links to had been hacked.
  */
-export const DRIVER_RATING = { score: '4.3', count: 6, asOf: 'December 2026' } as const
+/**
+ * MAPL Tours Jamaica's own Google rating: 5.0 from 2 ratings on Dec 12 2026
+ * (owner: "we are 5/5, so make it 5/5"). Change it when Google's figure
+ * changes; never put another business's figure here.
+ */
+export const OWN_RATING = { score: 5, business: 'MAPL Tours Jamaica' } as const
 
 /** The line under the Book button: the worry a rider has at that moment is being picked up on time. */
 export const TRANSFER_CARD_QUOTE: TransferReview & { note: string } = {

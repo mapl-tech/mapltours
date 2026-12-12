@@ -1,11 +1,12 @@
 import Arrow from '@/components/ui/Arrow'
-import { DRIVER_RATING, TRANSFER_CARD_QUOTE, TRANSFER_REVIEWS, type TransferReview } from '@/lib/airport-transfers-content'
+import { OWN_RATING, TRANSFER_CARD_QUOTE, TRANSFER_REVIEWS, type TransferReview } from '@/lib/airport-transfers-content'
 
 /**
  * Proof beside the booking decision (owner, Dec 12 2026): one line under the
- * Book button and three quotes right below the card. The words, the rating and
- * the rules for them live in lib/airport-transfers-content. Styles: the
- * `.drv-` block in globals.css.
+ * Book button and three quotes right below the card. The words and the rules
+ * for them live in lib/airport-transfers-content. Styles: the `.drv-` block in
+ * globals.css. Above the heading, our own Google rating; under it, whose
+ * reviews these are.
  */
 
 /** One short quote under the Book button, where the decision is made. */
@@ -39,16 +40,16 @@ export default function DriverReviews({ action }: { action?: { label: string; on
     <section className="xfer-proof drv" aria-labelledby="drv-title">
       <div className="container drv-inner">
         <header className="drv-head">
-          <p className="drv-kicker">From Google reviews</p>
-          <h2 id="drv-title" className="drv-title">
-            Meet Collin, <em>who leads our drivers.</em>
-          </h2>
           <p className="drv-rating">
-            <span className="drv-star" aria-hidden="true">★</span>
+            <span className="drv-stars" aria-hidden="true">{'★'.repeat(OWN_RATING.score)}</span>
             <span>
-              <strong>{DRIVER_RATING.score} out of 5</strong> on Google, from {DRIVER_RATING.count} ratings ({DRIVER_RATING.asOf})
+              <strong>{OWN_RATING.score}/{OWN_RATING.score}</strong> on Google
             </span>
           </p>
+          <h2 id="drv-title" className="drv-title">
+            Customers highly recommend <em>our driver.</em>
+          </h2>
+          <p className="drv-sub">Google reviews of Collin, our lead driver</p>
         </header>
         <ul className="drv-list">
           {TRANSFER_REVIEWS.map((r) => (
@@ -67,9 +68,10 @@ export default function DriverReviews({ action }: { action?: { label: string; on
           ))}
         </ul>
         {action ? (
-          <p className="drv-action">
+          <div className="drv-action">
             <button type="button" className="btn-primary drv-back" onClick={action.onClick}>{action.label}<Arrow /></button>
-          </p>
+            <p className="drv-note">Flat fare, met at arrivals with a name sign.</p>
+          </div>
         ) : null}
       </div>
     </section>

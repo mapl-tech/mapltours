@@ -1,15 +1,15 @@
 /**
  * The Google reviews of Collin on the transfers pages (owner, Dec 12 2026).
  * The rules in lib/airport-transfers-content, held here: every quote is word
- * for word what the reviewer wrote, the rating is shown with its count, no
- * stars are put on a single quote, nothing links out and nothing is marked up
- * as a review.
+ * for word what the reviewer wrote, the only rating is MAPL's own and named,
+ * no stars go on a quote, the reviews are said to be of the lead driver,
+ * nothing links out and nothing is marked up as a review.
  */
 import { describe, test, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import DriverReviews, { DriverQuoteLine } from '../../components/transfers/DriverReviews'
-import { DRIVER_RATING, TRANSFER_CARD_QUOTE, TRANSFER_REVIEWS } from '../../lib/airport-transfers-content'
+import { OWN_RATING, TRANSFER_CARD_QUOTE, TRANSFER_REVIEWS } from '../../lib/airport-transfers-content'
 
 /** The reviews as the owner copied them from Collin's Google listing (the parts Google showed). */
 const ORIGINALS: Record<string, string> = {
@@ -48,20 +48,26 @@ describe('the quotes', () => {
 })
 
 describe('on the page', () => {
-  test('the overall rating is shown with its count and month', () => {
-    expect(html).toContain(`${DRIVER_RATING.score} out of 5`)
-    expect(html).toContain(`from ${DRIVER_RATING.count} ratings (${DRIVER_RATING.asOf})`)
+  test('the one rating is MAPL’s own, with no date and nothing from Collin’s listing', () => {
+    expect(OWN_RATING).toEqual({ score: 5, business: 'MAPL Tours Jamaica' })
+    const line = html.match(/<p class="drv-rating">([\s\S]*?)<\/p>/)?.[1].replace(/<!-- -->/g, '') ?? ''
+    expect(line).toContain('<span><strong>5/5</strong> on Google</span>')
+    expect(html).not.toMatch(/4\.3|December|ratings/)
+    // The stars sit on our rating line only, never on a quote.
+    expect(html.match(/★/g)).toHaveLength(5)
+    expect(line).toContain('<span class="drv-stars" aria-hidden="true">★★★★★</span>')
   })
 
-  test('one star, decorative, beside the overall rating; none on a single quote', () => {
-    expect(html.match(/★/g)).toHaveLength(1)
-    expect(html).toContain('<span class="drv-star" aria-hidden="true">★</span>')
-  })
-
-  test('the reviews are Collin’s, said so, and nothing links out', () => {
+  test('whose reviews they are is said above them and at the button, and nothing links out', () => {
+    expect(html).toContain('<p class="drv-sub">Google reviews of Collin, our lead driver</p>')
     expect(html).toContain('Collin, who leads our drivers</figcaption>')
-    expect(html).toContain('who leads our drivers.</em>')
     expect(html).not.toMatch(/<a[\s>]|google\.com|share\.google/)
+  })
+
+  test('the title is about the reviews, not the driver', () => {
+    const title = html.match(/<h2[^>]*>([\s\S]*?)<\/h2>/)?.[1] ?? ''
+    expect(title.replace(/<[^>]+>/g, '').trim()).toBe('Customers highly recommend our driver.')
+    expect(title).not.toContain('Collin')
   })
 
   test('the next step sits under the proof: Book with the fare once there is one, else back to the card', () => {
@@ -72,7 +78,7 @@ describe('on the page', () => {
     expect(readFileSync('app/globals.css', 'utf8')).toMatch(/@media \(max-width: 600px\) \{[^}]*\n  \.drv-action \{ display: none; \}/)
     const view = readFileSync('components/transfers/TransfersView.tsx', 'utf8')
     expect(view).toContain('? { label: `Book for ${formatUsd(quote.priceUsd)}`, onClick: handleBook }')
-    expect(view).toContain(": { label: 'See your fare', onClick: () => scrollToQuote(true) }")
+    expect(view).toContain(": { label: 'Get my price', onClick: () => scrollToQuote(true) }")
   })
 
   test('no transfers page marks them up as reviews', () => {

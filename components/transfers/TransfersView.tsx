@@ -993,7 +993,7 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
       <DriverReviews
         action={quote
           ? { label: `Book for ${formatUsd(quote.priceUsd)}`, onClick: handleBook }
-          : { label: 'See your fare', onClick: () => scrollToQuote(true) }}
+          : { label: 'Get my price', onClick: () => scrollToQuote(true) }}
       />
 
       {hotel ? routesSection : null}
