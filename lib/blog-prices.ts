@@ -7,7 +7,8 @@
  */
 import { experiences, isZonePriced, tourPrice, zoneSells, type TourPricing } from './experiences'
 import type { TourZone } from './tour-zones'
-import { areaFromPrice, cheapestFare, zonePriceRange, type TransferTripType, type TransferZone } from './airport-transfers'
+import { areaFromPrice, cheapestFare, getTransferPrice, zonePriceRange, type TransferTripType, type TransferZone } from './airport-transfers'
+import { TRANSFER_TOWNS, townDriveShort, townHotels, townUsualFare, type TransferTown } from './transfer-towns'
 
 const tour = (id: number) => {
   const e = experiences.find((x) => x.id === id)
@@ -140,4 +141,55 @@ export function blogRideCheapest(trip: TransferTripType): string {
   const n = cheapestFare(trip)
   if (!(n > 0)) throw new Error('A blog post quotes the cheapest ride, and the rate card is empty')
   return `$${n}`
+}
+
+/*
+ * The fare guide's tables and answers (montego-bay-airport-transfer-prices):
+ * what most hotels in each town pay, read from the rate card, so a fare change
+ * reaches the guide with the deploy that publishes it.
+ */
+
+/** A town's usual fare, as its own page shows it. */
+export function blogTownFare(slug: string): { name: string; oneWay: string; roundTrip: string; drive: string } {
+  const town = TRANSFER_TOWNS.find((t) => t.slug === slug)
+  if (!town) throw new Error(`A blog post names the town ${slug}, which has no transfer page`)
+  const u = townUsualFare(town)
+  return { name: town.name, oneWay: `$${u.oneWayUsd}`, roundTrip: `$${u.roundTripUsd}`, drive: townDriveShort(town) }
+}
+
+/** Town (linked to its page), one way, round trip, drive. */
+export function blogTownFareRows(): string[][] {
+  return TRANSFER_TOWNS.map((t) => {
+    const f = blogTownFare(t.slug)
+    return [`[${f.name}](/transfers/to/${t.slug})`, f.oneWay, f.roundTrip, f.drive]
+  })
+}
+
+/**
+ * A hotel on the town's usual fare, taking bookings now, that also charges what
+ * most such hotels charge a bigger group (a few price 5 to 7 differently).
+ */
+function usualHotel(town: TransferTown): string {
+  const u = townUsualFare(town)
+  const profiles = new Map<string, string[]>()
+  for (const h of townHotels(town)) {
+    if (h.other || h.reopens || h.oneWayUsd !== u.oneWayUsd || h.roundTripUsd !== u.roundTripUsd) continue
+    const key = [5, 6, 7].map((guests) => getTransferPrice(h.id, 'one_way', guests)).join('/')
+    profiles.set(key, [...(profiles.get(key) ?? []), h.id])
+  }
+  const common = Array.from(profiles.values()).sort((a, b) => b.length - a.length)[0]
+  if (!common) throw new Error(`No open hotel in ${town.slug} pays its usual fare`)
+  return common[0]
+}
+
+/** Town, then the one-way fare for 4, 5, 6 and 7 guests from its usual hotel. */
+export function blogTownGroupRows(): string[][] {
+  return TRANSFER_TOWNS.map((t) => {
+    const id = usualHotel(t)
+    return [t.name, ...[4, 5, 6, 7].map((guests) => {
+      const fare = getTransferPrice(id, 'one_way', guests)
+      if (fare == null) throw new Error(`No one-way fare for ${guests} guests to ${id}`)
+      return `$${fare}`
+    })]
+  })
 }

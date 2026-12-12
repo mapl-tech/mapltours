@@ -49,13 +49,20 @@ export default function TripNotice() {
     clear()
   }, [pathname, clear])
 
-  if (!notice) return null
-  const showCheckout = notice.checkout && pathname !== '/checkout'
+  const showCheckout = !!notice?.checkout && pathname !== '/checkout'
 
   return (
+    <>
+    {/* The announcement: always in the page and empty until a notice, because a
+        status region added together with its words is not read by every screen
+        reader (WCAG 4.1.3, technique ARIA22). Each notice is a new node, so the
+        same words twice are read twice. The card below shows the same words
+        with Checkout and Undo, and has no role of its own. */}
+    <div className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
+      {notice ? <span key={notice.id}>{notice.text}</span> : null}
+    </div>
+    {notice && (
     <div
-      role="status"
-      aria-live="polite"
       // Where it sits is CSS (globals.css .trip-notice): on the reel under
       // its counter and left of its rail at every width; elsewhere phones at
       // the top, wider screens bottom right. Above the details sheet (2200),
@@ -136,5 +143,7 @@ export default function TripNotice() {
         </span>
       )}
     </div>
+    )}
+    </>
   )
 }

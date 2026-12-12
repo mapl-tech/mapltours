@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { NextRequest } from 'next/server'
 import { priceTourCart } from '@/lib/checkout-pricing'
 import { getTransferPrice } from '@/lib/airport-transfers'
+import { bookingPaymentDescription } from '@/lib/payment-labels'
 // vi.mock calls are hoisted above these imports by vitest, so both handlers load over the fakes.
 import { POST as tourPOST } from '@/app/api/checkout/route'
 import { POST as transferPOST } from '@/app/api/transfers/checkout/route'
@@ -300,7 +301,10 @@ for (const r of routes) {
       const metaB = omit(b.pi.metadata, ['booking_id'])
       expect(metaB).toEqual(metaA)
       expect(b.pi.amount).toBe(a.pi.amount)
-      expect({ ...b.pi.params, metadata: metaB }).toEqual({ ...a.pi.params, metadata: metaA })
+      // Each payment is described by its own booking's reference; all else is the same.
+      expect(a.pi.params.description).toBe(bookingPaymentDescription(a.row.id as string))
+      expect(b.pi.params.description).toBe(bookingPaymentDescription(b.row.id as string))
+      expect(omit({ ...b.pi.params, metadata: metaB }, ['description'])).toEqual(omit({ ...a.pi.params, metadata: metaA }, ['description']))
       expect(JSON.stringify(b.pi.params)).not.toContain('chatgpt')
       expect(JSON.stringify(b.pi.params)).not.toContain('IwAR1')
 
@@ -347,7 +351,10 @@ for (const r of routes) {
       const metaB = omit(b.pi.metadata, ['booking_id'])
       expect(metaB).toEqual(metaA)
       expect(b.pi.amount).toBe(a.pi.amount)
-      expect({ ...b.pi.params, metadata: metaB }).toEqual({ ...a.pi.params, metadata: metaA })
+      // Each payment is described by its own booking's reference; all else is the same.
+      expect(a.pi.params.description).toBe(bookingPaymentDescription(a.row.id as string))
+      expect(b.pi.params.description).toBe(bookingPaymentDescription(b.row.id as string))
+      expect(omit({ ...b.pi.params, metadata: metaB }, ['description'])).toEqual(omit({ ...a.pi.params, metadata: metaA }, ['description']))
       expect(JSON.stringify(b.pi.params)).not.toContain('muse')
       expect(JSON.stringify(b.pi.params)).not.toContain('chrome-linux')
       expect(omit(b.data, ['bookingId', 'clientSecret', 'requestId'])).toEqual(omit(a.data, ['bookingId', 'clientSecret', 'requestId']))

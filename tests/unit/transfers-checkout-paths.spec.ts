@@ -647,6 +647,7 @@ describe('POST /api/transfers/checkout: a place not on the rate card (owner, Nov
     expect(b.dropoff).toBe(LABEL)
     expect(intentOf(data.bookingId).amount).toBe(Math.round(placeFare(2) * 100))
     expect(intentOf(data.bookingId).metadata.summary).toBe(`Near ${getDestination(HOTEL)!.name}|one_way|2pax`)
+    expect(intentOf(data.bookingId).metadata.site).toBe('mapltours.com')
     const row = rowOf(data.bookingId)
     expect(row).toMatchObject({
       hotel: LABEL, destination: LABEL, title: `Airport transfer, ${LABEL} (one-way)`, zone: getDestination(HOTEL)!.zone,

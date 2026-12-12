@@ -47,6 +47,8 @@ import TransfersPage from '../../app/transfers/page'
 const ZONE_KEYS = Object.keys(ZONES) as TransferZone[]
 const strip = (html: string) => html
   .replace(/<script[\s\S]*?<\/script>/g, '')
+  // Bold words inside a quote sit flush against their punctuation on the page.
+  .replace(/<\/?strong>/g, '')
   .replace(/<[^>]+>/g, ' ')
   .replace(/&#x27;/g, "'")
   .replace(/&quot;/g, '"')

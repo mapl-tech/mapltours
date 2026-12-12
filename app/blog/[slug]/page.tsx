@@ -26,7 +26,7 @@ function ArticleJsonLd({ post }: { post: BlogPost }) {
     description: post.excerpt,
     articleSection: post.category,
     wordCount: post.body
-      .map((b) => ('text' in b ? b.text : b.type === 'faq' ? b.items.map((i) => `${i.q} ${i.a}`).join(' ') : 'items' in b ? b.items.join(' ') : ''))
+      .map((b) => ('text' in b ? b.text : b.type === 'faq' ? b.items.map((i) => `${i.q} ${i.a}`).join(' ') : b.type === 'table' ? [b.caption, ...b.head, ...b.rows.flat()].join(' ').replace(/\]\([^)]+\)/g, '').replace(/\[/g, '') : 'items' in b ? b.items.join(' ') : ''))
       .join(' ')
       .split(/\s+/)
       .filter(Boolean).length,
@@ -34,10 +34,11 @@ function ArticleJsonLd({ post }: { post: BlogPost }) {
     datePublished: post.publishedAt,
     dateModified: post.updatedAt ?? post.publishedAt,
     inLanguage: 'en-US',
+    // The brand writes these, so it is named as an organisation, never a person.
     author: {
-      '@type': 'Person',
+      '@type': 'Organization',
       name: post.author.name,
-      jobTitle: post.author.role,
+      url: SITE_URL,
     },
     publisher: {
       '@type': 'Organization',
@@ -232,7 +233,7 @@ function withLinks(text: string): React.ReactNode {
       <Link
         key={`${m.index}-${m[2]}`}
         href={m[2]}
-        style={{ color: 'var(--gold)', textDecoration: 'underline', textUnderlineOffset: 3 }}
+        style={{ color: 'var(--gold-text)', textDecoration: 'underline', textUnderlineOffset: 3 }}
       >
         {m[1]}
       </Link>,
@@ -414,6 +415,25 @@ function Block({ block, isFirst }: { block: BlogBlock; isFirst: boolean }) {
             </figcaption>
           )}
         </figure>
+      )
+    case 'table':
+      return (
+        <div className="blog-table" role="region" aria-label={block.caption} tabIndex={0}>
+          <table>
+            <caption>{block.caption}</caption>
+            <thead>
+              <tr>{block.head.map((h) => <th key={h} scope="col">{h}</th>)}</tr>
+            </thead>
+            <tbody>
+              {block.rows.map((row) => (
+                <tr key={row[0]}>
+                  <th scope="row">{withLinks(row[0])}</th>
+                  {row.slice(1).map((cell, i) => <td key={i}>{withLinks(cell)}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )
     case 'faq':
       return (

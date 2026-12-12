@@ -3,6 +3,8 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import Footer from '@/components/Footer'
 import TownHotelList from '@/components/transfers/TownHotelList'
+import TownStickyBar from '@/components/transfers/TownStickyBar'
+import DriverReviews, { DriverQuoteLine } from '@/components/transfers/DriverReviews'
 import TownMap from '@/components/transfers/TownMap'
 import Arrow from '@/components/ui/Arrow'
 import { HERO } from '@/lib/images'
@@ -32,9 +34,11 @@ const SITE_URL = 'https://mapltours.com'
  *   1. The top: the route as the heading, the fare most hotels pay as large numerals with what it covers, one filled
  *      action ("Find your hotel"), three reassurances, and a map that draws the road from the airport (TownMap).
  *   2. "Where are you staying?": a search and the town's hotels, each a link to its own booking page.
- *   3. How the ride goes, in three steps.
- *   4. The questions, folded (the first open), with the same words in the FAQPage structured data.
- *   5. The other towns.
+ *   3. The guest reviews, as on the transfer pages (Dec 12 2026, from the Dominican site), ending on "Find your hotel".
+ *   4. How the ride goes, in three steps.
+ *   5. The questions, folded (the first open), with the same words in the FAQPage structured data.
+ *   6. The other towns.
+ * One pickup quote sits under the top button, and on phones a bar (TownStickyBar) brings "Find your hotel" back.
  * Every figure is the rate card's (lib/transfer-towns); nothing here prices or takes a payment.
  * Styles: the .town-* and .tm blocks in app/globals.css.
  */
@@ -183,10 +187,11 @@ export default function TownTransferPage({ params }: { params: { town: string } 
               For the whole vehicle, 1 to 4 guests. All-in, and locked when you pay.
               {usual.every ? '' : ` Every hotel's own fare is in the list (${fareWords(fares.oneWay)} one way).`}
             </p>
-            <a href="#hotels" className="town-cta">
+            <a href="#hotels" id="town-cta" className="town-cta">
               Find your hotel
               <Arrow dir="down" />
             </a>
+            <DriverQuoteLine className="town-proof" />
           </div>
 
           <div className="town-hero-map">
@@ -208,6 +213,11 @@ export default function TownTransferPage({ params }: { params: { town: string } 
           <TownHotelList hotels={hotels} townName={town.name} search={hotels.length > 10} sameFare={sameFare} labelledBy="town-hotels-h" />
         </div>
       </section>
+
+      <DriverReviews
+        className="drv--town"
+        action={{ label: 'Find your hotel', href: '#hotels', arrow: 'up', note: `${fareWords(fares.oneWay)} one way from MBJ, for the whole vehicle and 1 to 4 guests.` }}
+      />
 
       <section className="town-steps" aria-labelledby="town-steps-h">
         <div className="container town-wrap">
@@ -259,6 +269,7 @@ export default function TownTransferPage({ params }: { params: { town: string } 
           </p>
         </div>
       </nav>
+      <TownStickyBar price={`$${usual.oneWayUsd} one way`} who={usual.every ? 'Every hotel here' : 'Most hotels here'} />
       <Footer />
     </div>
   )

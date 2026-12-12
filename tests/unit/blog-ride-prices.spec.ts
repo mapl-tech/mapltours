@@ -38,6 +38,7 @@ for (const d of DESTINATIONS) for (const t of ['one_way', 'round_trip'] as const
 const strings = (b: BlogBlock): string[] =>
   b.type === 'list' ? b.items
     : b.type === 'faq' ? b.items.flatMap((x) => [x.q, x.a])
+      : b.type === 'table' ? [b.caption, ...b.head, ...b.rows.flat()]
       : b.type === 'image' ? (b.caption ? [b.caption] : [])
         : [b.text]
 

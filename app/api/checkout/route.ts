@@ -24,6 +24,7 @@ import { addSettledBookingToOpsCalendar } from '@/lib/ops-calendar'
 import { withConfirmProof } from '@/lib/confirm-proof-server'
 import { zoneOfPickup, pickupNeedsArea } from '@/lib/tour-zone-of'
 import { TOUR_ZONE_LABEL, type TourZone } from '@/lib/tour-zones'
+import { PAYMENT_SITE, bookingPaymentDescription } from '@/lib/payment-labels'
 
 /**
  * Tour checkout, creates (or atomically reuses) a pending booking row
@@ -1471,7 +1472,9 @@ async function checkout(request: NextRequest) {
       amount: chargeCents,
       currency: 'usd',
       automatic_payment_methods: { enabled: true },
+      description: bookingPaymentDescription(bookingId!),
       metadata: {
+        site: PAYMENT_SITE,
         booking_id: bookingId!,
         booking_type: 'tour',
         item_count: String(pricing.lines.length),
@@ -1502,7 +1505,9 @@ async function checkout(request: NextRequest) {
     // double-submits still dedupe: same row + same prior generation =
     // same key = one PI.
     let paymentIntent = await stripe.paymentIntents.create(piParams, {
-      idempotencyKey: `pi:${bookingId}:${giftState?.stripe_payment_id ?? 'v1'}`,
+      // 'v2': the request gained a description on Dec 12 2026, and Stripe
+      // refuses a key reused with different parameters.
+      idempotencyKey: `pi:${bookingId}:${giftState?.stripe_payment_id ?? 'v2'}`,
     })
     // Stripe's idempotency cache can also replay an intent a failed EARLIER
     // attempt already canceled (mint → attach failed → cancel → 500 → the

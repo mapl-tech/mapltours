@@ -6,6 +6,7 @@ import {
   classifyGiftBackendError, giftBackendMessage,
 } from '@/lib/gift-cards'
 import { rateLimit, getIp } from '@/lib/rate-limit'
+import { PAYMENT_SITE, GIFT_PAYMENT_DESCRIPTION } from '@/lib/payment-labels'
 
 /**
  * Buy a gift card.
@@ -118,7 +119,9 @@ export async function POST(req: Request) {
         currency: 'usd',
         automatic_payment_methods: { enabled: true },
         receipt_email: purchaserEmail || undefined,
+        description: GIFT_PAYMENT_DESCRIPTION,
         metadata: {
+          site: PAYMENT_SITE,
           kind: 'gift_card',
           gift_card_id: card.id,
           recipient_email: recipientEmail,

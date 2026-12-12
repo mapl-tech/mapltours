@@ -1,5 +1,7 @@
 import { DESTINATION_IMAGES } from '@/lib/experiences'
 import { AUTO_POSTS } from './blog-auto'
+import { blogTownFare, blogTownFareRows, blogTownGroupRows } from './blog-prices'
+import { RIDE_FACTS, TRANSFER_FAQS } from './airport-transfers-content'
 
 export type BlogCategory = 'Stories' | 'Guides' | 'Food' | 'Culture' | 'Adventure'
 
@@ -11,6 +13,8 @@ export type BlogBlock =
   | { type: 'list'; items: string[] }
   /** Questions people actually search; rendered open on the page and emitted as FAQPage schema. */
   | { type: 'faq'; items: { q: string; a: string }[] }
+  /** A price table: a caption, column heads, and rows whose first cell names the row (links allowed). */
+  | { type: 'table'; caption: string; head: string[]; rows: string[][] }
 
 export interface BlogAuthor {
   name: string
@@ -57,7 +61,49 @@ const maya: BlogAuthor = mapl
 const andre: BlogAuthor = mapl
 const simone: BlogAuthor = mapl
 
+/** The fare page's own questions, so the guide never says something the page does not. */
+const RIDE_QUESTIONS = [
+  'Is the price really flat for 1–4 passengers?',
+  'How do I find my driver at MBJ?',
+  'How do we set the pickup for our flight home?',
+  'What is your cancellation policy?',
+]
+
+/** "How much is it to Negril?", answered from the rate card. */
+const townQuestion = (slug: string) => {
+  const f = blogTownFare(slug)
+  return {
+    q: `How much is a private transfer from Montego Bay airport to ${f.name}?`,
+    a: `Most ${f.name} hotels are ${f.oneWay} one way or ${f.roundTrip} round trip, for the whole vehicle and 1 to 4 guests. The drive is ${f.drive}.`,
+  }
+}
+
 const HAND_POSTS: BlogPost[] = [
+  {
+    slug: 'montego-bay-airport-transfer-prices',
+    title: 'Montego Bay Airport Transfer Prices (2026), Town by Town',
+    excerpt:
+      'What a private transfer from Montego Bay airport costs to Negril, Ocho Rios and every other town, per vehicle for 1 to 4 guests, from our rate card.',
+    category: 'Guides',
+    image: 'https://images.pexels.com/photos/30680796/pexels-photo-30680796.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop',
+    readTime: 4,
+    publishedAt: '2026-12-12',
+    author: mapl,
+    body: [
+      { type: 'p', text: 'Sangster International (MBJ) in Montego Bay is where most Jamaica holidays begin. This is what a private transfer costs from there to each town on the north and west coast, priced per vehicle: one fare covers 1 to 4 guests.' },
+      { type: 'h2', text: 'Transfer prices from Montego Bay airport by town' },
+      { type: 'table', caption: 'The fare to most hotels in each town, for 1 to 4 guests', head: ['Town', 'One way', 'Round trip', 'Drive'], rows: blogTownFareRows() },
+      { type: 'p', text: 'A few hotels cost less or more than the rest of their town. Each town page lists every hotel’s own fare, and [the transfers page](/transfers) has them all. The fare you see is the fare you pay, locked at checkout.' },
+      { type: 'h2', text: 'What does a group of 5 to 7 pay?' },
+      { type: 'p', text: RIDE_FACTS.party },
+      { type: 'table', caption: 'One-way fare for the whole party, to most hotels in each town', head: ['Town', '4 guests', '5', '6', '7'], rows: blogTownGroupRows() },
+      { type: 'p', text: 'A few hotels price a bigger group differently. Your hotel’s own page shows its fare for your party before you pay.' },
+      { type: 'h2', text: 'What is included in the fare?' },
+      { type: 'p', text: `${RIDE_FACTS.locked} It is a private, air-conditioned minivan for your party alone, never a shared shuttle.` },
+      { type: 'faq', items: [townQuestion('negril'), townQuestion('ocho-rios'), townQuestion('montego-bay'), ...TRANSFER_FAQS.filter((f) => RIDE_QUESTIONS.includes(f.q))] },
+    ],
+    relatedSlugs: ['montego-bay-airport-guide', 'ocho-rios-airport-transfer'],
+  },
   {
     slug: 'birthplace-of-jerk-boston-bay',
     title: 'The Birthplace of Jerk: A Boston Bay Story',

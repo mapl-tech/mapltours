@@ -66,6 +66,7 @@ const zoneOfPlace = (name: string) => PLACES.find(([re]) => re.test(name))?.[1]
 const strings = (b: BlogBlock): string[] =>
   b.type === 'list' ? b.items
     : b.type === 'faq' ? b.items.flatMap((x) => [x.q, x.a])
+      : b.type === 'table' ? [b.caption, ...b.head, ...b.rows.flat()]
       : b.type === 'image' ? (b.caption ? [b.caption] : [])
         : [b.text]
 

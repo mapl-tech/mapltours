@@ -48,6 +48,8 @@ export default function TopNav({ onCartClick }: { onCartClick?: () => void }) {
   // closing it (Escape or Close) puts focus back on the pill that opened it.
   const searchSheetRef = useRef<HTMLDivElement>(null)
   const searchPillRef = useRef<HTMLButtonElement>(null)
+  const menuBtnRef = useRef<HTMLButtonElement>(null)
+  const menuSheetRef = useRef<HTMLElement>(null)
   const lastScrollY = useRef(0)
   const { t } = useI18n()
   const { user } = useAuth()
@@ -115,14 +117,17 @@ export default function TopNav({ onCartClick }: { onCartClick?: () => void }) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (showSearch) searchPillRef.current?.focus({ preventScroll: true })
+        else if (showMenu) menuBtnRef.current?.focus({ preventScroll: true })
         setShowMenu(false); setShowSearch(false)
         return
       }
-      // Focus that walked out of the full-screen search sheet landed on page
-      // controls hidden behind it (WCAG 2.4.11); cycle it inside instead.
-      const sheet = showSearch ? searchSheetRef.current : null
+      // Focus that walked out of a full-screen sheet landed on page controls
+      // hidden behind it (WCAG 2.4.11); cycle it inside instead. The menu's
+      // cycle includes the Menu button above it, which closes the sheet.
+      const sheet = showSearch ? searchSheetRef.current : showMenu ? menuSheetRef.current : null
       if (e.key !== 'Tab' || !sheet) return
-      const f = Array.from(sheet.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled])'))
+      const inSheet = Array.from(sheet.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled])'))
+      const f = showMenu && !showSearch && menuBtnRef.current ? [menuBtnRef.current, ...inSheet] : inSheet
       if (!f.length) return
       const first = f[0]
       const last = f[f.length - 1]
@@ -851,6 +856,7 @@ export default function TopNav({ onCartClick }: { onCartClick?: () => void }) {
           {/* Menu button, mobile only: opens the sheet holding everything
               that does not fit the 56px bar (Explore, currency, account). */}
           <button
+            ref={menuBtnRef}
             className="hide-desktop"
             onClick={() => setShowMenu(!showMenu)}
             aria-label={showMenu ? 'Close menu' : unreadMentions > 0 ? `Menu, ${mentionsWord}` : 'Menu'}
@@ -1079,6 +1085,7 @@ export default function TopNav({ onCartClick }: { onCartClick?: () => void }) {
         position: fixed and collapse the sheet to the header's 56px box. */}
     {showMenu && (
         <nav
+          ref={menuSheetRef}
           className="hide-desktop nav-sheet"
           aria-label="Menu"
           style={{

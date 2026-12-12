@@ -20,13 +20,14 @@ import { OWN_RATING, TRANSFER_CARD_QUOTE, TRANSFER_REVIEWS, type TransferReview 
  *   - A review runs to five lines; where the browser finds more (measured),
  *     "Read more" opens that one card, and it closes once scrolled away.
  *   - The band ends on the page's own booking action, except on phones, where
- *     the sticky bar already offers it.
+ *     the sticky bar already offers it (CSS, by page: .drv on the transfer
+ *     pages, .drv--town on the town pages).
  */
 
-/** One short quote under the Book button, where the decision is made. */
-export function DriverQuoteLine() {
+/** One short quote under the page's main button, where the decision is made. */
+export function DriverQuoteLine({ className = '' }: { className?: string }) {
   return (
-    <figure className="drv-line">
+    <figure className={`drv-line ${className}`.trim()}>
       <blockquote>
         <p>“{TRANSFER_CARD_QUOTE.quote}”</p>
       </blockquote>
@@ -139,11 +140,21 @@ function geometry(el: HTMLUListElement) {
   return { step, shown: Math.max(1, Math.min(N, Math.floor((room + gap + 1) / step))), max: el.scrollWidth - el.clientWidth }
 }
 
+/** The page's own next step: a click on the transfer pages, a link on a page built on the server. */
+export interface ReviewAction {
+  label: string
+  onClick?: () => void
+  href?: string
+  arrow?: 'up' | 'right'
+  /** One line under the button. */
+  note?: string
+}
+
 /**
  * `action` is the page's own next step, kept beside the proof: the same Book
  * button as the card once a fare is showing, else the way back to pick a hotel.
  */
-export default function DriverReviews({ action }: { action?: { label: string; onClick: () => void; arrow?: 'up' | 'right' } }) {
+export default function DriverReviews({ action, className = '' }: { action?: ReviewAction; className?: string }) {
   const railId = useId()
   const railRef = useRef<HTMLUListElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
@@ -271,7 +282,7 @@ export default function DriverReviews({ action }: { action?: { label: string; on
   const count = shown === 1 ? `${first + 1} / ${N}` : `${first + 1}–${first + shown} / ${N}`
 
   return (
-    <section className="xfer-proof drv" aria-labelledby="drv-title">
+    <section className={`xfer-proof drv ${className}`.trim()} aria-labelledby="drv-title">
       <div className="container drv-inner">
         <header className="drv-head">
           <p className="drv-eyebrow">Guest reviews</p>
@@ -325,11 +336,18 @@ export default function DriverReviews({ action }: { action?: { label: string; on
 
         {action ? (
           <div className="drv-action">
-            <button type="button" className="drv-back" onClick={action.onClick}>
-              {action.label}
-              <Arrow dir={action.arrow ?? 'right'} />
-            </button>
-            <p className="drv-note">Flat fare, met at arrivals with a name sign.</p>
+            {action.href ? (
+              <a className="drv-back" href={action.href}>
+                {action.label}
+                <Arrow dir={action.arrow ?? 'right'} />
+              </a>
+            ) : (
+              <button type="button" className="drv-back" onClick={action.onClick}>
+                {action.label}
+                <Arrow dir={action.arrow ?? 'right'} />
+              </button>
+            )}
+            <p className="drv-note">{action.note ?? 'Flat fare, met at arrivals with a name sign.'}</p>
           </div>
         ) : null}
       </div>

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useId } from 'react'
 import { languages, useI18n, detectLanguageByIP } from '@/lib/i18n'
 import { requestConsentPrompt } from '@/lib/consent'
 
@@ -9,6 +9,30 @@ export default function LanguageSwitcher({ variant = 'header', dark = false }: {
   const [open, setOpen] = useState(false)
   // The button that opens this menu: where the keyboard goes back to when the cookie question, opened from here, is put away.
   const toggle = useRef<HTMLButtonElement>(null)
+  const wrap = useRef<HTMLDivElement>(null)
+  const listId = useId()
+
+  // An open list closes on Escape (the keyboard goes back to its button), on a
+  // tap outside it, and when focus moves out of it. Escape is taken in the
+  // capture phase so that, inside the phone menu, it closes only this list.
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      setOpen(false)
+      toggle.current?.focus({ preventScroll: true })
+    }
+    const outside = (e: Event) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false) }
+    window.addEventListener('keydown', onKey, true)
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
+    }
+  }, [open])
 
   // Auto-detect by IP on first load
   useEffect(() => {
@@ -22,11 +46,15 @@ export default function LanguageSwitcher({ variant = 'header', dark = false }: {
 
   return (
     <div
+      ref={wrap}
       data-dropdown
       style={{ position: 'relative' }}
     >
       <button
         ref={toggle}
+        type="button"
+        aria-expanded={open}
+        aria-controls={open ? listId : undefined}
         onClick={() => setOpen(!open)}
         className={isFooter ? 'tap-target' : 'tap-target-down'}
         style={{
@@ -41,12 +69,14 @@ export default function LanguageSwitcher({ variant = 'header', dark = false }: {
           transition: 'all 0.15s ease',
         }}
       >
-        <span>{lang.flag}</span>
+        {/* Named for what it does, with the visible currency in the name (WCAG 2.5.3). */}
+        <span className="visually-hidden">{t('Language and currency')}: </span>
+        <span aria-hidden="true">{lang.flag}</span>
         <span>{lang.currency}</span>
       </button>
 
       {open && (
-        <div style={{
+        <div id={listId} style={{
           position: 'absolute',
           [isFooter ? 'bottom' : 'top']: '100%',
           right: 0,
@@ -74,7 +104,9 @@ export default function LanguageSwitcher({ variant = 'header', dark = false }: {
           {languages.map((l) => (
             <button
               key={l.code}
-              onClick={() => { setLang(l); setOpen(false) }}
+              type="button"
+              aria-current={l.code === lang.code ? 'true' : undefined}
+              onClick={() => { setLang(l); setOpen(false); toggle.current?.focus({ preventScroll: true }) }}
               style={{
                 display: 'flex', alignItems: 'center', gap: 10,
                 width: '100%', padding: '9px 16px',

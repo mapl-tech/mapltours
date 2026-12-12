@@ -22,7 +22,7 @@ export default function TravelPartyCancelled(p: TravelPartyCancelledProps) {
   const thing = p.isTransfer ? (p.lines.length > 1 ? 'These airport rides are' : 'This airport ride is') : (p.lines.length > 1 ? 'These tours are' : 'This tour is')
   return (
     <MaplLayout preheader={`Cancelled · ${p.bookingRef}`} title="Trip cancelled">
-      <Text style={s.eyebrow}>Trip cancelled</Text>
+      <Text style={{ ...s.eyebrow, color: '#6E6A62' }}>Trip cancelled</Text>
       <Heading as="h1" style={s.hero} className="mapl-h1">
         {thing} cancelled.
       </Heading>
