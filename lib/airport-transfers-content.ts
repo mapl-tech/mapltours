@@ -28,24 +28,55 @@ const PICKUP_LEADS = (() => {
 export interface TransferReview {
   quote: string
   name: string
-  route: string
-  rating: 5
+  /** The words of the quote to set heavier, copied from it exactly. */
+  emphasis?: string
 }
 
 /**
- * Guest reviews shown on the transfers page.
+ * What travellers wrote about Collin, who leads our drivers, on Google.
  *
- * EMPTY, and it must stay empty until these are real. This array previously
- * held three invented five-star reviews attributed to invented people, which
- * is unlawful in MAPL's main markets (FTC Act s5, Canada's Competition Act,
- * the UK DMCC Act 2024) quite apart from being untrue. The section renders
- * nothing at all when this is empty, which is the honest state for a business
- * whose real review count is currently zero.
- *
- * Add entries here ONLY by copying what a real guest actually wrote, with
- * their permission.
+ * The owner copied these from Collin's public Google listing on Dec 12 2026.
+ * The rules, each held by tests/unit/driver-reviews.spec.tsx:
+ * - A quote is word for word what the person wrote, spelling included. A cut
+ *   is shown with "…". Never add an entry that is not copied from a real
+ *   review: this list once held three invented ones, which is unlawful in
+ *   MAPL's main markets (FTC Act s5, Canada's Competition Act, the UK DMCC
+ *   Act 2024).
+ * - No stars on a single quote: only the listing's overall rating is shown,
+ *   with its count and the month it was read, because one of the six ratings
+ *   is a complaint and the quotes here are chosen ones.
+ * - No Review or AggregateRating markup: Google does not allow marking up
+ *   reviews copied from another site.
+ * - No link to the listing: it shows Collin's phone number, and on Dec 12
+ *   2026 the website it links to had been hacked.
  */
-export const TRANSFER_REVIEWS: TransferReview[] = []
+export const DRIVER_RATING = { score: '4.3', count: 6, asOf: 'December 2026' } as const
+
+/** The line under the Book button: the worry a rider has at that moment is being picked up on time. */
+export const TRANSFER_CARD_QUOTE: TransferReview & { note: string } = {
+  quote: '…he came to collect me from my hotel and was very punctual.',
+  name: 'Viv Nal',
+  note: 'on Google, after a rafting trip with Collin, who leads our drivers',
+}
+
+/** The three under the booking card. The first is shown largest: the fullest recommendation. */
+export const TRANSFER_REVIEWS: TransferReview[] = [
+  {
+    quote: 'Collin is exceptional! Highly recommend using him for any tours or transportation needs. He’s an honest person and very knowledgeable.',
+    name: 'Rachael C',
+    emphasis: 'Collin is exceptional!',
+  },
+  {
+    quote: '…an excellent private driver, he took us to all the destinations… he is very knowledgeable about Jamaica.',
+    name: 'Tina F',
+    emphasis: 'an excellent private driver',
+  },
+  {
+    quote: '10/10 service I personally highly recommend Collin’s service… almost everybody’s beeping just to say hi to him.',
+    name: 'Diaz D',
+    emphasis: '10/10 service',
+  },
+]
 /**
  * What every ride's fare covers, in the two sentences the hotel pages (components/transfers/HotelIntro) and the town
  * pages (app/transfers/to/[town]) print under their heading. One copy, so the two can never say different things.

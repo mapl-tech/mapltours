@@ -13,7 +13,6 @@ import {
   ShieldCheck,
   Mail,
   Check,
-  Star,
   TrendingUp,
   ArrowUpDown,
   ArrowLeftRight,
@@ -42,8 +41,8 @@ import FareTables from './FareTables'
 import HotelDirectory from './HotelDirectory'
 import type { TownLink } from '@/lib/transfer-towns'
 import Arrow, { RouteText } from '@/components/ui/Arrow'
+import DriverReviews, { DriverQuoteLine } from './DriverReviews'
 import {
-  TRANSFER_REVIEWS as REVIEWS,
   TRANSFER_FAQS as FAQS,
 } from '@/lib/airport-transfers-content'
 
@@ -982,11 +981,21 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
               <Clock size={12} style={{ display: 'inline', verticalAlign: '-1px', marginRight: 4 }} />
               Flexible cancellation within 48 hours of booking.
             </p>
+            <DriverQuoteLine />
           </div>
         </div>
       </section>
 
       {hotel ? <HotelDetails hotel={hotel} trustItems={trustItems} /> : null}
+
+      {/* Proof beside the booking decision (owner, Dec 12 2026). Phones put it
+          after the trust strip (globals.css, .xfer-proof). */}
+      <DriverReviews
+        action={quote
+          ? { label: `Book for ${formatUsd(quote.priceUsd)}`, onClick: handleBook }
+          : { label: 'See your fare', onClick: () => scrollToQuote(true) }}
+      />
+
       {hotel ? routesSection : null}
 
       {/* Phones put the quote card first; the trust strip follows it here. */}
@@ -1147,48 +1156,11 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
         </div>
       </section>
 
-      {/* ───────────── TESTIMONIALS ─────────────
-          The heading is inside the guard on purpose. "What travelers say"
-          sitting above an empty grid advertises reviews that do not exist,
-          which is the same claim the invented quotes were making, just with
-          nothing underneath it. The operating-promise stats below stand on
-          their own until real reviews arrive. */}
+      {/* ───────────── OPERATING PROMISE ─────────────
+          The travellers' quotes moved up beside the booking card
+          (DriverReviews). */}
       <section className="xfer-reviews-section">
         <div className="container" style={{ maxWidth: 1100 }}>
-          {REVIEWS.length > 0 && (
-          <div className="xfer-center-head">
-            <Kicker centered>What travelers say</Kicker>
-            <h2 className="xfer-section-h2">
-              Read before you{' '}
-              <span style={{ fontStyle: 'italic', fontWeight: 500 }}>land.</span>
-            </h2>
-          </div>
-          )}
-
-          {/* Renders nothing while REVIEWS is empty, which it is until real
-              guests have written some. */}
-          <div className="xfer-reviews-grid">
-            {REVIEWS.map((r, i) => (
-              <blockquote key={i} className="xfer-review">
-                <div style={{ display: 'flex', gap: 3, marginBottom: 12 }}>
-                  {Array.from({ length: 5 }).map((_, k) => (
-                    <Star
-                      key={k}
-                      size={13}
-                      fill="var(--gold)"
-                      stroke="var(--gold)"
-                    />
-                  ))}
-                </div>
-                <p className="xfer-review-quote">“{r.quote}”</p>
-                <footer className="xfer-review-footer">
-                  <strong>{r.name}</strong>
-                  <span>· {r.route}</span>
-                </footer>
-              </blockquote>
-            ))}
-          </div>
-
           {/* The three statistics that stood here (342 transfers in 30 days,
               4.9/5 average rating, 98.6% on-time) were invented. What replaces
               them is the operating promise, which is verifiable from the
@@ -2076,38 +2048,6 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
           border-top: 1px solid var(--border);
           border-bottom: 1px solid var(--border);
         }
-        .xfer-reviews-grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-          gap: 18px;
-          margin-bottom: 40px;
-        }
-        .xfer-review {
-          background: #fff;
-          border: 1px solid var(--border);
-          border-radius: var(--r-lg);
-          padding: 22px 24px;
-          margin: 0;
-        }
-        .xfer-review-quote {
-          font-family: var(--font-dm-sans);
-          font-style: italic;
-          font-size: 15px;
-          line-height: 1.55;
-          color: var(--text-primary);
-          margin-bottom: 14px;
-        }
-        .xfer-review-footer {
-          font-family: var(--font-dm-sans);
-          font-size: 13px;
-          color: var(--text-tertiary);
-          display: flex;
-          gap: 4px;
-        }
-        .xfer-review-footer strong {
-          color: var(--text-primary);
-          font-weight: 700;
-        }
         .xfer-review-stats {
           display: grid;
           grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2226,14 +2166,15 @@ export default function TransfersView({ initialDestinationId, hotelDirectory = f
           .xfer-page > .xfer-hero { order: 0; }
           .xfer-page > .xfer-quote-section { order: 1; }
           .xfer-page > .xfer-trust-mobile { order: 2; }
-          .xfer-page > .xfer-routes-section { order: 3; }
-          .xfer-page > .xfer-why-section { order: 4; }
-          .xfer-page > .xfer-zones-section { order: 5; }
-          .xfer-page > .xfer-reviews-section { order: 6; }
-          .xfer-page > .xfer-routes-content { order: 7; }
-          .xfer-page > .xfer-faq-section { order: 8; }
-          .xfer-page > .fare-section { order: 9; }
-          .xfer-page > .xfer-final-cta { order: 10; }
+          /* 3 is the reviews block, .xfer-proof, ordered in globals.css. */
+          .xfer-page > .xfer-routes-section { order: 4; }
+          .xfer-page > .xfer-why-section { order: 5; }
+          .xfer-page > .xfer-zones-section { order: 6; }
+          .xfer-page > .xfer-reviews-section { order: 7; }
+          .xfer-page > .xfer-routes-content { order: 8; }
+          .xfer-page > .xfer-faq-section { order: 9; }
+          .xfer-page > .fare-section { order: 10; }
+          .xfer-page > .xfer-final-cta { order: 11; }
           .xfer-hero-image,
           .xfer-hero-price-strip,
           .xfer-hero-cta-row,

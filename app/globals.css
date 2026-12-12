@@ -3159,11 +3159,89 @@ a.pf-stat:hover { background: var(--surface); }
 @media (max-width: 900px) {
   /* .xfer-page is a flex column on phones with every section ordered
      (TransfersView); unordered, this list would jump above the quote card. */
-  .xfer-page > .xfer-hotels { order: 9; }
+  .xfer-page > .xfer-hotels { order: 10; }
   .xfer-hotels { padding: 56px 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .xfer-hotels-group summary::after { transition: none; }
+}
+
+/* ── Travellers on Collin (components/transfers/DriverReviews) ─────────────
+   Proof beside the booking decision: one line under the Book button, three
+   quotes right below the card. Dec 12 2026, the owner's ask. */
+.drv-line {
+  margin: 16px 0 0; padding-top: 16px; border-top: 1px solid var(--border);
+  text-align: center; font-family: var(--font-dm-sans);
+}
+.drv-line blockquote { margin: 0; }
+.drv-line blockquote p { margin: 0; font-size: 16px; font-weight: 500; line-height: 1.5; color: var(--text-primary); text-wrap: balance; }
+.drv-line figcaption { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--text-tertiary); text-wrap: balance; }
+.drv-line figcaption strong { color: var(--text-primary); font-weight: 700; }
+.drv { padding: 72px 20px; background: #fff; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.drv-inner { max-width: 1040px; }
+.drv-head { text-align: center; max-width: 640px; margin: 0 auto 32px; }
+.drv-kicker {
+  margin: 0; font-family: var(--font-dm-sans); font-size: 13px; font-weight: 700;
+  letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold-text);
+}
+.drv-title {
+  margin: 10px 0 0; font-family: var(--font-dm-sans); font-weight: 700;
+  font-size: clamp(1.75rem, 3vw, 2.4rem); line-height: 1.15; letter-spacing: -0.02em;
+  color: var(--text-primary); text-wrap: balance;
+}
+.drv-title em { font-style: italic; font-weight: 500; }
+.drv-rating {
+  margin: 16px 0 0;
+  font-family: var(--font-dm-sans); font-size: 16px; line-height: 1.5; color: var(--text-secondary); text-wrap: balance;
+}
+.drv-rating strong { color: var(--text-primary); font-weight: 700; font-variant-numeric: tabular-nums; }
+.drv-star { margin-right: 6px; color: var(--gold); font-size: 18px; line-height: 1; }
+.drv-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+/* Wide screens: the pickup quote leads, larger, with the other two beside it. */
+@media (min-width: 900px) {
+  .drv-list { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; }
+  .drv-list li:first-child { grid-row: span 2; }
+  .drv-list li:first-child .drv-card { justify-content: center; padding: 40px; }
+  .drv-list li:first-child blockquote p { font-size: clamp(1.4rem, 2.2vw, 1.75rem); line-height: 1.45; text-wrap: pretty; }
+  .drv-list li:first-child .drv-mark { font-size: 72px; height: 40px; }
+  .drv-list li:first-child figcaption { margin-top: 0; padding-top: 24px; }
+}
+.drv-card {
+  height: 100%; margin: 0; display: flex; flex-direction: column; padding: 24px 24px 20px;
+  background: var(--bg-warm); border: 1px solid var(--border); border-radius: var(--r-lg);
+  font-family: var(--font-dm-sans);
+}
+.drv-mark { display: block; height: 24px; font-size: 48px; line-height: 1; color: var(--gold); }
+.drv-card blockquote { margin: 0; }
+.drv-card blockquote p { margin: 0; font-size: 16px; line-height: 1.6; color: var(--text-secondary); }
+.drv-card blockquote strong { font-weight: 700; color: var(--text-primary); }
+.drv-action { margin: 24px 0 0; text-align: center; }
+/* The site's primary button, sized like the card's Book. */
+.drv-back { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 32px; font-size: 15px; font-weight: 600; }
+.drv-back:focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 3px; }
+.drv-card figcaption { margin-top: auto; padding-top: 16px; display: flex; flex-wrap: wrap; column-gap: 8px; font-size: 14px; line-height: 1.5; }
+.drv-card figcaption strong { color: var(--text-primary); font-weight: 700; }
+.drv-card figcaption span { color: var(--text-tertiary); }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* A small rise as each card scrolls in: movement only, so the words are never faded. */
+    .drv-card { animation: drvRise linear both; animation-timeline: view(); animation-range: entry 0% entry 40%; }
+  }
+}
+@keyframes drvRise { from { transform: translateY(16px); } to { transform: none; } }
+@media (max-width: 900px) {
+  /* Phones order .xfer-page by hand (TransfersView): after the trust strip, before the routes. */
+  .xfer-page > .xfer-proof { order: 3; }
+  .drv { padding: 40px 0; }
+  .drv-head { margin-bottom: 24px; }
+  .drv-card { position: relative; padding: 16px 20px; }
+  .drv-mark { position: absolute; top: 8px; right: 16px; }
+  .drv-card blockquote { padding-right: 24px; }
+  .drv-card figcaption { padding-top: 12px; }
+}
+@media (max-width: 600px) {
+  /* Phones already carry the sticky Book bar (TransfersView), which does this. */
+  .drv-action { display: none; }
 }
 
 /* ── Airport transfers by town (app/transfers/to/[town], components/transfers/TownMap and TownHotelList) ──
