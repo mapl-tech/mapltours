@@ -7,6 +7,7 @@ import type { PayoutAccountInput } from '@/lib/referrals/payout-account'
 import { codeProblem, codeProblemMessage, dayText, normalizeReferralCode, shortDay, usd, percentText, LABEL_MAX_LENGTH, REAUTH_MAX_AGE_MINUTES } from '@/lib/referrals/rules'
 import { earningGroup, setupState, shareMessage, SETUP_STEPS, type ReferralExample } from '@/lib/referrals/share'
 import { createClient } from '@/lib/supabase/client'
+import GoogleSignInButton from '@/components/GoogleSignInButton'
 import PayoutAccountForm, { emptyPayoutValues, type PayoutValues, type SaveOutcome } from './PayoutAccountForm'
 import TermsDialog from './TermsDialog'
 
@@ -1210,17 +1211,11 @@ function AccountPanel({ view, take, lastSignInAt, provider, note, onSaved, onOpe
   const start = () => { form[1](blank()); setOpen(true); onOpen() }
   const close = () => { setOpen(false); form[1](blank()) }
 
+  // An email account signs in again through the site's own sign-in. A Google account does it with Google's own button
+  // below (components/GoogleSignInButton), which drops this session first and comes back here with a fresh one.
   async function signInAgain() {
-    const supabase = createClient()
-    try { await supabase.auth.signOut() } catch { /* carry on */ }
-    if (provider === 'google') {
-      await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: { redirectTo: `${window.location.origin}/auth/callback?redirect=${encodeURIComponent('/referrals')}`, queryParams: { prompt: 'select_account' } },
-      })
-    } else {
-      window.location.assign('/login?redirect=%2Freferrals')
-    }
+    try { await createClient().auth.signOut() } catch { /* carry on */ }
+    window.location.assign('/login?redirect=%2Freferrals')
   }
 
   async function save(values: PayoutAccountInput): Promise<SaveOutcome> {
@@ -1265,7 +1260,9 @@ function AccountPanel({ view, take, lastSignInAt, provider, note, onSaved, onOpe
           <>
             <p className="ref-note ref-note--plain">For your safety, sign in again before you change where you are paid. It takes a few seconds.</p>
             <div className="ref-actions ref-actions--stack">
-              <button type="button" className="btn-primary ref-btn" onClick={signInAgain}>Sign in again</button>
+              {provider === 'google'
+                ? <GoogleSignInButton returnPath="/referrals" signOutFirst onProblem={() => window.location.assign('/referrals/login')} />
+                : <button type="button" className="btn-primary ref-btn" onClick={signInAgain}>Sign in again</button>}
               <button type="button" className="ref-text-btn" onClick={close}>Cancel</button>
             </div>
           </>

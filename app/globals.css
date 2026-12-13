@@ -5031,7 +5031,12 @@ html:has(.town-bar[data-show]) { scroll-padding-bottom: 80px; }
 /* /admin, the section's sign-in (components/admin/AdminSignIn): one card, centred, a little below the bar. */
 .adm-signin { display: flex; justify-content: center; }
 .adm-signin-card { width: 100%; max-width: 28rem; margin-top: clamp(8px, 6vh, 64px); padding: clamp(24px, 5vw, 32px); }
-.adm-signin-google { width: 100%; min-height: 52px; gap: 12px; margin-top: 24px; }
+.adm-signin-google { margin-top: 24px; }
+/* Google's own sign-in button (components/GoogleSignInButton), Dec 12 2026: Google draws it in a frame of its own,
+   200 to 400px wide and 40px tall. The box holds its place while Google's script loads, so nothing below it moves. */
+.g-signin { width: 100%; }
+.g-signin-button { display: flex; justify-content: center; align-items: center; min-height: 44px; }
+.g-signin-status { margin: 8px 0 0; text-align: center; font-size: 14px; }
 .adm-signin-alt { margin-top: 16px; }
 .adm-signin-alt + .adm-signin-alt { margin-top: 4px; }
 .adm-signin-switch { margin-left: -8px; }
@@ -6699,7 +6704,7 @@ h2.ref-progress-label:focus { outline: none; }
 }
 .ref-text-btn:hover:not([aria-disabled='true']) { background: var(--ref-paper); }
 /* A tap is felt before the answer arrives. */
-.ref-text-btn:active:not([aria-disabled='true']), .ref-google:active, .ref-suggest button:active, .ref-choice:active { background: var(--surface); }
+.ref-text-btn:active:not([aria-disabled='true']), .ref-suggest button:active, .ref-choice:active { background: var(--surface); }
 .ref-text-btn[aria-disabled='true'] { opacity: 0.55; cursor: not-allowed; }
 .ref-text-btn--danger { color: var(--danger); }
 .ref-text-btn--quiet { font-weight: 500; color: var(--text-secondary); }
@@ -6855,9 +6860,6 @@ h2.ref-progress-label:focus { outline: none; }
 .ref-login-points { list-style: none; margin: 0 0 var(--sp-5); padding: 0; display: grid; gap: var(--sp-2); }
 .ref-login-points li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: var(--sp-2); font-size: var(--fs-body-lg); line-height: 1.45; color: var(--text-secondary); }
 .ref-login-points li::before { content: ''; width: 8px; height: 8px; margin: 7px 0 0 6px; border-radius: 50%; background: var(--ref-gold); }
-.ref-google { width: 100%; height: 52px; display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-3); font-family: var(--font-dm-sans); font-size: var(--fs-body-lg); font-weight: 600; color: var(--text-primary); background: #fff; border: 1px solid var(--ref-field-edge); border-radius: 9999px; cursor: pointer; }
-.ref-google:hover { background: var(--ref-paper); border-color: var(--text-primary); }
-.ref-google[aria-disabled='true'] { cursor: progress; opacity: 0.7; }
 .ref-login-alt { margin: var(--sp-4) 0 0; font-size: var(--fs-body); line-height: 1.5; color: var(--text-secondary); text-align: center; }
 .ref-login-alt a { color: var(--text-primary); font-weight: 600; text-underline-offset: 3px; }
 .ref-alert { margin: 0 0 var(--sp-4); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); background: var(--ref-danger-bg); color: var(--danger); font-size: var(--fs-body); font-weight: 600; line-height: 1.5; }

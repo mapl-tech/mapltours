@@ -538,6 +538,14 @@ Supabase had no mail server of its own, so its built-in mailer refused every add
 
 Tests: `auth-emails.spec.tsx` (the files are the current render, the template fields, no NUL, the live site and inbox, the house rules).
 
+### Google sign-in is Google's own button (Dec 12 2026)
+
+Owner, Dec 12 2026, of Google's window reading "to continue to eybeezhvuokziyczkkkl.supabase.co": "this needs to be the site domain here". Done as on the Dominican site: `components/GoogleSignInButton` (Google Identity Services, popup) hands Google's ID token to Supabase (`signInWithIdToken`, with a nonce: raw to Supabase, SHA-256 hex to Google) in all five places (guest login, admin, driver portal, referrals, and the referral payout re-check). Google's window now reads "to continue to mapltours.com".
+
+- **Never sign in with Google through `signInWithOAuth` again:** it brings Supabase's address back (`google-sign-in.spec` refuses it anywhere).
+- **The client is the same Google web client Supabase holds** (public, `lib/google-sign-in`), so guests keep their accounts. Google draws the button only on an address listed for that client: `https://mapltours.com` is (www forwards there). `localhost` and `mapltours.netlify.app` are not; to use Google on a dev server, add its address in Google Cloud Console, or sign in with email.
+- The button is Google's design (a 44px pill); it cannot be restyled.
+
 ### A place not on the rate card, priced as the nearest hotel (Nov 28 2026)
 
 Owner, Nov 28 2026: "When someone can not find their hotel and they choose to contact us, can their transfer be priced when they enter their location and be able to check out", "there can be no mistakes to the booking flow, money flow or webhooks". In the question dialog: "Nearest hotel via Google" (Google finds the place; the guest pays the nearest listed hotel's fare within a few km, else asks for a price), and for the edges "Green Island = Negril" (Green Island villas pay the Negril fare; Whitehouse, Bluefields, Belmont and Savanna-la-Mar go to "Ask for a price", and the search stops offering the Negril fare there).
