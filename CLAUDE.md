@@ -1422,3 +1422,11 @@ Still the owner's to decide:
 - A yes also lets the pixel and the Conversions API send hashed contact details with a purchase, as the policy's Meta section describes. The question names the three uses, not that. Whether a visitor in the region should be matched that way at all is his call, and a lawyer's.
 - A ride's `dnt` is the one sent with the quiet save. A no given in another tab between that save and Pay is not sent again, because the order has not changed. Closing it touches the checkout's request and is not done.
 - Setting the cookie from the server, so that Safari keeps an answer for the full 180 days.
+
+## The share card (Dec 13 2026)
+
+Owner, Dec 13 2026: "We need a social share card like the DR site but branded for this site, do not included prices and make sure to choose the perfect picture", then "I like it, let's use it".
+
+- **The card** is `app/share-card.jpg` (1200x630, under 300 KB for WhatsApp), served at `/opengraph-image` by `app/opengraph-image.tsx` and drawn by `node scripts/build-share-card.mjs`. It carries the home page's headline and line, and no prices. It is the card for the home page and pages with no picture of their own (`tests/unit/share-card.spec.ts`).
+- **After redrawing,** bump the card version in `app/opengraph-image.tsx` and the `?v=` on blog, partner, connect and giveaway.
+- **Photo:** Pexels 11820459, fishing boats with "Port Antonio" lettered on one. Do not use 11820457 (the raft photo) for cards or ads: up close one of the women appears topless. It is still on the Bamboo Rafting + Zipline tour, the partner page and some blog posts; swapping it is the owner's call (asked Dec 13 2026).

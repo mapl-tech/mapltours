@@ -32,7 +32,7 @@ export const metadata: Metadata = {
     type: 'website',
     // A page that sets its own openGraph loses the site's share image unless
     // it names one.
-    images: [{ url: 'https://mapltours.com/opengraph-image', width: 1200, height: 630 }],
+    images: [{ url: 'https://mapltours.com/opengraph-image?v=2', width: 1200, height: 630 }],
   },
 }
 

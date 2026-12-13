@@ -36,7 +36,7 @@ const PAGE_URL = 'https://mapltours.com/connect'
 
 // A page that sets its own openGraph no longer inherits the image from
 // app/opengraph-image.tsx, so the site card is named here.
-const SHARE_IMAGE = { url: '/opengraph-image', width: 1200, height: 630, alt: 'MAPL Tours Jamaica, Discover Jamaica Beyond the Resort' }
+const SHARE_IMAGE = { url: '/opengraph-image?v=2', width: 1200, height: 630, alt: 'MAPL Tours Jamaica, Discover Jamaica Beyond the Resort' }
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },
