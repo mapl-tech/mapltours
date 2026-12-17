@@ -238,9 +238,9 @@ describe('pricing by pickup area', () => {
   const both = tour(BOTH).pricing
 
   test('which tours, and the zones they are sold from', () => {
-    // The falls (1, 2, 18) and Rick's Cafe (14) for the group; the raft (3) and both horseback rides (8, 9) per person.
-    expect(experiences.filter((e) => isZonePriced(e.pricing)).map((e) => e.id).sort((a, b) => a - b)).toEqual([1, 2, 3, 8, 9, 14, 18])
-    expect(experiences.filter((e) => isPerPersonByArea(e.pricing)).map((e) => e.id).sort((a, b) => a - b)).toEqual([3, 8, 9])
+    // The falls (1, 2, 18) and Rick's Cafe (14) for the group; the raft (3), both horseback rides (8, 9) and the lagoon (23) per person.
+    expect(experiences.filter((e) => isZonePriced(e.pricing)).map((e) => e.id).sort((a, b) => a - b)).toEqual([1, 2, 3, 8, 9, 14, 18, 23])
+    expect(experiences.filter((e) => isPerPersonByArea(e.pricing)).map((e) => e.id).sort((a, b) => a - b)).toEqual([3, 8, 9, 23])
     expect(zonesSold(dunns)).toEqual(['negril', 'lucea', 'montego_bay', 'trelawny', 'runaway_bay', 'ocho_rios'])
     expect(zoneSells(dunns, 'negril')).toBe(true)
     expect(zoneSells(dunns, null)).toBe(false)

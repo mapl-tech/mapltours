@@ -1439,7 +1439,7 @@ Tour 13 plays real tubing on the White River (`/media/video/river-tubing-ocho-ri
 
 Owner, Dec 17 2026: "add the luminous lagoon $65 per person transportation and boat ride". In the question dialog: $65 is what Collin gets ("Collin gets $65"), from every pickup area, Negril included ("Every area, Negril too").
 
-- **Tour 23**, `per_person` at $65 with no area rates, so guests pay $78 for one and $156 for two. `tests/unit/collin-sheet.spec.ts` pins it.
+- **Tour 23, per person by pickup area.** Built at $65 from everywhere; hours later Collin priced it by area ("From Negril it would be 80 per person / Ocho 70 / Montego Bay 60 / Lucea $70"), and the owner kept $65 for Falmouth and Runaway Bay, which he did not name ("Keep $65 there"). Guests pay, for one: Negril $96, Ocho Rios and Lucea $84, Falmouth and Runaway Bay $78, Montego Bay $72. `tests/unit/collin-sheet.spec.ts` pins the rates.
 - **The reel plays real drone footage** (`/media/video/luminous-lagoon.mp4`), from Royal Tours Vacations' YouTube short (youtube.com/shorts/4c18Hg0fliI). The owner sent it on Dec 17 2026: "Use this video for luminus lagoo", "We have permission". A slow zoom made from a still was turned down first ("no slow zoom, I need a real video").
 - **The listing photo** is the owner's picture of a guest swimming in the glow (`/tours/collins/luminous-lagoon.jpg`), used with their permission as the owner confirmed. They are recognisable.
 - The Activity Waiver names "boat rides" (LegalModal, dated Dec 17 2026), which covers it beside "swimming in natural bodies of water".

@@ -59,10 +59,6 @@ const TOURS: Record<number, { mode: 'group' | 'per_person'; baseRate: number; ti
   19: { mode: 'per_person', baseRate: 235, tierMax: 4, extraPerPerson: 235 },
   21: { mode: 'per_person', baseRate: 210, tierMax: 4, extraPerPerson: 210 },
   22: { mode: 'per_person', baseRate: 250, tierMax: 4, extraPerPerson: 250 },
-  // The Luminous Lagoon night boat ride, not on the sheet: the owner, Dec 17
-  // 2026, "$65 per person transportation and boat ride", $65 being Collin's
-  // rate, from every pickup area.
-  23: { mode: 'per_person', baseRate: 65, tierMax: 4, extraPerPerson: 65, place: 'Falmouth' },
 }
 
 /** Airport transfers on the sheet: the 1-4 rate and the per-head rate from 5. */
@@ -134,7 +130,15 @@ const BY_AREA: Record<number, { addon: number; place: string }> = {
  */
 const RAFT_RATES = { negril: 150, lucea: 100, montego_bay: 90, trelawny: 100, runaway_bay: 100, ocho_rios: 100 } as const
 const HORSE_RATES = { negril: 150, lucea: 100, montego_bay: 100, trelawny: 100, runaway_bay: 100, ocho_rios: 100 } as const
+/**
+ * The Luminous Lagoon night boat ride (23), not on the sheet: Collin, Dec 17
+ * 2026, "From Negril it would be 80 per person / Ocho 70 / Montego Bay 60 /
+ * Lucea $70". No Falmouth or Runaway Bay rate from him; the owner keeps the
+ * tour's first figure, $65, there.
+ */
+const LAGOON_RATES = { negril: 80, lucea: 70, montego_bay: 60, trelawny: 65, runaway_bay: 65, ocho_rios: 70 } as const
 const PER_PERSON_BY_AREA: Record<number, { rates: Record<keyof typeof RAFT_RATES, number>; place: string }> = {
+  23: { rates: LAGOON_RATES, place: 'Falmouth' },
   3: { rates: RAFT_RATES, place: 'Falmouth' },
   8: { rates: HORSE_RATES, place: 'Ocho Rios' },
   9: { rates: HORSE_RATES, place: 'Ocho Rios' },

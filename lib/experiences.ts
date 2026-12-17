@@ -1335,11 +1335,12 @@ const CATALOG: CatalogEntry[] = [
     destination: "Falmouth",
     parish: "Trelawny",
     title: "Luminous Lagoon Night Boat Ride",
-    // Owner, Dec 17 2026: "$65 per person transportation and boat ride". Asked
-    // whether $65 is what Collin gets or what the guest pays: "Collin gets
-    // $65", and from every pickup area, Negril included. So one rate per
-    // person at any party size, and no rates by area.
-    pricing: { mode: 'per_person', baseRate: 65, tierMax: 4, extraPerPerson: 65 },
+    // Per person by pickup area (Collin, Dec 17 2026, asked whether the price
+    // depends on location: "From Negril it would be 80 per person / Ocho 70 /
+    // Montego Bay 60 / Lucea $70"). He gave no Falmouth or Runaway Bay rate;
+    // the owner keeps the first figure there ("Keep $65 there"). It was $65
+    // from every area for a few hours that day.
+    pricing: { mode: 'per_person', baseRate: 60, tierMax: 12, extraPerPerson: 60, zoneRates: { negril: 80, lucea: 70, montego_bay: 60, trelawny: 65, runaway_bay: 65, ocho_rios: 70 } },
     duration: "1 hr at the lagoon",
     rating: 0,
     reviews: 0,
