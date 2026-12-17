@@ -415,7 +415,7 @@ const VIDEOS = {
   // confirmed on Dec 17 2026. 12 s from their sharpest copy: the wide view of
   // the whole falls, the climbers, the top and the silky close, cropped clear
   // of their title card and handle.
-  waterfall:   '/media/video/dunns-river-falls-climb.mp4',
+  waterfall:   '/media/video/dunns-river-falls-climb-v2.mp4',
   blueHole:    '/media/video/blue-hole-ocho-rios.mp4',
   rafting:     '/media/video/bamboo-rafting-guests.mp4',
   whiteRiver:  '/media/video/30800508.mp4',
