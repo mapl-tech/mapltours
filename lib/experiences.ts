@@ -432,7 +432,11 @@ const VIDEOS = {
   // Collin's guests or his river; replace them with his own once a guest
   // agrees. The masters are already trimmed and framed (see mobileVideo).
   clearKayak:  '/media/video/19358284.mp4',
-  river:       '/media/video/11598677.mp4',
+  // Real tubing on the White River, Ocho Rios, from Life With LRV's short
+  // (youtube.com/shorts/Mfb02BZJWr0), used with permission as the owner
+  // confirmed on Dec 17 2026: the big group floating past, then the river
+  // opening up, 12 s in all.
+  river:       '/media/video/river-tubing-ocho-rios.mp4',
   cliffDiving: '/media/video/27952003.mp4',
   culture:     '/media/video/37177393.mp4',
   tubing:      '/media/video/6740290.mp4',
