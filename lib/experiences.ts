@@ -426,7 +426,10 @@ const VIDEOS = {
   horseback:   '/media/video/36685252.mp4',
   beachSwim:   '/media/video/10904849.mp4',
   jetSki:      '/media/video/15290251.mp4',
-  parasail:    '/media/video/2523901.mp4',
+  // Sharp stock footage (Pexels 37524340, 4K, a drone closing on two riders
+  // over open water, no land in shot): the old 720p clip was soft on a phone.
+  // Not filmed in Jamaica; replace it when there is footage from here.
+  parasail:    '/media/video/parasailing-open-sea.mp4',
   // The kind of shot Collin sent (Oct 5 2026): a drone straight down on a
   // guest lounging in a clear kayak. Both are stock from one Zanzibar drone
   // photographer on Pexels (dave white, 19358284 and 19358147), not
