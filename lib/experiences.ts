@@ -410,7 +410,11 @@ const VIDEOS = {
   // file shared between tours). Our own reels replace the stock files as
   // they come in: blueHole and rafting are ours, transcoded to 1080p from
   // the 4K masters in Images/collins/reels/Generated Reels (gitignored).
-  waterfall:   '/media/video/17259005.mp4',
+  // Dunn's River itself, from the Scott and Tracy Traveling short
+  // (youtube.com/shorts/v7hZg8SNnv8), used with their permission as the owner
+  // confirmed on Dec 17 2026. 12 s of the climb, cropped above their handle
+  // and cut past their opening title.
+  waterfall:   '/media/video/dunns-river-falls-climb.mp4',
   blueHole:    '/media/video/blue-hole-ocho-rios.mp4',
   rafting:     '/media/video/bamboo-rafting-guests.mp4',
   whiteRiver:  '/media/video/30800508.mp4',

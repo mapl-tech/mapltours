@@ -1423,6 +1423,10 @@ Still the owner's to decide:
 - A ride's `dnt` is the one sent with the quiet save. A no given in another tab between that save and Pay is not sent again, because the order has not changed. Closing it touches the checkout's request and is not done.
 - Setting the cookie from the server, so that Safari keeps an answer for the full 180 days.
 
+## Dunn's River video (Dec 17 2026)
+
+Tour 1 plays real footage of Dunn's River (`/media/video/dunns-river-falls-climb.mp4` and its phone, card and poster copies), from the YouTube short of "Scott and Tracy Traveling" (youtube.com/shorts/v7hZg8SNnv8). The owner sent it on Dec 17 2026 ("Use this for the Duns rivver falls video", "Remove any watermarks") and confirmed the same day: "I have their permission". Their handle and opening title are cropped and cut out. If they ever withdraw it, put back a clip that is ours.
+
 ## The share card (Dec 13 2026)
 
 Owner, Dec 13 2026: "We need a social share card like the DR site but branded for this site, do not included prices and make sure to choose the perfect picture", then "I like it, let's use it".
