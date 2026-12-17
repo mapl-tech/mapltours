@@ -59,6 +59,10 @@ const TOURS: Record<number, { mode: 'group' | 'per_person'; baseRate: number; ti
   19: { mode: 'per_person', baseRate: 235, tierMax: 4, extraPerPerson: 235 },
   21: { mode: 'per_person', baseRate: 210, tierMax: 4, extraPerPerson: 210 },
   22: { mode: 'per_person', baseRate: 250, tierMax: 4, extraPerPerson: 250 },
+  // The Luminous Lagoon night boat ride, not on the sheet: the owner, Dec 17
+  // 2026, "$65 per person transportation and boat ride", $65 being Collin's
+  // rate, from every pickup area.
+  23: { mode: 'per_person', baseRate: 65, tierMax: 4, extraPerPerson: 65, place: 'Falmouth' },
 }
 
 /** Airport transfers on the sheet: the 1-4 rate and the per-head rate from 5. */

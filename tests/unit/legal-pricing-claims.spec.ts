@@ -95,6 +95,7 @@ describe('the Activity Waiver names what we sell', () => {
   const COVERED_BY: Record<number, RegExp> = {
     1: /waterfall climbing/, 2: /waterfall climbing|swimming in natural bodies of water/, 3: /bamboo rafting/, 5: /all-terrain vehicles \(ATVs\)/, 6: /all-terrain vehicles \(ATVs\)/,
     7: /ziplining/, 8: /horseback riding/, 9: /horseback riding/, 10: /jet skiing/, 11: /parasailing/, 12: /kayaking/, 13: /river tubing/, 14: /cliff diving/, 15: /cultural activities/,
+    23: /boat rides/,
   }
 
   test('the sentence is found and still says the list is not the whole of it', () => {

@@ -1427,6 +1427,16 @@ Still the owner's to decide:
 
 Tour 1 plays real footage of Dunn's River (`/media/video/dunns-river-falls-climb.mp4` and its phone, card and poster copies), from the YouTube short of "Scott and Tracy Traveling" (youtube.com/shorts/v7hZg8SNnv8). The owner sent it on Dec 17 2026 ("Use this for the Duns rivver falls video", "Remove any watermarks") and confirmed the same day: "I have their permission". Their handle and opening title are cropped and cut out. If they ever withdraw it, put back a clip that is ours.
 
+## Luminous Lagoon Night Boat Ride (Dec 17 2026)
+
+Owner, Dec 17 2026: "add the luminous lagoon $65 per person transportation and boat ride". In the question dialog: $65 is what Collin gets ("Collin gets $65"), from every pickup area, Negril included ("Every area, Negril too").
+
+- **Tour 23**, `per_person` at $65 with no area rates, so guests pay $78 for one and $156 for two. `tests/unit/collin-sheet.spec.ts` pins it.
+- **The reel plays real drone footage** (`/media/video/luminous-lagoon.mp4`), from Royal Tours Vacations' YouTube short (youtube.com/shorts/4c18Hg0fliI). The owner sent it on Dec 17 2026: "Use this video for luminus lagoo", "We have permission". A slow zoom made from a still was turned down first ("no slow zoom, I need a real video").
+- **The listing photo** is the owner's picture of a guest swimming in the glow (`/tours/collins/luminous-lagoon.jpg`), used with their permission as the owner confirmed. They are recognisable.
+- The Activity Waiver names "boat rides" (LegalModal, dated Dec 17 2026), which covers it beside "swimming in natural bodies of water".
+- The old lagoon tour page redirects to the new one (`next.config.mjs`), and the lagoon blog post links it.
+
 ## The share card (Dec 13 2026)
 
 Owner, Dec 13 2026: "We need a social share card like the DR site but branded for this site, do not included prices and make sure to choose the perfect picture", then "I like it, let's use it".

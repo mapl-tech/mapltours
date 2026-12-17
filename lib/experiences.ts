@@ -452,6 +452,10 @@ const VIDEOS = {
   // jumps sit left of centre, so unlike the other clips its 9:16 window is
   // placed per shot (see mobileVideo).
   ricksCafe:   '/media/video/ricks-cafe-cliff-diving.mp4',
+  // Real drone footage of a swimmer in the glow, from Royal Tours Vacations'
+  // short (youtube.com/shorts/4c18Hg0fliI), used with permission as the owner
+  // confirmed on Dec 17 2026. 8.5 s of it, from where the glow fills out.
+  luminousLagoon: '/media/video/luminous-lagoon.mp4',
 } as const
 
 /**
@@ -1307,6 +1311,54 @@ const CATALOG: CatalogEntry[] = [
     ],
     description: "Up into the hills of St. Ann to the house where Robert Nesta Marley was born and the mausoleum where he rests, told by guides from the village.",
     tags: ["Bob Marley", "Heritage", "Nine Mile"],
+    kind: 'single',
+    comments: [],
+  },
+  {
+    id: 23,
+    destination: "Falmouth",
+    parish: "Trelawny",
+    title: "Luminous Lagoon Night Boat Ride",
+    // Owner, Dec 17 2026: "$65 per person transportation and boat ride". Asked
+    // whether $65 is what Collin gets or what the guest pays: "Collin gets
+    // $65", and from every pickup area, Negril included. So one rate per
+    // person at any party size, and no rates by area.
+    pricing: { mode: 'per_person', baseRate: 65, tierMax: 4, extraPerPerson: 65 },
+    duration: "1 hr at the lagoon",
+    rating: 0,
+    reviews: 0,
+    category: 'Water',
+    creator: 'mapltours',
+    followers: '',
+    gradient: 'linear-gradient(170deg, #000B2E 0%, #001A5C 52%, #0040A0 100%)',
+    emoji: '✨',
+    image: '/tours/collins/luminous-lagoon.jpg',
+    video: VIDEOS.luminousLagoon,
+    about: "After dark, a boat takes you out onto the lagoon at Falmouth, where the water holds millions of tiny living lights. Anything that stirs it makes it glow: your hand, the wake behind the boat, a fish passing underneath. Slip in if you like, and the light follows every move.",
+    ages: "All ages",
+    fitness: "Easy. You are seated on the boat, and getting into the water is your choice, so only do it if you are a comfortable swimmer. Children go with an adult.",
+    meetingPoint: "Hotel pickup",
+    fromHotel: "Allow about 2.5 to 3 hours from Montego Bay and Rose Hall, 4 to 5 from Ocho Rios, and 5 to 6.5 from Negril.",
+    included: [
+      "Round-trip private transport from your hotel",
+      "Boat ride on the Luminous Lagoon",
+    ],
+    notIncluded: [
+      "Food and drinks",
+      "Gratuities",
+    ],
+    bring: [
+      "A swimsuit and a towel, if you want to get in",
+      "A dry change of clothes",
+      "Insect repellent for the evening",
+      "Small US cash for tips",
+    ],
+    additionalInfo: [
+      "The boat goes out after dark. We confirm your pickup time the day before.",
+      "The glow is natural. It shows best on a dark night and can be fainter around a full moon or after heavy rain.",
+    ],
+    description: "Ride out after dark and watch the water light up electric blue every time it moves.",
+    tags: ["Night Tour", "Boat Ride", "Glowing Water"],
     kind: 'single',
     comments: [],
   },

@@ -227,6 +227,8 @@ export const PHOTOS = {
   kayakPair: { file: 'kayak-pair.jpg', width: 1200, height: 600, alt: 'Two women in one clear kayak on turquoise water, one of them smiling up at the drone' },
   riverTubing: { file: 'river-tubing.jpg', width: 1120, height: 560, alt: 'Riders in helmets tubing down a rocky river' },
   nineMile: { file: 'nine-mile.jpg', width: 720, height: 360, alt: 'The 9 Miles Trading Post, Bob Marley’s face painted above its door' },
+  // The owner's photo for the lagoon tour (23), Dec 17 2026: the listing image, cropped from the head down through the glow.
+  luminousLagoon: { file: 'luminous-lagoon.jpg', width: 1124, height: 562, alt: 'A swimmer in the lagoon at night, the water around them glowing bright blue' },
   // No tour has shown it since Oct 5 2026, when the clear kayak turned out to be a river photoshoot and 17 took `kayak`; kept so a tip already sent keeps its picture.
   kayaksAerial: { file: 'kayaks-aerial.jpg', width: 1120, height: 560, alt: 'Three kayaks on green water, seen from above' },
 } as const satisfies Record<string, TipPhoto>
@@ -260,6 +262,7 @@ export const TOUR_PHOTOS: Record<number, PhotoName | null> = {
   19: 'atv', // Zipline + ATV: the ATV Off-Road (6) in it, Collins's own buggies, not the listing's stock ATV in a desert (5976872.jpg)
   21: 'marthaBraeRaft', // Bamboo Rafting + Zipline: the listing's rafts are not on the Martha Brae (3), which it rafts
   22: 'ricksCafeCove',
+  23: 'luminousLagoon',
 }
 
 /** The general photo, for a tour with no photo of its own: the coast road every tour day starts on (hotel pickup). */

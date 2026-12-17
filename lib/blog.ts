@@ -1,6 +1,6 @@
 import { DESTINATION_IMAGES } from '@/lib/experiences'
 import { AUTO_POSTS } from './blog-auto'
-import { blogTownFare, blogTownFareRows, blogTownGroupRows } from './blog-prices'
+import { blogFrom, blogTownFare, blogTownFareRows, blogTownGroupRows } from './blog-prices'
 import { RIDE_FACTS, TRANSFER_FAQS } from './airport-transfers-content'
 
 export type BlogCategory = 'Stories' | 'Guides' | 'Food' | 'Culture' | 'Adventure'
@@ -253,6 +253,10 @@ const HAND_POSTS: BlogPost[] = [
       {
         type: 'p',
         text: "Ten minutes in, people stop taking photos. The phones don't capture it anyway. You just float on your back and watch the glow spread out around your body like a constellation you made yourself.",
+      },
+      {
+        type: 'p',
+        text: `We run it too: [the Luminous Lagoon night boat ride](/experience/luminous-lagoon-night-boat-ride) picks you up at your hotel, ${blogFrom(23)}.`,
       },
     ],
     relatedSlugs: ['first-time-jamaica', 'beyond-the-resort'],

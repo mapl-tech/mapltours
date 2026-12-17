@@ -66,9 +66,10 @@ const nextConfig = {
      *
      * Each goes to the nearest thing MAPL actually sells. Where there is no
      * equivalent any more (the Kingston food tours, the coffee trek, the
-     * luminous lagoon, the fishing trip) the target is /explore: that is the
-     * real catalogue for the category, which is what Google asks for when a
-     * product is gone, rather than a pretend match that wastes the click.
+     * fishing trip) the target is /explore: that is the real catalogue for
+     * the category, which is what Google asks for when a product is gone,
+     * rather than a pretend match that wastes the click. The luminous lagoon
+     * is sold again since Dec 2026, so its old page goes to the new one.
      */
     { source: '/experience/rastafari-indigenous-village-immersion', destination: '/experience/rasta-cultural-atv-safari', permanent: true },
     { source: '/experience/blue-hole-secret-falls-and-rope-swings', destination: '/experience/blue-hole-and-secret-falls', permanent: true },
@@ -80,8 +81,8 @@ const nextConfig = {
     // Both of these are Marley, and Nine Mile is the Marley tour MAPL runs.
     { source: '/experience/bob-marley-heritage-pilgrimage', destination: '/experience/bob-marley-nine-mile-pilgrimage', permanent: true },
     { source: '/experience/reggae-roots-studio-session-and-sound-system', destination: '/experience/bob-marley-nine-mile-pilgrimage', permanent: true },
+    { source: '/experience/luminous-lagoon-bioluminescent-night-swim', destination: '/experience/luminous-lagoon-night-boat-ride', permanent: true },
     // No current equivalent: send to the catalogue rather than fake a match.
-    { source: '/experience/luminous-lagoon-bioluminescent-night-swim', destination: '/explore', permanent: true },
     { source: '/experience/glorias-seafood-and-port-royal-history-walk', destination: '/explore', permanent: true },
     { source: '/experience/kingston-street-food-and-market-crawl', destination: '/explore', permanent: true },
     { source: '/experience/sunrise-coffee-trek-and-farm-tasting', destination: '/explore', permanent: true },

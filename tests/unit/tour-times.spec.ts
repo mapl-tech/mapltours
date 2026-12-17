@@ -20,6 +20,8 @@ const COUNTS: Record<number, number> = {
   // the day; Raft + Kayak + Drone is a fair half day there; the Triple Pack
   // was always a full day.
   16: 8, 17: 4, 18: 8, 19: 8, 21: 8, 22: 8,
+  // The lagoon boat ride: about an hour at the water, after dark.
+  23: 1,
 }
 
 describe('tour times', () => {
