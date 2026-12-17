@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { experiences, singleExperiences, packageExperiences, DESTINATION_IMAGES, TOUR_DESTINATIONS, slugify, type Experience } from '@/lib/experiences'
 import { ADMIN_CHARGE_PERCENT } from '@/lib/refund-pricing'
 import { EATS } from '@/lib/eats'
-import { priceUnitLabel, isZonePriced } from '@/lib/experiences'
+import { priceUnitLabel, isZonePriced, HEVC_SOURCE_TYPE } from '@/lib/experiences'
 import { shownPrice, AREA_TOWN } from '@/lib/stay-area'
 import { useStayZone } from '@/lib/use-stay-zone'
 import { useCartStore } from '@/lib/cart'
@@ -14,7 +14,7 @@ import { isKeyOrReaderClick } from '@/lib/press'
 import { fitCandidateStop, MAX_STOP_GAP_MIN } from '@/lib/day-route'
 import { DAILY_HOUR_LIMIT } from '@/lib/day-hours'
 import { useHydrated } from '@/lib/use-hydrated'
-import { CULTURE_IMAGE, HERO_VIDEO_540, HERO_VIDEO_720, HERO_VIDEO_1080, HERO_VIDEO_PHONE, HERO_POSTER_PHONE, HERO_POSTER } from '@/lib/images'
+import { CULTURE_IMAGE, HERO_VIDEO_540, HERO_VIDEO_720, HERO_VIDEO_1080, HERO_VIDEO_PHONE, HERO_VIDEO_PHONE_HEVC, HERO_POSTER_PHONE, HERO_POSTER } from '@/lib/images'
 import ExpCard from './ExpCard'
 import MobileShort from './MobileShort'
 import ReelStories from './ReelStories'
@@ -42,12 +42,13 @@ function HeroVideo({ poster }: { poster: string }) {
     if (conn?.saveData || conn?.effectiveType === '2g' || conn?.effectiveType === 'slow-2g') return
     const slow = conn?.effectiveType === '3g'
 
-    // One file per screen size. A phone shows a cover-cropped slice of the
-    // frame, so the bio page's 720x540 cut looks like 1080p did there while
-    // costing a fraction of it.
+    // One file per screen size. A phone shows a tall slice of the frame, so
+    // it gets exactly that slice, in HEVC where the browser can play it (the
+    // same test as the home rail).
     const phone = window.matchMedia('(max-width: 767px)').matches
     const w = window.innerWidth * Math.min(window.devicePixelRatio || 1, 2)
-    const file = phone ? HERO_VIDEO_PHONE : w <= 900 ? HERO_VIDEO_540 : w <= 1600 ? HERO_VIDEO_720 : HERO_VIDEO_1080
+    const hevc = document.createElement('video').canPlayType(HEVC_SOURCE_TYPE) !== ''
+    const file = phone ? (hevc ? HERO_VIDEO_PHONE_HEVC : HERO_VIDEO_PHONE) : w <= 900 ? HERO_VIDEO_540 : w <= 1600 ? HERO_VIDEO_720 : HERO_VIDEO_1080
 
     // Start a beat after the load event (fonts, poster, scripts are in), so
     // the loop never competes with the poster for LCP. The wait is capped:

@@ -21,8 +21,14 @@ export const HERO = '/media/img/14788935-hero.jpg'
 export const HERO_VIDEO_540 = '/hero-montage-540.mp4'
 export const HERO_VIDEO_720 = '/hero-montage-720.mp4'
 export const HERO_VIDEO_1080 = '/hero-montage-1080.mp4'
-/** Phones get the bio page's own 720x540 cut (1.3 MB), the centre 4:3 of the 1080p montage. */
-export const HERO_VIDEO_PHONE = '/hero-montage-phone.mp4'
+/**
+ * Phones get the slice of the frame they actually show (768x1080, x 576 to
+ * 1344 of the 1080p montage, the poster's own crop), about 2 Mbps, with an
+ * HEVC copy at about half that. Until Dec 17 2026 they got a 720x540 cut and
+ * showed a 384-pixel-wide slice of it, drawn three times up.
+ */
+export const HERO_VIDEO_PHONE = '/hero-montage-phone-v2.mp4'
+export const HERO_VIDEO_PHONE_HEVC = '/hero-montage-phone-v2.hevc.mp4'
 /**
  * Its poster: the 1080p montage's first frame, cut to what a phone's hero shows
  * of the cover-cropped clip (768x1080, x 576 to 1344). At 720x540 a phone drew

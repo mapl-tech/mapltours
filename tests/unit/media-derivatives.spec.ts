@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { closeSync, existsSync, openSync, readSync } from 'node:fs'
 import { join } from 'node:path'
 import { experiences, mobileVideo, mobileHevcVideo, videoPoster, cardVideo } from '@/lib/experiences'
-import { HERO_VIDEO_PHONE, HERO_POSTER_PHONE, HERO_POSTER, HERO_VIDEO_540, HERO_VIDEO_720, HERO_VIDEO_1080 } from '@/lib/images'
+import { HERO_VIDEO_PHONE, HERO_VIDEO_PHONE_HEVC, HERO_POSTER_PHONE, HERO_POSTER, HERO_VIDEO_540, HERO_VIDEO_720, HERO_VIDEO_1080 } from '@/lib/images'
 
 const pub = (p: string) => join(process.cwd(), 'public', p)
 
@@ -47,7 +47,7 @@ describe('phone video derivatives', () => {
   })
 
   test('every home hero file the component can pick exists', () => {
-    for (const f of [HERO_VIDEO_PHONE, HERO_POSTER_PHONE, HERO_POSTER, HERO_VIDEO_540, HERO_VIDEO_720, HERO_VIDEO_1080]) {
+    for (const f of [HERO_VIDEO_PHONE, HERO_VIDEO_PHONE_HEVC, HERO_POSTER_PHONE, HERO_POSTER, HERO_VIDEO_540, HERO_VIDEO_720, HERO_VIDEO_1080]) {
       expect(existsSync(pub(f)), f).toBe(true)
     }
   })

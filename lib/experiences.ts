@@ -445,7 +445,9 @@ const VIDEOS = {
   // wall, the shops and the drummers, outdoor shots only (their own caption
   // says no video is allowed indoors).
   culture:     '/media/video/nine-mile-tour.mp4',
-  tubing:      '/media/video/6740290.mp4',
+  // Tubing + Clear Kayak (16): other moments of the same White River footage
+  // as `river` above, so the two pages do not play the same clip.
+  tubing:      '/media/video/tubing-kayak-combo.mp4',
   clearKayakPair: '/media/video/19358147.mp4',
   waterfall2:  '/media/video/33720041.mp4',
   offRoad2:    '/media/video/5319274.mp4',

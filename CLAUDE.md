@@ -1433,7 +1433,7 @@ Tour 15 plays footage of Nine Mile itself (`/media/video/nine-mile-tour.mp4`), f
 
 ## River Tubing video (Dec 17 2026)
 
-Tour 13 plays real tubing on the White River (`/media/video/river-tubing-ocho-rios.mp4`), from Life With LRV's YouTube short (youtube.com/shorts/Mfb02BZJWr0). The owner, Dec 17 2026: "Use this for the river tubing video, we have their permission". Package 16 (Tubing + Clear Kayak) still plays its own stock clip.
+Tour 13 plays real tubing on the White River (`/media/video/river-tubing-ocho-rios.mp4`), from Life With LRV's YouTube short (youtube.com/shorts/Mfb02BZJWr0). The owner, Dec 17 2026: "Use this for the river tubing video, we have their permission". Package 16 (Tubing + Clear Kayak) plays other moments of the same footage (`tubing-kayak-combo.mp4`, the owner the same day: "Do them").
 
 ## Luminous Lagoon Night Boat Ride (Dec 17 2026)
 
