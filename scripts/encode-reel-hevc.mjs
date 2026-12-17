@@ -36,11 +36,16 @@ const only = process.env.ONLY ? new Set(process.env.ONLY.split(',')) : null
 // target down until it is at least 10% smaller than the H.264 file.
 const CRF_STEPS = [26, 29, 32]
 
-function encode(src, out, crf) {
+// A clip the lean default spoils gets its own quality: falling water and
+// leaves break up at 1.3 Mbps (owner, Dec 17 2026, of the Dunn's River
+// video: "make sure the quality is good").
+const QUALITY = { 'dunns-river-falls-climb': { crf: 24, maxrate: 2600 } }
+
+function encode(src, out, crf, maxrate = 1300) {
   return spawnSync(ffmpeg, [
     '-y', '-v', 'error', '-i', src,
     '-c:v', 'libx265', '-preset', 'slow', '-crf', String(crf),
-    '-x265-params', 'vbv-maxrate=1300:vbv-bufsize=2600:log-level=error',
+    '-x265-params', `vbv-maxrate=${maxrate}:vbv-bufsize=${maxrate * 2}:log-level=error`,
     '-tag:v', 'hvc1', '-pix_fmt', 'yuv420p',
     '-movflags', '+faststart', '-an', out,
   ], { stdio: 'inherit' })
@@ -69,8 +74,9 @@ for (const id of ids) {
   }
   let ok = false
   let crfUsed = null
-  for (const crf of CRF_STEPS) {
-    if (encode(src, out, crf).status !== 0) break
+  const own = QUALITY[id]
+  for (const crf of own ? [own.crf] : CRF_STEPS) {
+    if (encode(src, out, crf, own?.maxrate).status !== 0) break
     crfUsed = crf
     if (statSync(out).size <= statSync(src).size * 0.9) {
       ok = true

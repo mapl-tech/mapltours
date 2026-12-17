@@ -412,8 +412,9 @@ const VIDEOS = {
   // the 4K masters in Images/collins/reels/Generated Reels (gitignored).
   // Dunn's River itself, from the Scott and Tracy Traveling short
   // (youtube.com/shorts/v7hZg8SNnv8), used with their permission as the owner
-  // confirmed on Dec 17 2026. 12 s of the climb, cropped above their handle
-  // and cut past their opening title.
+  // confirmed on Dec 17 2026. 12 s from their sharpest copy: the wide view of
+  // the whole falls, the climbers, the top and the silky close, cropped clear
+  // of their title card and handle.
   waterfall:   '/media/video/dunns-river-falls-climb.mp4',
   blueHole:    '/media/video/blue-hole-ocho-rios.mp4',
   rafting:     '/media/video/bamboo-rafting-guests.mp4',
