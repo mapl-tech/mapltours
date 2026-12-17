@@ -1427,6 +1427,10 @@ Still the owner's to decide:
 
 Tour 1 plays real footage of Dunn's River (`/media/video/dunns-river-falls-climb-v3.mp4` and its phone, card and poster copies), from the YouTube short of "Scott and Tracy Traveling" (youtube.com/shorts/v7hZg8SNnv8). The owner sent it on Dec 17 2026 ("Use this for the Duns rivver falls video", "Remove any watermarks") and confirmed the same day: "I have their permission". Their handle and opening title card are cropped out. The owner then asked for the better parts and good quality ("There are better parts of the duns river falls video you can use, and make sure the quality is good"), so it was recut from the 1304x1842 copy, opening on the wide view of the whole falls, and encoded above the usual bitrate (`QUALITY` in `scripts/encode-reel-hevc.mjs`). The owner then saw pauses in it ("There are parts in the video that have a pause"): their closing shot is a still photo with a slow zoom, and one frame near the start is repeated. Both are left out. If they ever withdraw it, put back a clip that is ours.
 
+## Nine Mile video (Dec 17 2026)
+
+Tour 15 plays footage of Nine Mile itself (`/media/video/nine-mile-tour.mp4`), from E&K Vibe's video (youtube.com/watch?v=Vdx0a3bkPAY). The owner, Dec 17 2026: "We have permison to use this for the nine mile video, anything we can use here?". Outdoor shots only: the video's own caption says no video is allowed indoors, so keep indoor footage out. Their mausoleum shot is a still photo and their title cards and captions are cropped or cut out.
+
 ## River Tubing video (Dec 17 2026)
 
 Tour 13 plays real tubing on the White River (`/media/video/river-tubing-ocho-rios.mp4`), from Life With LRV's YouTube short (youtube.com/shorts/Mfb02BZJWr0). The owner, Dec 17 2026: "Use this for the river tubing video, we have their permission". Package 16 (Tubing + Clear Kayak) still plays its own stock clip.

@@ -39,7 +39,7 @@ const CRF_STEPS = [26, 29, 32]
 // A clip the lean default spoils gets its own quality: falling water and
 // leaves break up at 1.3 Mbps (owner, Dec 17 2026, of the Dunn's River
 // video: "make sure the quality is good").
-const QUALITY = { 'dunns-river-falls-climb-v3': { crf: 24, maxrate: 2600 }, 'river-tubing-ocho-rios': { crf: 26, maxrate: 2200 } }
+const QUALITY = { 'dunns-river-falls-climb-v3': { crf: 24, maxrate: 2600 }, 'river-tubing-ocho-rios': { crf: 26, maxrate: 2200 }, 'nine-mile-tour': { crf: 25, maxrate: 2200 } }
 
 function encode(src, out, crf, maxrate = 1300) {
   return spawnSync(ffmpeg, [
