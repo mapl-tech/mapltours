@@ -326,16 +326,24 @@ async function handle(request: NextRequest) {
   // not abandoned if its guest has since paid for the same kind of booking.
   // A failed read leaves the map empty: the sweep as it was, not one that stops.
   const paidSince = new Map<string, number>()
+  // And the very orders that were paid, whenever this cart was started: the
+  // same trip, date, party, amount and address (cart_hash) is not an
+  // unfinished trip. A second tab's quiet save, or one landing a moment after
+  // the payment, is dated after it and slipped past the rule above: "Your trip
+  // is still saved", to a guest who had just paid for it.
+  const paidOrders = new Set<string>()
+  const orderOf = (r: Row) => (r.cart_hash ? `${r.booking_type ?? 'tour'}:${r.cart_hash}` : '')
   {
     const since = new Date(now - FOLLOW_UP_LOOKBACK_DAYS * 24 * 60 * 60 * 1000).toISOString()
     const { data: paidRows, error: paidErr } = await supabase
       .from('bookings')
-      .select('email, booking_type, paid_at')
+      .select('email, booking_type, paid_at, cart_hash')
       .eq('status', 'paid')
       .gte('paid_at', since)
       .limit(2000)
     if (paidErr) console.error('[abandoned-cart] recent paid query failed', paidErr.message)
     for (const r of (paidRows ?? []) as Row[]) {
+      if (orderOf(r)) paidOrders.add(orderOf(r))
       const at = Date.parse(String(r.paid_at ?? ''))
       if (!r.email || Number.isNaN(at)) continue
       const key = `${r.booking_type ?? 'tour'}:${mailboxKey(String(r.email))}`
@@ -380,6 +388,7 @@ async function handle(request: NextRequest) {
     // nobody means to nudge a guest who has paid.
     const bookedAt = paidSince.get(`${b.booking_type ?? 'tour'}:${inbox}`)
     if (bookedAt && bookedAt >= new Date(b.created_at).getTime()) { summary.skipped.push(`${ref}:booked_since`); continue }
+    if (paidOrders.has(orderOf(b))) { summary.skipped.push(`${ref}:already_booked`); continue }
 
     // Atomic claim: only one worker wins the NULL → now() transition.
     const nowIso = new Date().toISOString()
@@ -504,6 +513,7 @@ async function handle(request: NextRequest) {
       // stops (owner, Nov 15 2026). Wider than the first reminder's rule.
       const bookedAt = Math.max(paidSince.get(`tour:${inbox}`) ?? 0, paidSince.get(`transfer:${inbox}`) ?? 0)
       if (bookedAt && bookedAt >= created) { skip('booked_since'); continue }
+      if (paidOrders.has(orderOf(b))) { skip('already_booked'); continue }
       if ((newestCart.get(`${b.booking_type ?? 'tour'}:${inbox}`) ?? 0) > created) { skip('newer_cart'); continue }
 
       // The button rebuilds the trip on any device when one link can carry

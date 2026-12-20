@@ -18,6 +18,9 @@ import {
 import LegalModal from '@/components/checkout/LegalModal'
 import DeferredPaymentPanel, { type IntentResult } from '@/components/checkout/one-page/DeferredPaymentPanel'
 import { createIntentSession, type PostOutcome, type SendOptions } from '@/components/checkout/one-page/intent-session'
+import PaidAlready from '@/components/checkout/one-page/PaidAlready'
+import { useFreshAfterPaying } from '@/components/checkout/one-page/useFreshAfterPaying'
+import { awaitPayment, awaitedPayment, paymentHeard } from '@/lib/unsettled-payment'
 import AskFirst from '@/components/AskFirst'
 import { Card, SectionTitle, TextField, Stepper, Reassurance, LinkButton, focusFirstError } from '@/components/checkout/one-page/fields'
 import { useHydrated } from '@/components/checkout/one-page/useHydrated'
@@ -228,7 +231,9 @@ export default function OnePageTransfersCheckout() {
   // What this page has been issued so far: the intent to reuse, the request
   // on the wire, and the booking a POST for a changed ride must supersede
   // (see components/checkout/one-page/intent-session.ts).
-  const [session] = useState(() => createIntentSession<IntentResult>())
+  const [session] = useState(() => createIntentSession<IntentResult>(awaitedPayment('transfer')))
+  // The confirmation of a payment this tab never heard about, once the server says it went through.
+  const [paidUrl, setPaidUrl] = useState<string | null>(null)
   const pricingKey = pricingKeyOf(body)
   useEffect(() => { setServerGift(null); setServerCoupon(null); setServerDue(null); setServerError(null) }, [pricingKey])
   // The order on the page right now, readable from a request still on the wire.
@@ -293,6 +298,19 @@ export default function OnePageTransfersCheckout() {
    */
   const createIntent = useCallback((opts?: SendOptions): Promise<IntentResult> => session.send(body, (p) => runIntent(p, departureFlightNote), opts), [session, body, runIntent, departureFlightNote])
 
+  // Once per page load, and never once Pay has sent its own request.
+  const autoSaved = useRef(false)
+  /** The Pay tap's own request: from here the tab waits to hear how the payment ends (lib/unsettled-payment). */
+  const payIntent = useCallback(async (opts?: SendOptions): Promise<IntentResult> => {
+    autoSaved.current = true
+    const res = await createIntent(opts)
+    if ('clientSecret' in res) awaitPayment('transfer', res.bookingId)
+    if ('navigate' in res) paymentHeard('transfer')
+    return res
+  }, [createIntent])
+  const onPaid = useCallback(() => paymentHeard('transfer'), [])
+  useFreshAfterPaying()
+
   // ── Save quietly, once, so an abandoned checkout is visible and can be
   //    recovered. Once per page load (each distinct order is its own cart
   //    hash and would otherwise leave a trail of pending rows and live
@@ -300,13 +318,14 @@ export default function OnePageTransfersCheckout() {
   //    it, and a covered fare is marked paid outright), and never navigates:
   //    this request is unattended. ──
   const detailsComplete = hydrated && !!item && Object.keys(validateTransferForm({ contact: form, legs, minDateTime })).length === 0
-  const autoSaved = useRef(false)
   useEffect(() => {
     if (!detailsComplete || autoSaved.current || giftCard) return
     const timer = window.setTimeout(() => {
       if (autoSaved.current) return
       autoSaved.current = true
       void createIntent().then((res) => {
+        // This tab's earlier payment went through (see the tour page).
+        if ('navigate' in res) setPaidUrl(res.navigate)
         if ('error' in res && res.error !== PAYMENT_SERVICE_UNREACHABLE) setServerError(res.error)
       })
     }, AUTO_SAVE_DELAY_MS)
@@ -584,13 +603,14 @@ export default function OnePageTransfersCheckout() {
             {/* ── 3. Payment ── */}
             <div ref={payCardRef}>
               <Card className="opc-pad opc-card-pay">
-                <SectionTitle step={3} title="Payment" sub={amountCents >= 50 ? `${formatUsd(finalTotal)} today. Nothing is charged until you press the button below.` : 'Nothing to charge today.'} />
-                <DeferredPaymentPanel
+                <SectionTitle step={3} title="Payment" sub={paidUrl ? 'Already paid.' : amountCents >= 50 ? `${formatUsd(finalTotal)} today. Nothing is charged until you press the button below.` : 'Nothing to charge today.'} />
+                {paidUrl ? <PaidAlready href={paidUrl} /> : <DeferredPaymentPanel
                   amountCents={amountCents}
                   returnUrl="/transfers/confirm"
                   payLabel={amountCents >= 50 ? `Pay ${formatUsd(finalTotal)}` : 'Complete booking'}
                   validate={validate}
-                  createIntent={createIntent}
+                  createIntent={payIntent}
+                  onPaid={onPaid}
                   registerPay={registerPay}
                   billing={{ name: contactName || undefined, email: form.email.trim() || undefined, phone: form.phone.trim() || undefined }}
                   purchaseMatch={{ email: form.email, phone: form.phone, firstName: form.firstName, lastName: form.lastName }}
@@ -601,7 +621,7 @@ export default function OnePageTransfersCheckout() {
                   <p style={{ marginTop: 18, fontFamily: FONT, fontSize: 13, lineHeight: 1.55, color: 'var(--text-tertiary)' }}>
                     By paying you agree to the <LinkButton onClick={() => setLegal('terms')}>Terms</LinkButton> and the <LinkButton onClick={() => setLegal('cancellation')}>Cancellation Policy</LinkButton>.
                   </p>
-                </DeferredPaymentPanel>
+                </DeferredPaymentPanel>}
               </Card>
             </div>
           </div>
@@ -614,7 +634,8 @@ export default function OnePageTransfersCheckout() {
         </div>
       )}
 
-      {hydrated && item && (
+      {/* Gone once the ride turns out to be paid: there is nothing to continue to. */}
+      {hydrated && item && !paidUrl && (
         <div className="opc-sticky" data-visible={!payInView} aria-hidden={payInView}>
           <div>
             <span className="opc-sticky-label">Total</span>

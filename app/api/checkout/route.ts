@@ -24,6 +24,7 @@ import { addSettledBookingToOpsCalendar } from '@/lib/ops-calendar'
 import { withConfirmProof } from '@/lib/confirm-proof-server'
 import { zoneOfPickup, pickupNeedsArea } from '@/lib/tour-zone-of'
 import { TOUR_ZONE_LABEL, type TourZone } from '@/lib/tour-zones'
+import { PAYMENT_STATE_UNKNOWN, namedBooking, settledByThisGift } from '@/lib/already-paid'
 import { PAYMENT_SITE, bookingPaymentDescription } from '@/lib/payment-labels'
 
 /**
@@ -234,6 +235,21 @@ async function checkout(request: NextRequest) {
         { error: 'Please accept the participation waiver to continue.', requestId: reqId },
         { status: 400 },
       )
+    }
+
+    // 0-bis. One trip is paid for once (lib/already-paid). A page that names a
+    //     booking of its own that is already PAID never heard Stripe say so:
+    //     it is shown that confirmation, and nothing is priced or minted.
+    //     Before the codes, because the first payment has used up a one-use
+    //     code, and its refusal would send the guest on at full price.
+    const named = { id: body.supersedeBookingId, kind: 'tour' as const, email: body.customer?.email }
+    const earlier = await namedBooking(createServiceClient(), request, named)
+    if (earlier.state === 'paid') {
+      console.warn('[checkout]', reqId, 'the page has already paid, showing its confirmation', { booking: earlier.bookingId })
+      return NextResponse.json({ alreadyPaid: true, bookingId: earlier.bookingId, requestId: reqId })
+    }
+    if (earlier.state === 'unreadable') {
+      return NextResponse.json({ error: PAYMENT_STATE_UNKNOWN, requestId: reqId }, { status: 503 })
     }
 
     // 0. Resolve the authenticated user (checkout requires login) and look
@@ -521,6 +537,19 @@ async function checkout(request: NextRequest) {
     //     client-supplied id removes both: you can only kill what you were
     //     given, and only if it still matches your own email and type.
     const supersedeId = typeof body.supersedeBookingId === 'string' ? body.supersedeBookingId : null
+    if (supersedeId && supersedeId !== bookingId) {
+      // Asked again now that this request's row is in: the webhook can mark
+      // the named booking paid between the look at the top and the insert, and
+      // the supersede below reads only rows that are not paid (0-bis).
+      const now = await namedBooking(supabase, request, named)
+      if (now.state !== 'open') {
+        await supabase.from('bookings').update({ status: 'canceled' })
+          .eq('id', bookingId!).eq('status', 'pending').is('stripe_payment_id', null)
+        if (now.state === 'unreadable') return NextResponse.json({ error: PAYMENT_STATE_UNKNOWN, requestId: reqId }, { status: 503 })
+        console.warn('[checkout]', reqId, 'the named booking was paid while this one was made, showing its confirmation', { booking: now.bookingId })
+        return NextResponse.json({ alreadyPaid: true, bookingId: now.bookingId, requestId: reqId })
+      }
+    }
     if (supersedeId && supersedeId !== bookingId && /^[0-9a-f-]{36}$/i.test(supersedeId)) {
       try {
         const { data: prev } = await supabase
@@ -1055,6 +1084,15 @@ async function checkout(request: NextRequest) {
           .from('bookings').select('status').eq('id', bookingId!).maybeSingle()
         if (bkNow?.status === 'paid') {
           return NextResponse.json({ alreadyPaid: true, bookingId, requestId: reqId })
+        }
+        // Or it emptied on this very order a moment ago, in a request whose
+        // answer the guest's phone lost (lib/already-paid settledByThisGift).
+        const settledBy = await settledByThisGift(supabase, { cartHash, kind: 'tour' })
+        if (settledBy && settledBy !== bookingId) {
+          await supabase.from('bookings').update({ status: 'canceled' })
+            .eq('id', bookingId!).eq('status', 'pending').is('stripe_payment_id', null)
+          await releaseHeldRewardUnlessSibling()
+          return NextResponse.json({ alreadyPaid: true, bookingId: settledBy, requestId: reqId })
         }
         await releaseHeldRewardUnlessSibling()
         return NextResponse.json({ error: claimed.message, giftCode: true, bookingId, requestId: reqId }, { status: 400 })

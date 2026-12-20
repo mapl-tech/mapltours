@@ -81,6 +81,22 @@ describe('intent session', () => {
     expect(bodies).toHaveLength(2)
   })
 
+  it('a page loaded again names the booking this tab never heard back about, on its first request (Dec 17 2026)', async () => {
+    const s = createIntentSession<R>(ID_A)
+    const { bodies, post } = recorder(() => ok(ID_B))
+    await s.send(quiet, post)
+    expect(bodies[0]).toEqual({ ...quiet, supersedeBookingId: ID_A })
+    // From then on it is an ordinary session: the booking it was given is the one it names.
+    await s.send(edited, post)
+    expect(bodies[1]).toEqual({ ...edited, supersedeBookingId: ID_B })
+    // Nothing awaited, or nonsense: the first request names nothing, as ever.
+    for (const none of [null, undefined, 'not-a-booking']) {
+      const fresh = recorder(() => ok(ID_A))
+      await createIntentSession<R>(none).send(quiet, fresh.post)
+      expect(fresh.bodies[0], String(none)).toEqual(quiet)
+    }
+  })
+
   it('the tour Pay, which adds only the waiver, names the quiet-save row (the server skips its own row)', async () => {
     const s = createIntentSession<R>()
     const { bodies, post } = recorder(() => ok(ID_A))

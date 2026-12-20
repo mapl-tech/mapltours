@@ -78,6 +78,19 @@ export function requestHoldsSecret(request: NextRequest, clientSecret: string | 
   }
 }
 
+/**
+ * Does this request's proof cookie hold the proof of this booking? It does when a checkout route gave this browser the
+ * booking (withConfirmProof). For the checkout routes themselves (lib/already-paid), so it reads the request.
+ */
+export function requestHoldsBooking(request: NextRequest, bookingId: string): boolean {
+  try {
+    const mine = bookingProof(bookingId)
+    return !!mine && readProofs(request.cookies?.get(PROOF_COOKIE)?.value).some((p) => same(p, mine))
+  } catch {
+    return false
+  }
+}
+
 export interface ConfirmOwner {
   /** Null when the intent succeeded but no booking row was found. */
   id: string | null

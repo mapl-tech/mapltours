@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { useCartStore } from '@/lib/cart'
 import { trackPurchase, type AnalyticsItem } from '@/lib/analytics'
 import { firstTime } from '@/lib/once'
+import { paymentHeard } from '@/lib/unsettled-payment'
 
 /**
  * Client-only work on the success variant of /checkout/confirm: clear the
@@ -26,6 +27,9 @@ export default function ConfirmClient({
   items?: AnalyticsItem[]
 }) {
   const clearCart = useCartStore((s) => s.clearCart)
+
+  // This tab has now heard how that payment ended (lib/unsettled-payment).
+  useEffect(() => { paymentHeard('tour', bookingRef) }, [bookingRef])
 
   // Once per booking, not once per visit: a guest who pays, builds a second
   // trip and comes back to this page (Back, or a phone reloading the tab)

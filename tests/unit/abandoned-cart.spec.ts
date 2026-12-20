@@ -520,6 +520,22 @@ describe('a guest who has since paid is not nudged', () => {
     expect((await sweep()).skipped).toContain('MAPL-AAAAAAAA:booked_since')
   })
 
+  test('the very order that was paid, in a row made just after the payment: never "still saved" (Dec 17 2026)', async () => {
+    // A quiet save that landed a moment after the payment, or a second tab's: dated after it, so not "booked since".
+    const order = { cart_hash: 'the-same-order' }
+    state.rows = [row(order), paid({ ...order, paid_at: new Date(Date.now() - 5 * HOUR).toISOString() })]
+    state.piStatuses = { pi_1: 'requires_payment_method' }
+    const body = await sweep()
+    expect(body.emailed).toBe(0)
+    expect(body.skipped).toContain('MAPL-AAAAAAAA:already_booked')
+    expect(state.updates).toHaveLength(0)
+    // Another order of theirs is still theirs to finish; so is a row with no hash on it.
+    for (const over of [{ cart_hash: 'another-order' }, {}]) {
+      state.rows = [row(over), paid({ ...order, paid_at: new Date(Date.now() - 5 * HOUR).toISOString() })]
+      expect((await sweep()).emailed, JSON.stringify(over)).toBe(1)
+    }
+  })
+
   test('paid BEFORE the cart was started (an earlier trip): the cart is still theirs to finish', async () => {
     state.rows = [row(), paid({ paid_at: new Date(Date.now() - 5 * HOUR).toISOString() })]
     state.piStatuses = { pi_1: 'requires_payment_method' }
@@ -731,6 +747,17 @@ describe('the follow-ups: day 3 without the code, day 7 with it', () => {
     await sweep()
     expect(followSends()[0].subject).toBe('5% off Bamboo Rafting on the Martha Brae')
     expect(await html()).toContain('$218.50')
+  })
+
+  test('nor does it go out for an order already paid, whenever it was paid (Dec 17 2026)', async () => {
+    const bought = { id: 'dddddddd-1111-2222-3333-444444444444', email: 'vanessa@example.com', status: 'paid', cart_hash: 'the-same-order', stripe_payment_id: 'pi_paid', paid_at: ago(8 * 24), created_at: ago(8 * 24) }
+    for (const due of [day3, day7]) {
+      state.rows = [due({ cart_hash: 'the-same-order' }), { ...row(), ...bought }]
+      state.sends = []; state.updates = []
+      const body = await sweep()
+      expect(followSends()).toHaveLength(0)
+      expect(body.skipped.some((x) => /^MAPL-BBBBBBBB:follow_up_[23]_already_booked$/.test(x)), String(body.skipped)).toBe(true)
+    }
   })
 
   test('the flow stops when they book anything: this trip, another tour, or a ride', async () => {

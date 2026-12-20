@@ -355,6 +355,17 @@ Rules, enforced in code:
 - **Mobile.** 16px inputs (no iOS zoom), 44px targets on every standalone control, the order summary inline before payment, and a bottom bar with the total that shows only while the payment card is off screen. From 900px the summary is a sticky rail.
 - **Testing.** Walk it on the dev server (`:3100`) with an `@example.com` email; a test card on the live key produces a clean decline and proves the intent path without charging. Remove the rows you created (and cancel their PaymentIntents) afterwards. Never complete the details form on production: that creates a live pending row and intent.
 
+### One trip is paid for once (Dec 20 2026)
+
+A guest whose card was charged while the phone lost Stripe's answer ("you have not been charged") could tap Pay again and be charged twice: the webhook had marked the booking paid, the routes looked the named booking up among pending and declined rows only, and minted a second intent. Found on the Dominican site and reproduced against both routes here; no guest had paid twice (31 paid bookings checked). Ported from that site (`lib/already-paid.ts`, `lib/unsettled-payment.ts`). Do not remove either half.
+
+- **Both checkout routes** ask `namedBooking` first, before any code or price (the first payment has used up a one-use code), and again once the new row is in, because the webhook can land in between. Paid and theirs (same email, or this browser's booking proof) answers `alreadyPaid`. A read that fails takes no money (503). A refunded booking, or another guest's, changes nothing; a second trip booked on purpose names nothing.
+- **After a reload** the tab still names it: Pay keeps the booking id in sessionStorage until the tab hears the end (a day at most), and the page says "Your payment went through." in place of the card form (`PaidAlready`).
+- **A gift card that covered everything**: the same order within 10 minutes with the card it just emptied is answered with its confirmation (`settledByThisGift`). Buying a gift card asks Stripe how the last payment ended before another is made.
+- **The quiet save** never goes out once Pay has sent its request, the reminder job skips an order already paid (`cart_hash`), and a checkout restored by Back after paying loads fresh.
+
+Tests: `already-paid.spec.ts` and the "already paid" and "gift card has just settled" blocks in `checkout-paths.spec.ts` and `transfers-checkout-paths.spec.ts`.
+
 ### Purchase matching for Meta and GA4 (Oct 2026)
 
 A paid booking reaches Meta's dataset 0055 three ways under one event id, the booking ref: the pixel on the confirm page, the pixel's Conversions API Gateway relay (OpenBridge, an AWS and a Cloud Run endpoint, operator unknown since Oct 6), and the Stripe webhook's own Conversions API call (`lib/meta-capi.ts`). Event Match Quality for Purchase was 6.1 (IP, browser, `_fbp` only) because the copy Meta keeps carried no email.

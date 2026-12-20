@@ -5,6 +5,9 @@ import { hashTransferCart } from '@/lib/transfer-cart-hash'
 import transferPoints from '@/lib/transfer-points.json'
 import { PLACE_STALE_MESSAGE } from '@/lib/unlisted-place'
 import { placeVerdict, signPlaceClaim, type PlaceClaim } from '@/lib/unlisted-place-server'
+import { bookingProof } from '@/lib/confirm-proof-server'
+import { PROOF_COOKIE } from '@/lib/confirm-proof'
+import { PAYMENT_STATE_UNKNOWN } from '@/lib/already-paid'
 // vi.mock calls are hoisted above this import by vitest, so the handler loads over the fakes.
 import { POST } from '@/app/api/transfers/checkout/route'
 
@@ -38,6 +41,8 @@ const db = vi.hoisted(() => ({
   onCreate: null as ((pi: { metadata: Record<string, string> }) => void) | null,
   /** Makes a matching UPDATE fail with a database error. */
   failUpdate: null as ((table: string, patch: Record<string, unknown>) => boolean) | null,
+  /** Makes a matching read fail with a database error. */
+  failSelect: null as ((table: string) => boolean) | null,
   /** The item rows each booking was last given (replace_booking_items replaces them wholesale). */
   items: new Map<string, Record<string, unknown>[]>(),
 }))
@@ -165,6 +170,7 @@ function builder(table: string) {
     if (op === 'update' && db.failUpdate?.(table, payload)) {
       return { data: null, error: { code: '08006', message: 'connection failure' } }
     }
+    if (op === 'select' && db.failSelect?.(table)) return { data: null, error: { code: '08006', message: 'connection failure' } }
     const hit = rows.filter((r) => preds.every((p) => p(r))).slice(0, lim)
     if (op === 'update') {
       hit.forEach((r) => Object.assign(r, payload))
@@ -221,13 +227,16 @@ const bookingRow = (id: string) => (db.tables.bookings ?? []).find((b) => b.id =
 const intentOf = (bookingId: string) => db.intents.get(String(bookingRow(bookingId).stripe_payment_id))!
 const redemption = (bookingId: string) => (db.tables.gift_card_redemptions ?? []).find((r) => r.booking_id === bookingId)
 
-function post(body: Record<string, unknown>) {
+function post(body: Record<string, unknown>, cookie?: string) {
   return POST(new NextRequest('http://localhost/api/transfers/checkout', {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
     body: JSON.stringify(body),
   }))
 }
+/** The payment went through and the webhook landed. */
+const settle = (bookingId: string) => { intentOf(bookingId).status = 'succeeded'; bookingRow(bookingId).status = 'paid' }
+const payable = () => Array.from(db.intents.values()).filter((p) => p.status === 'requires_payment_method')
 
 beforeEach(() => {
   db.tables = {}
@@ -241,6 +250,7 @@ beforeEach(() => {
   db.calendarMode = 'ok'
   db.onCreate = null
   db.failUpdate = null
+  db.failSelect = null
   db.items.clear()
 })
 
@@ -308,6 +318,128 @@ describe('POST /api/transfers/checkout: supersedeBookingId', () => {
     expect(b.status).toBe(200)
     expect(bookingRow(aj.bookingId).status).toBe('pending')
     expect(intentOf(aj.bookingId).status).toBe('requires_payment_method')
+  })
+})
+
+// Dec 17 2026. The card was charged and the webhook marked the booking paid, but the browser lost Stripe's answer (a
+// phone on roaming data) and the guest tapped Pay again. The page asks past its settled intent and names the booking it
+// holds; the route only ever looked for that booking among pending and declined rows, so it minted a second intent and
+// the card was charged twice. Reproduced in a browser against this code before the fix.
+describe('POST /api/transfers/checkout: the page names a booking it has already paid for', () => {
+  const paidRide = async () => {
+    const aj = await (await post(order(2))).json()
+    settle(aj.bookingId)
+    return String(aj.bookingId)
+  }
+
+  it('the same ride again: answered as paid, no second booking, no second intent', async () => {
+    const a = await paidRide()
+    const res = await post(order(2, { supersedeBookingId: a }))
+    const data = await res.json()
+    expect(res.status).toBe(200)
+    expect(data).toMatchObject({ alreadyPaid: true, bookingId: a })
+    expect(data.clientSecret).toBeUndefined()
+    expect(db.intents.size).toBe(1)
+    expect(db.tables.bookings).toHaveLength(1)
+    expect(bookingRow(a).status).toBe('paid')
+  })
+
+  it('a ride changed after the lost answer: still paid once, and they are shown the one they paid for', async () => {
+    const a = await paidRide()
+    const data = await (await post(order(3, { supersedeBookingId: a }))).json()
+    expect(data).toMatchObject({ alreadyPaid: true, bookingId: a })
+    expect(payable()).toEqual([])
+  })
+
+  it('asked before the codes are: a one-use code the first payment used up must not send them on at full price', async () => {
+    const a = await paidRide()
+    // Any code the server refuses answers 400 "couponCode", on which the page drops the code and asks for the full fare.
+    expect((await (await post(order(2, { couponCode: 'USEDUP5' }))).json()).couponCode).toBe(true)
+    const data = await (await post(order(2, { couponCode: 'USEDUP5', supersedeBookingId: a }))).json()
+    expect(data).toMatchObject({ alreadyPaid: true, bookingId: a })
+  })
+
+  it('the webhook landing while the request is being answered: the row it made is dropped, nothing is payable', async () => {
+    const aj = await (await post(order(2))).json()
+    intentOf(aj.bookingId).status = 'succeeded'
+    // The booking is still pending when the route first looks, and paid by the time the new row is in.
+    const rows = db.tables.bookings
+    const push = rows.push.bind(rows)
+    rows.push = (...r: Row[]) => { bookingRow(aj.bookingId).status = 'paid'; return push(...r) }
+    const data = await (await post(order(3, { supersedeBookingId: aj.bookingId }))).json()
+    expect(data).toMatchObject({ alreadyPaid: true, bookingId: aj.bookingId })
+    expect(rows.filter((r) => r.id !== aj.bookingId).map((r) => r.status)).toEqual(['canceled'])
+    expect(payable()).toEqual([])
+  })
+
+  it('an email corrected in between: the browser still holds the proof of the booking, so it is still theirs', async () => {
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role-key' // what the proof is signed from
+    const a = await paidRide()
+    const fixed = { ...customer, email: 'guest.fixed@example.com' }
+    const data = await (await post(order(2, { customer: fixed, supersedeBookingId: a }), `${PROOF_COOKIE}=${bookingProof(a)}`)).json()
+    expect(data).toMatchObject({ alreadyPaid: true, bookingId: a })
+    expect(payable()).toEqual([])
+  })
+
+  it('another guest naming it, with neither the email nor the proof, books their own ride and learns nothing', async () => {
+    const a = await paidRide()
+    const data = await (await post(order(2, { customer: { ...customer, email: 'someone.else@example.com' }, supersedeBookingId: a }))).json()
+    expect(data.alreadyPaid).toBeUndefined()
+    expect(data.bookingId).not.toBe(a)
+    expect(data.clientSecret).toBeTruthy()
+  })
+
+  it('a second ride booked on purpose, from a page of its own, names nothing and is sold as ever', async () => {
+    const a = await paidRide()
+    const data = await (await post(order(2))).json()
+    expect(data.alreadyPaid).toBeUndefined()
+    expect(data.bookingId).not.toBe(a)
+    expect(payable()).toHaveLength(1)
+  })
+
+  it('when the named booking cannot be read, no money is taken on a guess', async () => {
+    const a = await paidRide()
+    db.failSelect = (t) => t === 'bookings'
+    const res = await post(order(2, { supersedeBookingId: a }))
+    expect(res.status).toBe(503)
+    expect((await res.json()).error).toBe(PAYMENT_STATE_UNKNOWN)
+    expect(db.intents.size).toBe(1)
+    expect(db.tables.bookings).toHaveLength(1)
+  })
+
+  it('a refunded ride can be booked again from the same page', async () => {
+    const a = await paidRide()
+    bookingRow(a).status = 'refunded'
+    const data = await (await post(order(2, { supersedeBookingId: a }))).json()
+    expect(data.alreadyPaid).toBeUndefined()
+    expect(data.clientSecret).toBeTruthy()
+  })
+})
+
+// The same lost answer, with a gift card that covered the whole fare: the ride was settled inside the request whose
+// answer never arrived, so the page has no booking to name, and the card it asks with again is now empty.
+describe('POST /api/transfers/checkout: a ride a gift card has just settled, asked for again', () => {
+  const covered = async () => {
+    db.giftBalanceCents = 100_000
+    const aj = await (await post(order(2, { giftCode: 'MAPL-GIFT-0001' }))).json()
+    expect(aj.fullyCoveredByGift).toBe(true)
+    db.giftBalanceCents = 0
+    return String(aj.bookingId)
+  }
+
+  it('is answered with its confirmation, not with an empty card and the full fare', async () => {
+    const a = await covered()
+    const data = await (await post(order(2, { giftCode: 'MAPL-GIFT-0001' }))).json()
+    expect(data).toMatchObject({ alreadyPaid: true, bookingId: a })
+    expect(db.intents.size).toBe(0)
+    expect((db.tables.bookings ?? []).filter((r) => r.id !== a).map((r) => r.status)).toEqual(['canceled'])
+  })
+
+  it('a different ride, or the same one later, with the empty card: the card is what is wrong, as before', async () => {
+    const a = await covered()
+    expect(await (await post(order(3, { giftCode: 'MAPL-GIFT-0001' }))).json()).toMatchObject({ giftCode: true })
+    bookingRow(a).paid_at = new Date(Date.now() - 11 * 60_000).toISOString()
+    expect(await (await post(order(2, { giftCode: 'MAPL-GIFT-0001' }))).json()).toMatchObject({ giftCode: true })
   })
 })
 

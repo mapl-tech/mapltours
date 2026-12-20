@@ -48,10 +48,14 @@ export interface IntentSession<R> {
   send(payload: Record<string, unknown>, post: IntentPost<R>, opts?: SendOptions): Promise<R>
 }
 
-export function createIntentSession<R>(): IntentSession<R> {
+/**
+ * `awaited` is the booking this tab tried to pay for before the page was loaded again and never heard back about
+ * (lib/unsettled-payment): named on the first POST, so a payment that went through is answered with its confirmation.
+ */
+export function createIntentSession<R>(awaited: string | null = null): IntentSession<R> {
   let cached: { key: string; result: R } | null = null
   let inflight: { key: string; promise: Promise<R> } | null = null
-  let lastBookingId: string | null = null
+  let lastBookingId: string | null = awaited
   let queue: Promise<unknown> = Promise.resolve()
 
   return {

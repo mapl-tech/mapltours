@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
+import { getStripe } from '@/lib/stripe'
 import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import { Check, Loader2 } from 'lucide-react'
@@ -47,6 +48,12 @@ export default function GiftCardsView() {
   const [clientSecret, setClientSecret] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  // The payment last tried, and whether one is on its way now. Its answer can
+  // be lost on a poor connection: before another card is made, Stripe is asked
+  // how that one ended (see paidAlready).
+  const tried = useRef<string | null>(null)
+  const [paying, setPaying] = useState(false)
 
   // The purchased card, revealed after payment. This is the buyer's own copy
   // of the code — the safety net if the recipient address was mistyped.
@@ -155,10 +162,33 @@ export default function GiftCardsView() {
     finalAmount >= GIFT_MIN && finalAmount <= GIFT_MAX &&
     emailLooksValid && purchaserLooksValid && !creating
 
+  /**
+   * Did the payment already tried go through after all? A buyer whose phone
+   * lost Stripe's answer read "You have not been charged", went back to change
+   * the details and bought a second card, and gift cards are not refunded.
+   * Yes: land on the card they have, exactly as a payment that was heard does.
+   * 'unknown' when Stripe cannot be asked.
+   */
+  async function paidAlready(secret: string): Promise<boolean | 'unknown'> {
+    try {
+      const stripe = await getStripe()
+      const pi = stripe ? (await stripe.retrievePaymentIntent(secret)).paymentIntent : null
+      if (!pi) return 'unknown'
+      if (pi.status !== 'succeeded' && pi.status !== 'processing') return false
+      window.location.assign(`/gifts?payment_intent=${pi.id}&payment_intent_client_secret=${encodeURIComponent(secret)}&redirect_status=${pi.status}`)
+      return true
+    } catch {
+      return 'unknown'
+    }
+  }
+
   async function startPurchase() {
     setError(null)
     setCreating(true)
     try {
+      const paid = tried.current ? await paidAlready(tried.current) : false
+      if (paid === 'unknown') { setError('We could not check your last payment just now. Please try again in a moment.'); return }
+      if (paid) return
       const res = await fetch('/api/gifts/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -642,16 +672,19 @@ export default function GiftCardsView() {
                     clientSecret={clientSecret}
                     returnUrl="/gifts"
                     onPaymentSuccess={() => setStage('done')}
+                    onProcessingChange={(busy) => { setPaying(busy); if (busy) tried.current = clientSecret }}
                   />
                 )}
 
                 <button
                   onClick={() => { setStage('form'); setClientSecret(null) }}
+                  // Never while a payment is on its way: leaving now would drop its answer.
+                  disabled={paying}
                   style={{
-                    marginTop: 18, background: 'none', border: 'none',
-                    fontSize: 13, color: 'var(--text-tertiary)',
-                    fontFamily: 'var(--font-dm-sans)', cursor: 'pointer',
-                    textDecoration: 'underline', padding: 0,
+                    marginTop: 8, minHeight: 44, background: 'none', border: 'none',
+                    fontSize: 14, color: 'var(--text-secondary)',
+                    fontFamily: 'var(--font-dm-sans)', cursor: paying ? 'default' : 'pointer',
+                    textDecoration: 'underline', padding: '0 4px', opacity: paying ? 0.5 : 1,
                   }}
                 >
                   Change the amount or details

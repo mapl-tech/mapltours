@@ -28,6 +28,7 @@ import { hashTransferCart as hashCart } from '@/lib/transfer-cart-hash'
 import { withConfirmProof } from '@/lib/confirm-proof-server'
 import { departureFlightRecord } from '@/lib/ride-times'
 import { verifyPlaceForRide, type VerifiedPlace } from '@/lib/unlisted-place-server'
+import { PAYMENT_STATE_UNKNOWN, namedBooking, settledByThisGift } from '@/lib/already-paid'
 import { PAYMENT_SITE, bookingPaymentDescription } from '@/lib/payment-labels'
 
 /**
@@ -151,6 +152,21 @@ async function checkout(request: NextRequest) {
         { error: 'We book one transfer at a time. Please book the second separately.' },
         { status: 400 },
       )
+    }
+
+    // 0. One ride is paid for once (lib/already-paid), as on the tour route: a
+    //    page that names a booking of its own that is already PAID never heard
+    //    Stripe say so. It is shown that confirmation, and nothing is priced or
+    //    minted. Before the codes, because the first payment has used up a
+    //    one-use code.
+    const named = { id: body.supersedeBookingId, kind: 'transfer' as const, email: body.customer?.email }
+    const earlier = await namedBooking(createServiceClient(), request, named)
+    if (earlier.state === 'paid') {
+      console.warn('[transfers/checkout]', reqId, 'the page has already paid, showing its confirmation', { booking: earlier.bookingId })
+      return NextResponse.json({ alreadyPaid: true, bookingId: earlier.bookingId, requestId: reqId })
+    }
+    if (earlier.state === 'unreadable') {
+      return NextResponse.json({ error: PAYMENT_STATE_UNKNOWN, requestId: reqId }, { status: 503 })
     }
 
     // 1. Server-side pricing: validate every line and rebuild the total.
@@ -556,6 +572,19 @@ async function checkout(request: NextRequest) {
     //     client-supplied id removes both: you can only kill what you were
     //     given, and only if it still matches your own email and type.
     const supersedeId = typeof body.supersedeBookingId === 'string' ? body.supersedeBookingId : null
+    if (supersedeId && supersedeId !== bookingId) {
+      // Asked again now that this request's row is in: the webhook can mark
+      // the named booking paid between the look at the top and the insert, and
+      // the supersede below reads only rows that are not paid (step 0).
+      const now = await namedBooking(supabase, request, named)
+      if (now.state !== 'open') {
+        await supabase.from('bookings').update({ status: 'canceled' })
+          .eq('id', bookingId!).eq('status', 'pending').is('stripe_payment_id', null)
+        if (now.state === 'unreadable') return NextResponse.json({ error: PAYMENT_STATE_UNKNOWN, requestId: reqId }, { status: 503 })
+        console.warn('[transfers/checkout]', reqId, 'the named booking was paid while this one was made, showing its confirmation', { booking: now.bookingId })
+        return NextResponse.json({ alreadyPaid: true, bookingId: now.bookingId, requestId: reqId })
+      }
+    }
     if (supersedeId && supersedeId !== bookingId && /^[0-9a-f-]{36}$/i.test(supersedeId)) {
       try {
         const { data: prev } = await supabase
@@ -853,6 +882,21 @@ async function checkout(request: NextRequest) {
     if (!giftCardId && body.giftCode) {
       const claimed = await claimGiftCard(supabase, body.giftCode, amountInCents, bookingId!)
       if (!claimed.ok) {
+        // Look at the bookings before blaming the card, as the tour route
+        // does: a twin of this request may have settled this very booking with
+        // it, or this very order a moment ago, in a request whose answer the
+        // guest's phone lost (lib/already-paid settledByThisGift).
+        const { data: bkNow } = await supabase
+          .from('bookings').select('status').eq('id', bookingId!).maybeSingle()
+        if (bkNow?.status === 'paid') {
+          return NextResponse.json({ alreadyPaid: true, bookingId, requestId: reqId })
+        }
+        const settledBy = await settledByThisGift(supabase, { cartHash, kind: 'transfer' })
+        if (settledBy && settledBy !== bookingId) {
+          await supabase.from('bookings').update({ status: 'canceled' })
+            .eq('id', bookingId!).eq('status', 'pending').is('stripe_payment_id', null)
+          return NextResponse.json({ alreadyPaid: true, bookingId: settledBy, requestId: reqId })
+        }
         return NextResponse.json({ error: claimed.message, giftCode: true, bookingId, requestId: reqId }, { status: 400 })
       }
       giftAmountCents = claimed.claim.amountCents

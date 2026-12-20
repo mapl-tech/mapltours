@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { useTransfersCart } from '@/lib/transfers-cart'
 import { trackPurchase, type AnalyticsItem } from '@/lib/analytics'
 import { firstTime } from '@/lib/once'
+import { paymentHeard } from '@/lib/unsettled-payment'
 
 /**
  * Clears the transfers cart after a successful confirmation redirect, and
@@ -22,6 +23,9 @@ export default function ConfirmClient({
   items?: AnalyticsItem[]
 }) {
   const clearCart = useTransfersCart((s) => s.clearCart)
+
+  // This tab has now heard how that payment ended (lib/unsettled-payment).
+  useEffect(() => { paymentHeard('transfer', bookingRef) }, [bookingRef])
 
   // Once per booking, not once per visit: a guest who pays, builds a second
   // trip and comes back to this page (Back, or a phone reloading the tab)
