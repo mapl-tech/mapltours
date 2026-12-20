@@ -199,7 +199,12 @@ export function quotePlace(g: GooglePlace, secret: string, nowMs: number): Place
   const address = cleanPlaceText(withoutCountry(g.address), 160)
   if (!name && !address) return null
   const label = placeLine(name, address)
-  const verdict = placeVerdict(g.lat, g.lng)
+  // Judged once, from the rounded point that is signed and that the checkout
+  // judges again. Two hotels the same distance off swap places within a metre,
+  // so judging the raw point too left such an address with no price.
+  const la = Math.round(g.lat * 1e5) / 1e5
+  const lo = Math.round(g.lng * 1e5) / 1e5
+  const verdict = placeVerdict(la, lo)
   if (verdict.kind === 'too_far') {
     const near = verdict.nearestId ? getDestination(verdict.nearestId) : undefined
     return {
@@ -213,20 +218,17 @@ export function quotePlace(g: GooglePlace, secret: string, nowMs: number): Place
   const claim: PlaceClaim = {
     v: 1,
     p: g.id,
-    la: Math.round(g.lat * 1e5) / 1e5,
-    lo: Math.round(g.lng * 1e5) / 1e5,
+    la,
+    lo,
     n: name,
     a: address,
     x: Math.floor(nowMs / 1000) + PLACE_CLAIM_TTL_S,
   }
-  // Priced from the rounded point, as the checkout will be: the two can never disagree.
-  const again = placeVerdict(claim.la, claim.lo)
-  if (again.kind !== 'priced' || again.hotelId !== hotel.id) return null
   return {
     kind: 'priced',
     place: { id: g.id, name, address, label },
     hotel: { id: hotel.id, name: hotel.name },
-    distanceM: again.distanceM,
+    distanceM: verdict.distanceM,
     token: signPlaceClaim(claim, secret),
   }
 }

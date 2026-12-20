@@ -183,6 +183,25 @@ describe('the quote (what /api/places/quote answers)', () => {
     expect(readPlaceClaim(q.token, SECRET, NOW)!.x).toBe(Math.floor(NOW / 1000) + PLACE_CLAIM_TTL_S)
   })
 
+  // Halfway between two hotels, a metre of rounding decides which is nearer.
+  test('a place as far from one hotel as from another is still priced, and checkout agrees', () => {
+    const a = pt('white-sands-negril')
+    const b = pt('whistling-bird-resort')
+    const env = { CART_REMINDER_SECRET: SECRET } as unknown as NodeJS.ProcessEnv
+    const unpriced: string[] = []
+    for (let dLat = -30; dLat <= 30; dLat++) {
+      for (let dLng = -4; dLng <= 4; dLng++) {
+        const lat = (a.lat + b.lat) / 2 + dLat * 1.3e-6
+        const lng = (a.lng + b.lng) / 2 + dLng * 1.3e-6
+        const q = quotePlace(villa(lat, lng), SECRET, NOW)
+        if (q?.kind !== 'priced' || !verifyPlaceForRide({ token: q.token }, q.hotel.id, NOW, env).ok) {
+          unpriced.push(`${lat},${lng}`)
+        }
+      }
+    }
+    expect(unpriced).toEqual([])
+  })
+
   test('further than 3 km: no token, and the nearest hotel named for the sentence', () => {
     const q = quotePlace(villa(18.0179, -76.8099), SECRET, NOW)!
     expect(q.kind).toBe('too_far')
