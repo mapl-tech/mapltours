@@ -713,6 +713,17 @@ The Bahamas site (forked from the Dominican site, itself from this one) found th
 - **Test:** `clip-list-stable.spec.tsx` (both parts; each fails on the old code). The crash itself needs a browser, so the reproduction is a script, not a test: block `*.supabase.co`, open a tour, scroll the feed one reel.
 - **The Dominican Republic site still has it** (its `lib/tour-videos.ts` and `ExperienceDetail`), as far as the Bahamas notes say; not checked here.
 
+### "Full policy" opens the cancellation policy in a popup, not a new tab (Dec 21 2026)
+
+Owner, Dec 21 2026: "When someone clicks Full policy, show the policy as a popup and not redirect to a new page". The link under a tour's price (the reel's desktop panel, `DesktopTourPanel` in `components/ExperienceDetail.tsx`, and the tour details dialog, `components/TourDetailsSheet.tsx`) opened `/terms` in a new tab, which takes a guest who is choosing a tour off the tour.
+
+- **`components/PolicyLink.tsx`** is a button (`aria-haspopup="dialog"`, no address) that opens the checkout's own popup: `LegalModal kind="terms" answer="cancellation"`, the plain-language answer pinned over the Terms, opened on clause 3. The sentence around it does not move (measured against the old link: same paragraph size, link position, font, colour and underline).
+- **Portaled to `<body>` and lifted above the details dialog.** The details dialog is portaled at `zIndex: 2200`; `LegalModal`'s own layers (1000 and 1001) are pinned by `consent-wiring.spec` and shared with both checkouts and the payment panel, so `LegalModal` was not changed. `PolicyLink` wraps it in a stacking context at `POLICY_LAYER` (2250: above the details dialog, below the trip notice at 2300), and the test holds that ordering.
+- **Layers close one at a time.** The focus trap stacks: Escape closes the popup alone and the details dialog stays; focus goes back to the "Full policy" button; a click inside the popup is stopped before it reaches the reel's or the dialog's handlers (the wrapper's `stopPropagation`). Do not stop `keydown` there: the trap listens on `document`.
+- **Checked in Chrome** at 1440 and on an iPhone 13 profile (26 checks): opens in place with no new tab and an unchanged address, above the reel and above the details dialog, on the cancellation clause, Escape and a click on the dimmed area close it, focus returns.
+- **Tests:** `policy-link.spec.tsx` (a button with no href or target, both places use it and neither keeps the `/terms` anchor, the portal and click containment, the layer order).
+- **Not changed:** the other links to `/terms` on the site (footer, checkout's own dialog, emails) and the text of the policy.
+
 ### ProfileView
 - Hero banner: Jamaica-green gradient, avatar (80px, gold gradient circle), name "Alex Wanderlust", "Toronto - Member since 2024"
 - Stats row: Trips (3), Parishes (4), Experiences Saved — Syne gold numbers

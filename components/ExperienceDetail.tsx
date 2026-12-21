@@ -33,6 +33,7 @@ import { isUuid, type MentionPerson } from '@/lib/mentions'
 import MaplAvatar from '@/components/MaplAvatar'
 import { isMaplCreator, displayHandle, clipCredit, clipsInReelOrder, isMaplAccount } from '@/lib/creator'
 import TourDetailsSheet from './TourDetailsSheet'
+import PolicyLink from './PolicyLink'
 import { CANCELLATION_SUMMARY } from '@/lib/refund-pricing'
 import { useApprovedClips, clipDateLabel, type TourVideo } from '@/lib/tour-videos'
 import { useAfterFirstPaint } from '@/lib/use-media-gate'
@@ -1454,9 +1455,7 @@ function DesktopTourPanel({ exp }: { exp: Experience }) {
       {!offSale && <StayLine exp={exp} tone="dark" />}
       <p style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5, color: '#cccccc' }}>
         {CANCELLATION_SUMMARY.short}.{' '}
-        <a href="/terms" target="_blank" rel="noopener noreferrer" aria-label={`${t('Full policy')} (opens in a new tab)`} style={{ color: 'white', textDecoration: 'underline' }}>
-          {t('Full policy')}
-        </a>
+        <PolicyLink style={{ color: 'white' }}>{t('Full policy')}</PolicyLink>
       </p>
       {isZonePriced(exp.pricing) ? (
         <div style={{ marginTop: 22, paddingTop: 18, borderTop: '1px solid rgba(255,255,255,0.08)' }}>
