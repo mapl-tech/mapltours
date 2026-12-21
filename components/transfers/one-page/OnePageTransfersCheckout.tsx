@@ -476,15 +476,21 @@ export default function OnePageTransfersCheckout() {
               </div>
 
               <div>
-                <div className="opc-row">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                <div className="opc-row" style={{ flexWrap: 'wrap' }}>
+                  {/* The question is longer than the old one-word label, so on a narrow phone the stepper drops
+                      under it (measured at 320: beside it, the question was squeezed into a 70px column). */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: '1 1 160px' }}>
                     <Users size={18} color="var(--text-secondary)" style={{ flexShrink: 0 }} />
                     <div>
-                      <span style={{ display: 'block', fontFamily: FONT, fontSize: 15, fontWeight: 600 }}>Passengers</span>
-                      <span style={{ display: 'block', fontFamily: FONT, fontSize: 13, color: 'var(--text-tertiary)' }}>{item.passengers <= 4 ? 'Same fare for 1 to 4 · seats 7' : 'Priced per person from 5'}</span>
+                      {/* A question, and no "same fare" line beside it up to 4. A guest booked for 2 with the
+                          default 1 and could not find where to say how many (MAPL-6A9354D9, Dec 21 2026);
+                          "Same fare for 1 to 4" there can read as "this does not matter". The count is the
+                          driver's whatever the fare. */}
+                      <span id="opc-pax-label" style={{ display: 'block', fontFamily: FONT, fontSize: 15, fontWeight: 600 }}>How many people are riding?</span>
+                      {item.passengers > 4 && <span style={{ display: 'block', fontFamily: FONT, fontSize: 13, color: 'var(--text-tertiary)' }}>Priced per person from 5</span>}
                     </div>
                   </div>
-                  <Stepper value={item.passengers} min={1} max={MAX_TRANSFER_PASSENGERS} onChange={(n) => reviseItem(item.id, { passengers: n })} label="Passengers" />
+                  <Stepper value={item.passengers} min={1} max={MAX_TRANSFER_PASSENGERS} onChange={(n) => reviseItem(item.id, { passengers: n })} label="Passengers" labelledBy="opc-pax-label" />
                 </div>
 
                 <div className="opc-row" style={{ alignItems: 'stretch', flexDirection: 'column', gap: 10 }}>

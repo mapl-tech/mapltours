@@ -692,6 +692,16 @@ Two paid rides on Dec 1 2026 showed two gaps; the owner chose to fix both in the
   - It is never an error and never part of `validateTransferForm`. Pay, the server and the agent tools are unchanged.
   - Tests: `checkout-form.spec.ts`.
 
+### The ride checkout asks "How many people are riding?" (Dec 21 2026)
+
+A guest paid for MAPL-6A9354D9, a party of 2, with the default of 1 passenger, and wrote that she could not find where to say how many were coming. The control was there (the quote card and the first card of checkout, defaulting to 1), but "Same fare for 1 to 4" beside it can read as "this does not matter", and the hotel page's sticky "Book · $173.00" bar goes straight to checkout with "1 guest" as its only cue (which path she took is not known). The fare is flat for 1 to 4, so nothing was owed either way; the booking was fixed by hand (`passengers` 1 to 2 and the two calendar events, see the memory note on changing a paid ride).
+
+- **The checkout row is a question** (`components/transfers/one-page/OnePageTransfersCheckout.tsx`): "How many people are riding?", with no fare line beside it up to 4. From 5 it still says "Priced per person from 5", because that one changes the price. The quote card on /transfers is unchanged.
+- **The row wraps.** The question is longer than the old one word, so below about 375px the stepper drops under it (measured: at 320 it was squeezed into a 70px column and ran to five lines). Beside it from 390 up. Stepper at least 44px, no overflow at 320, 360, 390, 412 or 1440.
+- **The stepper's name is the words on screen.** `Stepper` (`components/checkout/one-page/fields.tsx`) takes an optional `labelledBy`: the group is then named by the visible question (WCAG 2.5.3) and its buttons stay "Fewer passengers" and "More passengers". The tour checkout's "Guests" stepper passes none and is unchanged. Tested in `stepper-names.spec.tsx`.
+- **Nothing on the money path moved:** the same `reviseItem(item.id, { passengers })`, the same request bodies, the same order key.
+- **Known, not changed:** at 5 passengers the line "Private vehicle, priced per person" is long enough to push "Change hotel" onto a second line at 390, which moves the stepper down 49px under the guest's thumb (the line is older than this change).
+
 ### ProfileView
 - Hero banner: Jamaica-green gradient, avatar (80px, gold gradient circle), name "Alex Wanderlust", "Toronto - Member since 2024"
 - Stats row: Trips (3), Parishes (4), Experiences Saved — Syne gold numbers
