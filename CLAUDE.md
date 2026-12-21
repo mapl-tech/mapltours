@@ -702,6 +702,17 @@ A guest paid for MAPL-6A9354D9, a party of 2, with the default of 1 passenger, a
 - **Nothing on the money path moved:** the same `reviseItem(item.id, { passengers })`, the same request bodies, the same order key.
 - **Known, not changed:** at 5 passengers the line "Private vehicle, priced per person" is long enough to push "Change hotel" onto a second line at 390, which moves the stepper down 49px under the guest's thumb (the line is older than this change).
 
+### The tour reel no longer crashes when the clips cannot be read (Dec 21 2026)
+
+The Bahamas site (forked from the Dominican site, itself from this one) found that a tour reel crashed to "We hit an unexpected error" at the first swipe whenever the guest clips had not loaded or could not be read. The same two lines were here. Owner, Dec 21 2026: "reproduce it then fix Jamaica".
+
+- **Reproduced first** on the dev server, iPhone 13 in Chrome, `/experience/dunns-river-falls-climb`, the clips' database requests blocked: the first scroll to the next reel crashed the page, with 9 "Maximum update depth exceeded" errors. With the clips loading it did not. After the fix, the same run advances to the next reel with none.
+- **The cause is two things together.** `useApprovedClips` and `useExperienceVideos` returned a fresh `[]` on every render while there was no data, so the feed's `entries` was rebuilt on every render; and the layout effect that keeps the reel on screen ran on `[entries]`, so at the first swipe it moved the guest back to the old reel, which moved them forward again, for ever.
+- **The fix:** one shared empty list (`NO_VIDEOS`, `lib/tour-videos.ts`), and the effect keyed to which reels are in the feed (`feedKeys`, `components/ExperienceDetail.tsx`). A feed rebuilt with the same reels moves nothing. Checked that the effect still does its job: with the clips delayed 4 s, a guest on the last of the 14 reels (Rick's Cafe) was still on Rick's Cafe, now the 17th of 18, after four clips landed in the feed.
+- **Never write `data ?? []` in a hook whose result feeds a `useMemo` or an effect.** Use a module constant.
+- **Test:** `clip-list-stable.spec.tsx` (both parts; each fails on the old code). The crash itself needs a browser, so the reproduction is a script, not a test: block `*.supabase.co`, open a tour, scroll the feed one reel.
+- **The Dominican Republic site still has it** (its `lib/tour-videos.ts` and `ExperienceDetail`), as far as the Bahamas notes say; not checked here.
+
 ### ProfileView
 - Hero banner: Jamaica-green gradient, avatar (80px, gold gradient circle), name "Alex Wanderlust", "Toronto - Member since 2024"
 - Stats row: Trips (3), Parishes (4), Experiences Saved — Syne gold numbers
