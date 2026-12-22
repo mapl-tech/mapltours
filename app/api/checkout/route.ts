@@ -25,7 +25,7 @@ import { withConfirmProof } from '@/lib/confirm-proof-server'
 import { zoneOfPickup, pickupNeedsArea } from '@/lib/tour-zone-of'
 import { TOUR_ZONE_LABEL, type TourZone } from '@/lib/tour-zones'
 import { PAYMENT_STATE_UNKNOWN, namedBooking, settledByThisGift } from '@/lib/already-paid'
-import { PAYMENT_SITE, bookingPaymentDescription } from '@/lib/payment-labels'
+import { PAYMENT_SITE, STATEMENT_SUFFIX, bookingPaymentDescription } from '@/lib/payment-labels'
 
 /**
  * Tour checkout, creates (or atomically reuses) a pending booking row
@@ -1511,6 +1511,8 @@ async function checkout(request: NextRequest) {
       currency: 'usd',
       automatic_payment_methods: { enabled: true },
       description: bookingPaymentDescription(bookingId!),
+      // "MAPL TOURS* JAMAICA" on the guest's card statement (lib/payment-labels).
+      statement_descriptor_suffix: STATEMENT_SUFFIX,
       metadata: {
         site: PAYMENT_SITE,
         booking_id: bookingId!,
@@ -1545,7 +1547,7 @@ async function checkout(request: NextRequest) {
     let paymentIntent = await stripe.paymentIntents.create(piParams, {
       // 'v2': the request gained a description on Dec 12 2026, and Stripe
       // refuses a key reused with different parameters.
-      idempotencyKey: `pi:${bookingId}:${giftState?.stripe_payment_id ?? 'v2'}`,
+      idempotencyKey: `pi:${bookingId}:${giftState?.stripe_payment_id ?? 'v3'}`,
     })
     // Stripe's idempotency cache can also replay an intent a failed EARLIER
     // attempt already canceled (mint → attach failed → cancel → 500 → the

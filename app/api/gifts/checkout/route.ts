@@ -6,7 +6,7 @@ import {
   classifyGiftBackendError, giftBackendMessage,
 } from '@/lib/gift-cards'
 import { rateLimit, getIp } from '@/lib/rate-limit'
-import { PAYMENT_SITE, GIFT_PAYMENT_DESCRIPTION } from '@/lib/payment-labels'
+import { PAYMENT_SITE, STATEMENT_SUFFIX, GIFT_PAYMENT_DESCRIPTION } from '@/lib/payment-labels'
 
 /**
  * Buy a gift card.
@@ -120,6 +120,8 @@ export async function POST(req: Request) {
         automatic_payment_methods: { enabled: true },
         receipt_email: purchaserEmail || undefined,
         description: GIFT_PAYMENT_DESCRIPTION,
+        // "MAPL TOURS* JAMAICA" on the buyer's card statement (lib/payment-labels).
+        statement_descriptor_suffix: STATEMENT_SUFFIX,
         metadata: {
           site: PAYMENT_SITE,
           kind: 'gift_card',
