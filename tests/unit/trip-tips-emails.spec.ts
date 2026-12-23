@@ -464,8 +464,9 @@ describe('the numbers and names come from the site', () => {
   test('p1: the round-trip ranges are the ones the live /transfers zone cards show, and the one-way line is the rate card’s cheapest fare', () => {
     // Read on mapltours.com/transfers, Sept 27 2026: Round-trip $39 to $92, $135, $114 to $167, $178 to $199, $199 to $285.
     // Nov 21 2026 (Stripe's 2% conversion out of the ride fares): $38 to $91, $133, $112 to $164, $174 to $195, $195 to $279.
-    // Since Nov 24 2026 (an even 15% on every ride, no payout allowance):
-    expect(ZONE_RANGES.map((r) => range(r.min, r.max))).toEqual(['$33 to $87', '$130', '$108 to $162', '$173 to $194', '$194 to $280'])
+    // Nov 24 2026 (an even 15% on every ride, no payout allowance): $33 to $87, $130, $108 to $162, $173 to $194, $194 to $280.
+    // Since Dec 23 2026 (Collin's Bahia Principe rate from $80 to $90, so every Negril & Runaway Bay hotel is $194):
+    expect(ZONE_RANGES.map((r) => range(r.min, r.max))).toEqual(['$33 to $87', '$130', '$108 to $162', '$194', '$194 to $280'])
     expect(ONE_WAY_MIN).toBe(Math.min(...DESTINATIONS.map((d) => getTransferPrice(d.id, 'one_way')!)))
     expect(ALL_MIN).toBe(Math.min(...DESTINATIONS.map((d) => getTransferPrice(d.id, 'round_trip')!)))
     expect(ALL_MAX).toBe(Math.max(...DESTINATIONS.map((d) => getTransferPrice(d.id, 'round_trip')!)))

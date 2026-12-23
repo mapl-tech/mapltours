@@ -234,9 +234,11 @@ export const DESTINATIONS: TransferDestination[] = [
   { id: 'couples-swept-away', name: 'Couples Swept Away, Negril', parish: 'Westmoreland', zone: 'D', baseRate: 90 },
   { id: 'couples-negril', name: 'Couples Negril', parish: 'Westmoreland', zone: 'D', baseRate: 90 },
   { id: 'hedonism-ii', name: 'Hedonism II, Negril', parish: 'Westmoreland', zone: 'D', baseRate: 90, extraPerPerson: 25 },
-  { id: 'bahia-principe-runaway-bay', name: 'Bahia Principe Explore Jamaica, Runaway Bay', parish: 'St. Ann', zone: 'D', baseRate: 80, extraPerPerson: 19, reopens: '1 Dec 2026' },
-  { id: 'bahia-principe-escape', name: 'Bahia Principe Escape, Runaway Bay', parish: 'St. Ann', zone: 'D', baseRate: 80, extraPerPerson: 19 },
-  { id: 'jewel-paradise-cove', name: 'Royalton CHIC Jamaica Paradise Cove, Runaway Bay', parish: 'St. Ann', zone: 'D', baseRate: 80, estimated: true , reopens: '15 Jul 2027' },
+  // Collin, Dec 23 2026, for both Bahia Principe hotels: "1-4 $90, additional persons $20" (was $80 and $19).
+  { id: 'bahia-principe-runaway-bay', name: 'Bahia Principe Explore Jamaica, Runaway Bay', parish: 'St. Ann', zone: 'D', baseRate: 90, extraPerPerson: 20, reopens: '1 Dec 2026' },
+  { id: 'bahia-principe-escape', name: 'Bahia Principe Escape, Runaway Bay', parish: 'St. Ann', zone: 'D', baseRate: 90, extraPerPerson: 20 },
+  // Our estimate, kept at the nearest quote (Bahia Principe) so it never sells below cost: $90 since Dec 23 2026 (was $80).
+  { id: 'jewel-paradise-cove', name: 'Royalton CHIC Jamaica Paradise Cove, Runaway Bay', parish: 'St. Ann', zone: 'D', baseRate: 90, estimated: true , reopens: '15 Jul 2027' },
 
   // Zone E, Ocho Rios & South Coast
   { id: 'sandals-ochi', name: 'Sandals Ochi Beach Resort', parish: 'St. Ann', zone: 'E', baseRate: 90, estimated: true },

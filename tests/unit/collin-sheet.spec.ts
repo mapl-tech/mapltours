@@ -72,8 +72,9 @@ const TRANSFERS: Record<string, { base: number; extra: number }> = {
   'riu-montego-bay': { base: 20, extra: 7 },
   'riu-aquarelle': { base: 60, extra: 15 },
   'hilton-rose-hall': { base: 30, extra: 7 },
-  'bahia-principe-escape': { base: 80, extra: 19 },
-  'bahia-principe-runaway-bay': { base: 80, extra: 19 },
+  // Collin, Dec 23 2026: "1-4 $90 additional persons $20" (was 80 and 19).
+  'bahia-principe-escape': { base: 90, extra: 20 },
+  'bahia-principe-runaway-bay': { base: 90, extra: 20 },
   'royalton-white-sands': { base: 60, extra: 15 },
   'excellence-oyster-bay': { base: 60, extra: 15 },
   'moon-palace-ocho-rios': { base: 90, extra: 20 },

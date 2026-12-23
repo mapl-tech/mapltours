@@ -83,9 +83,10 @@ describe('ride prices since Nov 24 2026', () => {
     expect(driverCost('sandals-negril', 'round_trip', 4)).toBe(162)
     expect(getTransferPrice('sandals-negril', 'round_trip', 4)).toBe(194)
     expect(getTransferPrice('sandals-negril', 'one_way', 4)).toBe(108) // was $109
-    // Bahia Principe (Runaway Bay): Collin $80 a way, $144 round trip.
-    expect(getTransferPrice('bahia-principe-escape', 'round_trip', 4)).toBe(173) // was $174
-    expect(getTransferPrice('bahia-principe-escape', 'one_way', 4)).toBe(96) // was $97
+    // Bahia Principe (Runaway Bay): Collin $90 a way since Dec 23 2026 (was $80), $162 round trip.
+    expect(driverCost('bahia-principe-escape', 'round_trip', 4)).toBe(162)
+    expect(getTransferPrice('bahia-principe-escape', 'round_trip', 4)).toBe(194) // was $173
+    expect(getTransferPrice('bahia-principe-escape', 'one_way', 4)).toBe(108) // was $96
     // The cheapest fare on the card: Deja Resort, Collin $15 a way.
     expect(getTransferPrice('deja-resort', 'one_way', 1)).toBe(19) // was $21
     expect(getTransferPrice('deja-resort', 'round_trip', 1)).toBe(33) // was $38
