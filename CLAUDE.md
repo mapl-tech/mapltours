@@ -857,13 +857,13 @@ What was checked that day, and has to stay true:
 - **Both checkouts read cleanly to an agent.** Every control has a real accessible name, the name, email and phone fields carry autocomplete hints, no account is needed, and the button reads "Pay $X". Keep it so: no field named only by its placeholder, no sign-in wall, no CAPTCHA.
 - **No card is kept.** No PaymentIntent sets `setup_future_usage`. OpenAI: "Don't reuse or save that payment credential for a separate purchase."
 - **llms.txt says how.** Its "For AI agents" section has a paragraph for an agent that can pay in a browser with the traveller's approval: the two checkout addresses, what each form asks for, that the total on the button is the charge, and that the tour waiver is the traveller's own to accept. `tests/unit/llms-agent-checkout.spec.ts` holds each sentence to the forms.
-- **WebMCP.** ChatGPT's "site tools" are its implementation of WebMCP and use `document.modelContext.registerTool`, the call `components/WebMcpTools.tsx` already makes. They run only in the ChatGPT desktop app's built-in browser, not in the cloud browser that Wallet uses. Chrome's WebMCP is still an origin trial (extended to milestone 162, March 30 2027), so Chrome still needs the token header described below. Stripe's Payment Element registers its own WebMCP tools for filling the card form; ours never pay (rule below).
+- **WebMCP.** ChatGPT's "site tools" are its implementation of WebMCP and use `document.modelContext.registerTool`, the call `components/WebMcpTools.tsx` already makes. They run only in the ChatGPT desktop app's built-in browser, not in the cloud browser that Wallet uses. Chrome's WebMCP is still an origin trial (Chrome 149 to 166, ending May 24 2027, as its sign-up page read on Dec 24 2026), and this site is in it (the token, below). Stripe's Payment Element registers its own WebMCP tools for filling the card form; ours never pay (rule below).
 - **Stripe.** OpenAI names Stripe among the providers it is working with. Radar has a bot score, a bot risk control (Radar Pro) and an `:is_agent_initiated:` attribute. A bot rule set to block could stop an agent's purchase; that is a Dashboard setting and the owner's to look at.
 
 Not built, and each needs the owner's word:
 - **Counting these purchases.** They arrive as ordinary card payments. OpenAI says the cloud browser signs its requests (`Signature-Agent`); the two checkout routes could note that in `bookings.attribution`. It touches both routes.
 - **The tour waiver.** An agent ticking the Activity Waiver for a traveller is a question for a lawyer, not for code.
-- **The owner's own steps:** claim the business in ChatGPT's Business Hub (a DNS TXT record on mapltours.com, then identity verification with Persona); look at Radar's bot settings; register mapltours.com for Chrome's WebMCP origin trial; submit the `/mcp` connector as a ChatGPT plugin (developers.openai.com/plugins). Product feeds are for physical goods and do not apply to rides and tours.
+- **The owner's own steps:** claim the business in ChatGPT's Business Hub (a DNS TXT record on mapltours.com, then identity verification with Persona); look at Radar's bot settings; submit the `/mcp` connector as a ChatGPT plugin (developers.openai.com/plugins). Product feeds are for physical goods and do not apply to rides and tours.
 
 ---
 
@@ -894,15 +894,12 @@ Rules, enforced in code, not just described:
 - The pure module is unit-tested (`tests/unit/webmcp-tools.spec.ts`) with fake cart actions AND against the real cart store; the timing tests run under UTC, Los Angeles, Berlin and Tokyo. The component only wires real stores and `router.push`.
 - The two `start_*` tools call `onBookingStarted` before navigating; the component maps it to `markAgentAttribution`, which stamps the stored attribution `source: webmcp / medium: browser-agent / content: <tool>`. That flows into `bookings.attribution` at checkout, so agent-started bookings are countable in the admin. `llms.txt` lists the tools for agents that read it.
 
-Testing: launch Chrome with `--enable-features=WebMCP` (the `browser` agent's `chrome-webmcp` server does this, with the DevTools WebMCP tool category), or install Chrome's "Model Context Tool Inspector" extension with the flag on. From a page console: `await document.modelContext.getTools()` and `await document.modelContext.executeTool(tool, JSON.stringify({...}))`.
+Testing: launch Chrome with `--enable-features=WebMCP` (the `browser` agent's `chrome-webmcp` server does this, with the DevTools WebMCP tool category), or install Chrome's "Model Context Tool Inspector" extension with the flag on. From a page console: `await document.modelContext.getTools()`, then `await document.modelContext.executeTool(tool, {...})` with the Tool object from that list and a plain object (Chrome 155 deprecated JSON text, and 159 refuses it). The tools arrive about a second after load: wait until `getTools()` lists all seven, or every call finds nothing.
 
-Going live for real visitors: register mapltours.com for the WebMCP origin trial (link in the Chrome doc), then serve the token as a header from `netlify.toml`:
-```
-[[headers]]
-  for = "/*"
-  [headers.values]
-    Origin-Trial = "<token>"
-```
+**In Chrome's origin trial since Dec 24 2026** (the owner: "can you sign up all mapltours sites for me", then "Lets do it for the other sites"). The owner registered https://mapltours.com alone (no subdomains, no use on other sites), and its token goes with every page as an `Origin-Trial` header from `next.config.mjs` (`WEBMCP_TRIAL_TOKEN`), as on the Bahamas site, where that was proven live first; the `netlify.toml` header planned here before was never tried. An ordinary Chrome from 149 to 166 then has `document.modelContext` on mapltours.com; localhost and deploy previews, which the token does not cover, still need the switch. The token runs out on May 25 2027 (00:00 UTC) with the trial, and Chrome ignores it after that: take it out, or put in a new one if Google has extended the trial. `tests/unit/origin-trial.spec.ts` checks it as Chrome does (Google's signature, this address, the feature) and fails once it has run out: Chrome says nothing about a token it refuses, the tools just are not there.
+
+**Since then every Chrome visitor downloads the tools' code**, a second after load. A download that fails draws nothing (`toolsOrNothing` in `lib/webmcp-ready`): thrown, it reached the root's error boundary, and the page being read turned into "Something broke on our end" (Dec 24 2026, on the live site with the file refused).
+
 `window.originAgentCluster` is already true on production, so no `Origin-Agent-Cluster` header is needed.
 
 ---
