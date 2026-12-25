@@ -234,6 +234,19 @@ describe('the type-ahead forgives what phones produce', () => {
     expect(getTransferPrice('serenity-cove-resorts', 'round_trip', 4)).toBe(194)
   })
 
+  test('Ocean Cliff Hotel (listed Dec 25 2026) is found by name and costs what The Spa Retreat next door does', () => {
+    for (const q of ['Ocean Cliff', 'ocean cliff hotel', 'Ocean Cliff Hotel Negril', 'Ocean Cliff Hotel, West End Road, Negril, Jamaica']) {
+      expect(searchDestinations(q)[0]?.id, q).toBe('ocean-cliff-hotel-negril')
+    }
+    for (const trip of ['one_way', 'round_trip'] as const) {
+      for (let pax = 1; pax <= 8; pax++) {
+        expect(getTransferPrice('ocean-cliff-hotel-negril', trip, pax), `${trip}, ${pax}`).toBe(getTransferPrice('the-spa-retreat-boutique-hotel', trip, pax))
+      }
+    }
+    expect(getTransferPrice('ocean-cliff-hotel-negril', 'one_way', 2)).toBe(108)
+    expect(getTransferPrice('ocean-cliff-hotel-negril', 'round_trip', 2)).toBe(194)
+  })
+
   test('a villa or Airbnb guest is offered the area rows', () => {
     for (const q of ['airbnb', 'villa', 'private villa', 'apartment']) {
       const r = searchDestinations(q)

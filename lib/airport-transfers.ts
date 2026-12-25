@@ -231,6 +231,13 @@ export const DESTINATIONS: TransferDestination[] = [
   { id: 'blue-cave-castle-negril', name: 'Blue Cave Castle, Negril', parish: 'Westmoreland', zone: 'D', baseRate: 90, estimated: true },
   { id: 'westender-inn-negril', name: 'Westender Inn, Negril', parish: 'Westmoreland', zone: 'D', baseRate: 90, estimated: true },
   { id: 'home-sweet-home-negril', name: 'Home Sweet Home Resort, Negril', parish: 'Westmoreland', zone: 'D', baseRate: 90, estimated: true },
+  // Added Dec 25 2026 on the owner's word ("Can we add the hotel to our
+  // locations"), after a guest asked for a ride there that day. Google puts it
+  // on West End Road, 58 m from The Spa Retreat, and the place finder already
+  // priced it as the Spa Retreat, so listing it by name changes nothing a guest
+  // pays or Collin is paid. Estimated, like its cliff neighbours. Not in
+  // OpenStreetMap, so it has no point (transfer-points).
+  { id: 'ocean-cliff-hotel-negril', name: 'Ocean Cliff Hotel, Negril', parish: 'Westmoreland', zone: 'D', baseRate: 90, estimated: true },
   { id: 'couples-swept-away', name: 'Couples Swept Away, Negril', parish: 'Westmoreland', zone: 'D', baseRate: 90 },
   { id: 'couples-negril', name: 'Couples Negril', parish: 'Westmoreland', zone: 'D', baseRate: 90 },
   { id: 'hedonism-ii', name: 'Hedonism II, Negril', parish: 'Westmoreland', zone: 'D', baseRate: 90, extraPerPerson: 25 },
