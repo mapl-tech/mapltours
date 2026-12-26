@@ -441,13 +441,13 @@ const VIDEOS = {
   // confirmed on Dec 17 2026: the big group floating past, then the river
   // opening up, 12 s in all.
   river:       '/media/video/river-tubing-ocho-rios.mp4',
-  cliffDiving: '/media/video/27952003.mp4',
+  cliffDiving: '/media/video/27952003-v2.mp4',
   // Nine Mile itself, from E&K Vibe's tour video
   // (youtube.com/watch?v=Vdx0a3bkPAY), used with permission as the owner
   // confirmed on Dec 17 2026: the Marley mural, the childhood home, the LOVE
   // wall, the shops and the drummers, outdoor shots only (their own caption
   // says no video is allowed indoors).
-  culture:     '/media/video/nine-mile-tour.mp4',
+  culture:     '/media/video/nine-mile-tour-v2.mp4',
   // Tubing + Clear Kayak (16): other moments of the same White River footage
   // as `river` above, so the two pages do not play the same clip.
   tubing:      '/media/video/tubing-kayak-combo.mp4',
@@ -455,11 +455,11 @@ const VIDEOS = {
   waterfall2:  '/media/video/33720041.mp4',
   offRoad2:    '/media/video/5319274.mp4',
   rasta2:      '/media/video/37177249.mp4',
-  raftZip:     '/media/video/38230652.mp4',
+  raftZip:     '/media/video/38230652-v2.mp4',
   // Stock cliff jumping in daylight, not Rick's, and no sunset in any frame
   // despite the name: every frame was checked (Sept 2026). Only the Triple
   // Pack plays it since Rick's got Collin's clip.
-  cliffSunset: '/media/video/38902703.mp4',
+  cliffSunset: '/media/video/38902703-v2.mp4',
   // Collin's own footage of Rick's itself (Oct 2026): the first 12 s of
   // Images/Pictures from Collin's/Collins Videos/Rick's Cafe.mov (gitignored),
   // 30 fps, CRF 22. That file is a macOS screen recording of the clip with
@@ -467,11 +467,11 @@ const VIDEOS = {
   // the master is cut 12 px in from every side (2482x1376). The overhead
   // jumps sit left of centre, so unlike the other clips its 9:16 window is
   // placed per shot (see mobileVideo).
-  ricksCafe:   '/media/video/ricks-cafe-cliff-diving.mp4',
+  ricksCafe:   '/media/video/ricks-cafe-cliff-diving-v2.mp4',
   // Real drone footage of a swimmer in the glow, from Royal Tours Vacations'
   // short (youtube.com/shorts/4c18Hg0fliI), used with permission as the owner
   // confirmed on Dec 17 2026. 8.5 s of it, from where the glow fills out.
-  luminousLagoon: '/media/video/luminous-lagoon.mp4',
+  luminousLagoon: '/media/video/luminous-lagoon-v2.mp4',
 } as const
 
 /**
@@ -491,6 +491,19 @@ const VIDEOS = {
  *     -c:v libx264 -preset medium -crf 27 -maxrate 2500k -bufsize 5000k
  *     -profile:v high -level 4.0 -pix_fmt yuv420p -movflags +faststart -an
  *     m/ricks-cafe-cliff-diving.mp4
+ *
+ * Six phone clips are sharpened with Topaz's Starlight model (owner, Dec 25
+ * 2026, after a three-reel test: "Do Starlight on the 6 weakest reels"): Raft +
+ * Zip (38230652), the lagoon, Nine Mile, Rick's Cafe and the two 720p cliff
+ * clips (27952003, 38902703). The frames each phone clip already showed (the
+ * same seconds and the same 9:16 window, Rick's as above, at their own size and
+ * 30 fps) went to Topaz and came back 1080x1920; the phone clip is that result
+ * scaled to 720x1280 with the clip's own x264 settings (Nine Mile CRF 23 at
+ * 3500k, the rest as above), so it is the same size as before and sharper. The
+ * masters and the desktop card clips are unchanged, only renamed with -v2,
+ * which every file of the clip needs so no phone keeps the old clip from its
+ * 30-day cache. The Topaz results are kept in Images/topaz-starlight-2026-12-25
+ * (gitignored); the comparison is in the owner's Downloads.
  *
  * The two clear-kayak clips come from 4K Pexels files (2160x3838) cut into
  * 1080x1920 masters, then the same x264 settings for the phone clip:

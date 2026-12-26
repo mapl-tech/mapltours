@@ -39,7 +39,12 @@ const CRF_STEPS = [26, 29, 32]
 // A clip the lean default spoils gets its own quality: falling water and
 // leaves break up at 1.3 Mbps (owner, Dec 17 2026, of the Dunn's River
 // video: "make sure the quality is good").
-const QUALITY = { 'dunns-river-falls-climb-v3': { crf: 24, maxrate: 2600 }, 'river-tubing-ocho-rios': { crf: 26, maxrate: 2200 }, 'nine-mile-tour': { crf: 25, maxrate: 2200 }, 'tubing-kayak-combo': { crf: 26, maxrate: 2200 }, 'parasailing-open-sea': { crf: 25, maxrate: 1800 } }
+const QUALITY = { 'dunns-river-falls-climb-v3': { crf: 24, maxrate: 2600 }, 'river-tubing-ocho-rios': { crf: 26, maxrate: 2200 }, 'nine-mile-tour-v2': { crf: 25, maxrate: 2200 }, 'tubing-kayak-combo': { crf: 26, maxrate: 2200 }, 'parasailing-open-sea': { crf: 25, maxrate: 1800 },
+  // The Topaz Starlight clips (Dec 25 2026) keep the CRF their old twins had. A
+  // cleaner source makes a smaller H.264 file, so the 10%-smaller steps would
+  // have dropped them to CRF 29 and thrown the new sharpness away. The lagoon
+  // is one step lighter: at 26 its twin was only 9.6% smaller than its H.264.
+  '38230652-v2': { crf: 26, maxrate: 1300 }, 'luminous-lagoon-v2': { crf: 27, maxrate: 1300 }, 'ricks-cafe-cliff-diving-v2': { crf: 26, maxrate: 1300 }, '27952003-v2': { crf: 26, maxrate: 1300 }, '38902703-v2': { crf: 26, maxrate: 1300 } }
 
 function encode(src, out, crf, maxrate = 1300) {
   return spawnSync(ffmpeg, [

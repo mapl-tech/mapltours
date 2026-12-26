@@ -1469,7 +1469,7 @@ Tour 1 plays real footage of Dunn's River (`/media/video/dunns-river-falls-climb
 
 ## Nine Mile video (Dec 17 2026)
 
-Tour 15 plays footage of Nine Mile itself (`/media/video/nine-mile-tour.mp4`), from E&K Vibe's video (youtube.com/watch?v=Vdx0a3bkPAY). The owner, Dec 17 2026: "We have permison to use this for the nine mile video, anything we can use here?". Outdoor shots only: the video's own caption says no video is allowed indoors, so keep indoor footage out. Their mausoleum shot is a still photo and their title cards and captions are cropped or cut out.
+Tour 15 plays footage of Nine Mile itself (`/media/video/nine-mile-tour-v2.mp4`, sharpened by Topaz on Dec 25 2026), from E&K Vibe's video (youtube.com/watch?v=Vdx0a3bkPAY). The owner, Dec 17 2026: "We have permison to use this for the nine mile video, anything we can use here?". Outdoor shots only: the video's own caption says no video is allowed indoors, so keep indoor footage out. Their mausoleum shot is a still photo and their title cards and captions are cropped or cut out.
 
 ## River Tubing video (Dec 17 2026)
 
@@ -1480,10 +1480,18 @@ Tour 13 plays real tubing on the White River (`/media/video/river-tubing-ocho-ri
 Owner, Dec 17 2026: "add the luminous lagoon $65 per person transportation and boat ride". In the question dialog: $65 is what Collin gets ("Collin gets $65"), from every pickup area, Negril included ("Every area, Negril too").
 
 - **Tour 23, per person by pickup area.** Built at $65 from everywhere; hours later Collin priced it by area ("From Negril it would be 80 per person / Ocho 70 / Montego Bay 60 / Lucea $70"), and the owner kept $65 for Falmouth and Runaway Bay, which he did not name ("Keep $65 there"). Guests pay, for one: Negril $96, Ocho Rios and Lucea $84, Falmouth and Runaway Bay $78, Montego Bay $72. `tests/unit/collin-sheet.spec.ts` pins the rates.
-- **The reel plays real drone footage** (`/media/video/luminous-lagoon.mp4`), from Royal Tours Vacations' YouTube short (youtube.com/shorts/4c18Hg0fliI). The owner sent it on Dec 17 2026: "Use this video for luminus lagoo", "We have permission". A slow zoom made from a still was turned down first ("no slow zoom, I need a real video").
+- **The reel plays real drone footage** (`/media/video/luminous-lagoon-v2.mp4`, sharpened by Topaz on Dec 25 2026), from Royal Tours Vacations' YouTube short (youtube.com/shorts/4c18Hg0fliI). The owner sent it on Dec 17 2026: "Use this video for luminus lagoo", "We have permission". A slow zoom made from a still was turned down first ("no slow zoom, I need a real video").
 - **The listing photo** is the owner's picture of a guest swimming in the glow (`/tours/collins/luminous-lagoon.jpg`), used with their permission as the owner confirmed. They are recognisable.
 - The Activity Waiver names "boat rides" (LegalModal, dated Dec 17 2026), which covers it beside "swimming in natural bodies of water".
 - The old lagoon tour page redirects to the new one (`next.config.mjs`), and the lagoon blog post links it.
+
+## Six reels sharpened with Topaz (Dec 25 2026)
+
+The owner added `TOPAZ_API_KEY` to `.env.local` and asked whether the tour reels could be sharper. He chose a three-reel test, then "Do Starlight on the 6 weakest reels": Raft + Zip, Luminous Lagoon, Nine Mile, Rick's Cafe and the two 720p cliff clips. Topaz's Starlight model (`sl-2.7`) took the exact frames each phone clip showed and returned them at 1080x1920. Each phone clip is that result at 720x1280, made with the clip's own encoder settings, so it is the same size as before and sharper. The masters and the desktop card clips did not change.
+
+- **New file names.** Each clip was renamed with -v2, every file of it, because `/media` is cached in browsers for 30 days. The HEVC twins keep their old CRF through `QUALITY` in `scripts/encode-reel-hevc.mjs`, since a cleaner source would otherwise step down to CRF 29; the lagoon is one step lighter (27) to stay 10% under its H.264. Nine Mile's twin grew 13% (2.5 to 2.8 MB) at its own Dec 17 setting; the other five are the same size as before. How the frames were chosen is above `mobileVideo` in `lib/experiences.ts`.
+- **Cost and reuse.** The test and the six reels used 84 credits; Topaz charges the low end of its estimate (Proteus 2 to 3 credits a reel, Starlight 10 to 16). The Topaz results are in `Images/topaz-starlight-2026-12-25` (gitignored). The nine good reels (4K or clean 1080p sources) were left alone, because Topaz barely changed them.
+- **Not changed:** the phone size stays 720x1280. A 1080x1920 tier would be sharper but its files are 1.5 to 2.25 times larger, and it would need a new HEVC codec string.
 
 ## The share card (Dec 13 2026)
 
